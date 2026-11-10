@@ -128,5 +128,6 @@
     <step id="490" database="pgsql">ALTER TABLE %PREFIX%_components ALTER COLUMN com_version TYPE varchar(32)</step>
     <step id="500" database="mysql">ALTER TABLE %PREFIX%_components MODIFY COLUMN com_update_version varchar(32) NOT NULL DEFAULT ''</step>
     <step id="510" database="pgsql">ALTER TABLE %PREFIX%_components ALTER COLUMN com_update_version TYPE varchar(32)</step>
+    <step id="520">ALTER TABLE %PREFIX%_events ADD COLUMN dat_comment_privacy boolean NOT NULL DEFAULT false</step>
     <step>stop</step>
 </update>

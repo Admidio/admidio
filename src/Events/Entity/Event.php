@@ -14,6 +14,7 @@ use Admidio\Infrastructure\Entity\Entity;
 use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\Utils\DateTimeUtils;
 use Admidio\Infrastructure\Utils\StringUtils;
+use Admidio\Users\Entity\User;
 
 /**
  * Creates an event object from the database table adm_events
@@ -325,20 +326,25 @@ class Event extends Entity
     }
 
     /**
-     * This method checks if the current user is allowed to edit this event. Therefore, the event
+     * This method checks if the given user is allowed to edit this event. Therefore, the event
      * must be of the current organization. The user must have the right to administrate events or
      * must be a member of at least one role that have the right to manage events and the event
-     * was created by the current user. Global events could be only edited by the parent organization.
-     * @return bool Return true if the current user is allowed to edit this event
+     * was created by that user. Global events could be only edited by the parent organization.
+     * @param User|null $user The user whose permissions should be checked. If null, the current user
+     *                        is used. Callers like the changelog may check another user, e.g. the
+     *                        one whose history is displayed.
+     * @return bool Return true if the user is allowed to edit this event
      * @throws Exception
      */
-    public function isEditable(): bool
+    public function isEditable(?User $user = null): bool
     {
         global $gCurrentOrganization, $gCurrentUser, $gCurrentOrgId;
 
-        if ($gCurrentUser->isAdministratorEvents()
-            || (in_array((int)$this->getValue('cat_id'), $gCurrentUser->getAllEditableCategories('EVT'), true)
-                && $gCurrentUser->getValue('usr_id') === $this->getValue('dat_usr_id_create'))
+        $user = $user ?? $gCurrentUser;
+
+        if ($user->isAdministratorEvents()
+            || (in_array((int)$this->getValue('cat_id'), $user->getAllEditableCategories('EVT'), true)
+                && $user->getValue('usr_id') === $this->getValue('dat_usr_id_create'))
         ) {
             // if category belongs to current organization than events are editable
             if ($this->getValue('cat_org_id') > 0
@@ -353,6 +359,29 @@ class Event extends Entity
         }
 
         return false;
+    }
+
+    /**
+     * This method checks if the given user is allowed to manage this event, e.g. to see or edit
+     * the participation comments when comment privacy is enabled. Administrators, leaders of the
+     * role of the event and users who may edit the event are allowed to manage it. The right to
+     * administrate events is already covered by isEditable() for the current organization.
+     * @param User|null $user The user whose permissions should be checked. If null, the current user
+     *                        is used. Callers like the changelog may check another user, e.g. the
+     *                        one whose history is displayed.
+     * @return bool Return true if the user is allowed to manage this event
+     * @throws Exception
+     * @see isEditable()
+     */
+    public function canManageEvent(?User $user = null): bool
+    {
+        global $gCurrentUser;
+
+        $user = $user ?? $gCurrentUser;
+
+        return $user->isAdministrator()
+            || $user->isLeaderOfRole((int)$this->getValue('dat_rol_id'))
+            || $this->isEditable($user);
     }
 
     /**

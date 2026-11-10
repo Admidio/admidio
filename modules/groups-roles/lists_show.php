@@ -117,6 +117,20 @@ try {
             $hasRightViewFormerMembers = false;
         }
 
+        // if one of the roles is an event with private comments then hide the comments
+        // unless the current user is allowed to manage this event
+        // (use a dedicated variable so $event stays unset for the multi-role checks below)
+        $roleEvent = new Role($gDb, $roleId);
+        if ($roleEvent->getValue('cat_name_intern') === 'EVENTS') {
+            $eventOfRole = new Event($gDb);
+            $eventOfRole->readDataByRoleId($roleId);
+
+            $canManageEvent = $eventOfRole->canManageEvent();
+            if ((bool)$eventOfRole->getValue('dat_comment_privacy') && !$canManageEvent) {
+                $showComment = false;
+            }
+        }
+
         $htmlSubHeadline .= ', ' . Language::translateIfTranslationStrId($role['rol_name']);
     }
 
@@ -138,9 +152,13 @@ try {
             // it's an event, so there is no need to show former members
             $hasRightViewFormerMembers = false;
 
-            $showComment = $event->getValue('dat_allow_comments');
+            $canManageEvent = $event->canManageEvent();
+            $showComment = (bool)$event->getValue('dat_allow_comments')
+                && (!(bool)$event->getValue('dat_comment_privacy') || $canManageEvent);
             $showCountGuests = $event->getValue('dat_additional_guests');
 
+            // the edit icon opens the participation form, which only allows administrators
+            // and leaders of the role to edit other users -> keep the check in sync
             if ($getMode === 'html' && ($gCurrentUser->isAdministrator() || $gCurrentUser->isLeaderOfRole($roleID))) {
                 $isAdministratorUserstatus = true;
             }
