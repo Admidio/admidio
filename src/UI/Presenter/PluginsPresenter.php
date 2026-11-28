@@ -257,18 +257,19 @@ class PluginsPresenter extends PagePresenter
             // - the plugin manager is where it is enabled, configured and removed.
             if (!$row['installed']) {
                 $legacy = $entry['legacy'];
-                // The same action shape the plugin list uses, so list.functions.tpl renders it.
-                $action = array(
-                    'id' => 'install',
-                    'dataHref' => $this->actionScript((string)$entry['id'], 'store_install'),
+                // Installing is the one thing to do on this page, so it is a labelled button rather
+                // than the small icon of a list action.
+                $install = array(
+                    'dataHref' => $this->actionScript((string)$entry['id'], 'store_install', array(), $legacy ? 'update' : 'install'),
                     'dataMessage' => $gL10n->get($legacy ? 'SYS_WANT_UPDATE_LEGACY_PLUGIN' : 'SYS_WANT_INSTALL_FROM_STORE', array($name)),
-                    'icon' => $legacy ? 'bi bi-arrow-clockwise' : 'bi bi-plus-circle-fill',
+                    'icon' => $legacy ? 'bi-arrow-clockwise' : 'bi-download',
+                    'label' => $gL10n->get($legacy ? 'SYS_PLUGIN_UPDATE' : 'SYS_INSTALL'),
                     'tooltip' => $gL10n->get($legacy ? 'SYS_PLUGIN_LEGACY_UPDATE' : 'SYS_PLUGIN_STORE_INSTALL')
                 );
                 if ($row['prereleaseLabel'] !== '') {
-                    $action = $this->withPrereleaseWarning($action, $legacy ? 'SYS_PLUGIN_UPDATE' : 'SYS_INSTALL');
+                    $install = $this->withPrereleaseWarning($install, $legacy ? 'SYS_PLUGIN_UPDATE' : 'SYS_INSTALL');
                 }
-                $row['actions'] = array($action);
+                $row['install'] = $install;
             }
 
             $store[] = $row;
@@ -482,6 +483,12 @@ class PluginsPresenter extends PagePresenter
         $warningTitle = json_encode($gL10n->get('SYS_WARNING'), JSON_THROW_ON_ERROR);
         $enableButtons = json_encode(array($gL10n->get('SYS_ENABLE'), $gL10n->get('SYS_CANCEL')), JSON_THROW_ON_ERROR);
         $installButtons = json_encode(array($gL10n->get('SYS_INSTALL'), $gL10n->get('SYS_CANCEL')), JSON_THROW_ON_ERROR);
+        // What the confirmation shows while an operation runs, by the progress kind actionScript() names.
+        $progressMessages = json_encode(array(
+            'install' => $gL10n->get('SYS_PLUGIN_STORE_INSTALLING'),
+            'update' => $gL10n->get('SYS_PLUGIN_STORE_UPDATING'),
+            'default' => $gL10n->get('SYS_PLEASE_WAIT')
+        ), JSON_THROW_ON_ERROR | JSON_HEX_TAG);
 
         $this->addJavascript('
             function confirmPrereleasePlugin(link) {
@@ -598,7 +605,21 @@ class PluginsPresenter extends PagePresenter
                 messageBox(message, ' . $errorTitle . ', "error");
             }
 
-            function callPluginAction(url, csrfToken) {
+            function callPluginAction(url, csrfToken, progress) {
+                const progressMessages = ' . $progressMessages . ';
+
+                /*
+                 * The confirmation stays open to show the result. Its buttons must not start the
+                 * same action a second time meanwhile, and the administrator has to see that
+                 * something is happening - a download can take a while. messageBox() shows the
+                 * buttons again for the next confirmation.
+                 */
+                $("#adm_messagebox_button_yes, #adm_messagebox_button_no").hide();
+                $("#adm_status_message").html("<div class=\"d-flex align-items-center\" role=\"status\">"
+                    + "<div class=\"spinner-border spinner-border-sm text-primary me-2 flex-shrink-0\" aria-hidden=\"true\"></div>"
+                    + "<span></span></div>")
+                    .find("span").text(progressMessages[progress] || progressMessages["default"]);
+
                 $.post(url, { "adm_csrf_token": csrfToken }, function(data) {
                     const result = parsePluginResponse(data);
                     showPluginActionMessage(result.status, result.message);
@@ -608,6 +629,10 @@ class PluginsPresenter extends PagePresenter
                         $("#adm_modal_messagebox").modal("hide");
                         location.reload();
                     }, 2000);
+                }).fail(function(jqXHR) {
+                    // Nothing was answered, so there is nothing to reload for; the dialog can be closed.
+                    showPluginActionMessage("error", getRequestFailedMessage(jqXHR));
+                    $("#adm_messagebox_button_no").show();
                 });
             }
 
@@ -1105,10 +1130,12 @@ class PluginsPresenter extends PagePresenter
      * @param string $id ID of the plugin.
      * @param string $mode Mode of modules/plugins.php that performs the operation.
      * @param array<string,string> $parameters Further URL parameters of the operation.
+     * @param string $progress What the confirmation shows while the operation runs: 'install',
+     *                         'update' or 'default', see addActionJavascript().
      * @return string
      * @throws Exception
      */
-    private function actionScript(string $id, string $mode, array $parameters = array()): string
+    private function actionScript(string $id, string $mode, array $parameters = array(), string $progress = 'default'): string
     {
         global $gCurrentSession;
 
@@ -1117,7 +1144,7 @@ class PluginsPresenter extends PagePresenter
             array_merge(array('mode' => $mode, 'plugin' => $id), $parameters)
         );
 
-        return 'callPluginAction(\'' . $url . '\', \'' . $gCurrentSession->getCsrfToken() . '\')';
+        return 'callPluginAction(\'' . $url . '\', \'' . $gCurrentSession->getCsrfToken() . '\', \'' . $progress . '\')';
     }
 
     /**

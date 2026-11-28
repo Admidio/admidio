@@ -2152,7 +2152,7 @@ final class CoreTasks
             'plugin:show PLUGIN [--format=text|json|json-api]', 'PLUGINS', true,
             array(self::arg('plugin', 'Plugin ID, the name of its directory below plugins/.')),
             array(self::opt('format', 'Output format.', 'FORMAT', false, false, false, array('text', 'json', 'json-api'))));
-        self::task('plugin:install', 'pluginInstall', 'Install a plugin from the store or from an archive file.',
+        self::task('plugin:install', 'pluginInstall', 'Install a plugin from the store or from an archive file and enable it.',
             'plugin:install SOURCE [--replace]', 'PLUGINS', true,
             array(self::arg('source', 'Plugin ID the store offers, or the path of a ZIP archive.')),
             array(self::opt(
@@ -9003,9 +9003,25 @@ final class CoreTasks
         }
 
         $plugin = PluginRegistry::get($id);
+        $installed = 'Plugin "' . $id . '"' . ($plugin === null ? '' : ' ' . $plugin->version) . ' installed';
+
+        // Enabled right away, like an installation in the plugin manager. A failure leaves the
+        // files in place, so the installation itself still succeeded and is reported as such.
+        try {
+            $enabled = PluginInstaller::enableAdded($id);
+        } catch (Exception $e) {
+            CliApplication::writeWarning(
+                'PLUGIN_NOT_ENABLED',
+                'The plugin could not be enabled: ' . $e->getMessage()
+                    . ' Enable it with plugin:enable ' . $id . ' once that is solved.',
+                $options
+            );
+            CliApplication::writeSuccess($installed . '.', $options);
+            return 0;
+        }
+
         CliApplication::writeSuccess(
-            'Plugin "' . $id . '"' . ($plugin === null ? '' : ' ' . $plugin->version)
-                . ' installed. Enable it with plugin:enable ' . $id . '.',
+            $installed . ($enabled ? ' and enabled.' : '; it keeps its previous state.'),
             $options
         );
         return 0;

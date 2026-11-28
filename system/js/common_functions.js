@@ -642,6 +642,8 @@ function messageBox(message, title, type, buttons, href, buttonTexts) {
             ? buttonTexts[0] : $("#adm_messagebox_button_yes").data("default-label"));
         $("#adm_messagebox_button_no").text(buttonTexts && buttonTexts[1]
             ? buttonTexts[1] : $("#adm_messagebox_button_no").data("default-label"));
+        // An action may have hidden them while it ran, e.g. the plugin manager.
+        $("#adm_messagebox_button_yes, #adm_messagebox_button_no").show();
         $("#adm_messagebox_button_yes").attr('onClick', href);
     }
 
