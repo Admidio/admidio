@@ -331,6 +331,32 @@ final class PluginInstaller
     }
 
     /**
+     * Enable a plugin whose files were just added, for the current organization.
+     *
+     * A plugin is added to be used, wherever its files came from, so it is ready once it is there.
+     * A plugin that was installed before and only had its files replaced keeps the state it was
+     * given - replacing files is not a decision to switch it on.
+     * @param string $id ID of the plugin whose files were added.
+     * @return bool **true** if the plugin was enabled, **false** if it was installed before and is
+     *              left as it was.
+     * @throws Exception
+     */
+    public static function enableAdded(string $id): bool
+    {
+        if (PluginRegistry::isInstalled($id)) {
+            return false;
+        }
+
+        $plugin = PluginRegistry::get($id);
+        if ($plugin === null) {
+            throw new Exception('SYS_PLUGIN_NOT_FOUND', array($id));
+        }
+
+        self::enable($plugin);
+        return true;
+    }
+
+    /**
      * Enable a plugin for the current organization, preparing it first if that has not happened yet.
      *
      * Whether a plugin has a component record and preference rows is not a state an administrator

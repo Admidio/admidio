@@ -247,6 +247,37 @@ class PluginInstallerTest extends FilesystemTestCase
     }
 
     /**
+     * Test that a plugin whose files were just added is installed and enabled at once
+     *
+     * @testdox A plugin whose files were just added is installed and enabled
+     */
+    public function testEnableAddedInstallsAndEnablesANewPlugin(): void
+    {
+        $this->assertFalse(PluginRegistry::isInstalled(self::PLUGIN_ID));
+
+        $this->assertTrue(PluginInstaller::enableAdded(self::PLUGIN_ID));
+
+        $this->assertTrue(PluginRegistry::isInstalled(self::PLUGIN_ID));
+        $this->assertSame(PluginRegistry::STATE_ENABLED, PluginRegistry::getState(self::PLUGIN_ID));
+    }
+
+    /**
+     * Test that replacing the files of an installed plugin leaves its state alone
+     *
+     * @testdox A disabled plugin whose files were replaced stays disabled
+     */
+    public function testEnableAddedLeavesAnInstalledPluginAsItWas(): void
+    {
+        $plugin = $this->plugin();
+        PluginInstaller::enable($plugin);
+        PluginInstaller::disable($plugin);
+
+        $this->assertFalse(PluginInstaller::enableAdded(self::PLUGIN_ID));
+
+        $this->assertFalse(PluginRegistry::isEnabled(self::PLUGIN_ID));
+    }
+
+    /**
      * Test that the manifest decides below which top-level node the menu entry is created
      *
      * @testdox The menu entry goes below the node the manifest names in menuParent

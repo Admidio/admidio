@@ -45,6 +45,33 @@ use Admidio\Infrastructure\Utils\SecurityUtils;
 use Admidio\Preferences\Service\PreferencesService;
 use Admidio\UI\Presenter\PluginsPresenter;
 
+/**
+ * Enable a plugin whose files were just added and return the answer for the browser.
+ *
+ * If enabling fails, e.g. on a requirement this installation does not meet, the files stay in place
+ * and the reason is shown; the plugin can be enabled in the plugin manager once that is solved.
+ * @param string $id ID of the plugin whose files were added.
+ * @return array{status: string, message: string}
+ */
+function enableAddedPlugin(string $id): array
+{
+    global $gL10n;
+
+    try {
+        $enabled = PluginInstaller::enableAdded($id);
+    } catch (Exception $e) {
+        return array(
+            'status' => 'error',
+            'message' => $gL10n->get('SYS_PLUGIN_INSTALLED_NOT_ENABLED', array($id, $e->getMessage()))
+        );
+    }
+
+    return array(
+        'status' => 'success',
+        'message' => $gL10n->get($enabled ? 'SYS_PLUGIN_INSTALLED_AND_ENABLED' : 'SYS_PLUGIN_PACKAGE_REPLACED', array($id))
+    );
+}
+
 try {
     require_once(__DIR__ . '/../system/common.php');
 
@@ -135,10 +162,9 @@ try {
             $installedId = PluginPackage::install($uploadedFile, !empty($formValues['plugin_replace']));
 
             $gNavigation->deleteLastUrl();
-            echo json_encode(array(
-                'status' => 'success',
-                'message' => $gL10n->get('SYS_PLUGIN_PACKAGE_INSTALLED', array($installedId)),
-                'url' => SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/plugins.php')
+            echo json_encode(array_merge(
+                enableAddedPlugin($installedId),
+                array('url' => SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/plugins.php'))
             ));
             break;
 
@@ -151,16 +177,19 @@ try {
             // A plugin from before the plugin system was in use, so its new version is installed at
             // once: that carries its data and settings over and leaves it enabled where it was.
             $legacyPlugin = $legacy ? PluginRegistry::get($installedId) : null;
-            if ($legacyPlugin !== null && !PluginRegistry::isInstalled($installedId)) {
-                PluginInstaller::install($legacyPlugin);
+            if ($legacyPlugin !== null) {
+                if (!PluginRegistry::isInstalled($installedId)) {
+                    PluginInstaller::install($legacyPlugin);
+                }
+
+                echo json_encode(array(
+                    'status' => 'success',
+                    'message' => $gL10n->get('SYS_PLUGIN_UPDATED_TO', array($legacyPlugin->version))
+                ));
+                break;
             }
 
-            echo json_encode(array(
-                'status' => 'success',
-                'message' => $legacyPlugin !== null
-                    ? $gL10n->get('SYS_PLUGIN_UPDATED_TO', array($legacyPlugin->version))
-                    : $gL10n->get('SYS_PLUGIN_PACKAGE_INSTALLED', array($installedId))
-            ));
+            echo json_encode(enableAddedPlugin($installedId));
             break;
 
         case 'store_refresh':
