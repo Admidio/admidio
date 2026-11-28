@@ -367,6 +367,10 @@ final class Birthday
                         }
                     }
 
+                    // The name is composed of profile field values and therefore user input, and it is
+                    // embedded in the HTML of the widget, so it has to be escaped.
+                    $plgShowName = SecurityUtils::encodeHTML($plgShowName);
+
                     // show name and e-mail link for registered users
                     if ($gValidLogin) {
                         $plgShowName = '<a href="' . SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/profile/profile.php', array('user_uuid' => $row['usr_uuid'])) . '"
@@ -380,7 +384,7 @@ final class Birthday
                         }
                     } elseif ($config['birthday_show_email_extern'] === 1 && strlen($row['email']) > 0) {
                         $plgShowName .= '
-                            <a class="admidio-icon-link" href="mailto:' . $row['email'] . '">' .
+                            <a class="admidio-icon-link" href="mailto:' . SecurityUtils::encodeHTML($row['email']) . '">' .
                             '<i class="bi bi-envelope-fill" data-bs-toggle="tooltip" title="' . $gL10n->get('SYS_WRITE_EMAIL') . '"></i></a>';
                     }
 
