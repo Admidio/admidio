@@ -37,6 +37,7 @@
 use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\Plugins\PluginCrashGuard;
 use Admidio\Infrastructure\Plugins\PluginInstaller;
+use Admidio\Infrastructure\Plugins\PluginLoader;
 use Admidio\Infrastructure\Plugins\PluginPackage;
 use Admidio\Infrastructure\Plugins\PluginPanel;
 use Admidio\Infrastructure\Plugins\PluginRegistry;
@@ -134,9 +135,14 @@ try {
 
             $installedId = PluginPackage::install($uploadedFile, !empty($formValues['plugin_replace']));
 
-            $gNavigation->deleteLastUrl();
+            // An error is shown in the form, and the administrator stays on its page.
+            $response = PluginsPresenter::enableAddedPlugin($installedId);
+            if ($response['status'] === 'success') {
+                $gNavigation->deleteLastUrl();
+            }
+
             echo json_encode(array_merge(
-                PluginsPresenter::enableAddedPlugin($installedId),
+                $response,
                 array('url' => SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/plugins.php'))
             ));
             break;
@@ -153,6 +159,17 @@ try {
             if ($legacyPlugin !== null) {
                 if (!PluginRegistry::isInstalled($installedId)) {
                     PluginInstaller::install($legacyPlugin);
+
+                    // install() records a failing entry file instead of throwing it, see PluginInstaller::enable()
+                    if (!PluginLoader::isLoaded($installedId)) {
+                        echo json_encode(array(
+                            'status' => 'error',
+                            'message' => $gL10n->get('SYS_PLUGIN_NOT_LOADED', array(
+                                SecurityUtils::encodeHTML(PluginLoader::getFailures()[$installedId] ?? '')
+                            ))
+                        ));
+                        break;
+                    }
                 }
 
                 echo json_encode(array(
