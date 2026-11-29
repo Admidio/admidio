@@ -9005,19 +9005,28 @@ final class CoreTasks
         $plugin = PluginRegistry::get($id);
         $installed = 'Plugin "' . $id . '"' . ($plugin === null ? '' : ' ' . $plugin->version) . ' installed';
 
-        // Enabled right away, like an installation in the plugin manager. A failure leaves the
-        // files in place, so the installation itself still succeeded and is reported as such.
+        /*
+         * Enabled right away, like an installation in the plugin manager. A failure leaves the files
+         * in place, but the command did not do what it was asked to, so it fails: automation must
+         * not carry on with a plugin that is not running. Which command finishes the job depends on
+         * how far the installation got - once its update scripts have started, the plugin has its
+         * component record, and only plugin:update completes them; plugin:enable would switch the
+         * plugin on with its database changes incomplete.
+         */
         try {
             $enabled = PluginInstaller::enableAdded($id);
         } catch (Exception $e) {
-            CliApplication::writeWarning(
-                'PLUGIN_NOT_ENABLED',
-                'The plugin could not be enabled: ' . $e->getMessage()
-                    . ' Enable it with plugin:enable ' . $id . ' once that is solved.',
-                $options
+            PluginRegistry::reset();
+            $next = PluginRegistry::getState($id) === PluginRegistry::STATE_UPDATE
+                ? 'Its update scripts did not finish; complete them with plugin:update ' . $id
+                : 'Enable it with plugin:enable ' . $id;
+
+            throw new RuntimeException(
+                $installed . ', but it could not be enabled: ' . $e->getMessage()
+                    . ' Its files are kept. ' . $next . ' once that is solved.',
+                0,
+                $e
             );
-            CliApplication::writeSuccess($installed . '.', $options);
-            return 0;
         }
 
         CliApplication::writeSuccess(

@@ -15,6 +15,7 @@
 namespace Admidio\Tests\Integration\Plugins;
 
 use Admidio\Hooks\Hooks;
+use Admidio\Infrastructure\Cli\CoreTasks;
 use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\Plugins\LegacyConfig;
 use Admidio\Infrastructure\Plugins\Plugin;
@@ -30,6 +31,7 @@ use Admidio\Preferences\Service\PreferencesService;
 use Admidio\Session\Entity\Session;
 use Admidio\Tests\Support\AdmidioTestFixture;
 use Admidio\Tests\Support\FilesystemTestCase;
+use Admidio\UI\Presenter\PluginsPresenter;
 use FilesystemIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -274,6 +276,81 @@ class PluginInstallerTest extends FilesystemTestCase
 
         $this->assertFalse(PluginInstaller::enableAdded(self::PLUGIN_ID));
 
+        $this->assertFalse(PluginRegistry::isEnabled(self::PLUGIN_ID));
+    }
+
+    /**
+     * Test that the reason a just added plugin could not be enabled reaches the browser as text
+     *
+     * The installation from the plugin directory and the ZIP upload both answer with this message,
+     * and both show it as HTML. The reason quotes the manifest of the plugin, which is not trusted.
+     *
+     * @testdox The reason a just added plugin could not be enabled is encoded for HTML
+     */
+    public function testTheReasonAnAddedPluginWasNotEnabledIsEncoded(): void
+    {
+        $folder = $this->pluginsPath . '/unmet';
+        FileSystemUtils::createDirectoryIfNotExists($folder);
+        $this->createFixtureFile($folder, 'plugin.json', (string)json_encode(array(
+            'name' => 'Unmet',
+            'version' => '1.0.0',
+            'requires' => array('extensions' => array('<img src=x onerror=alert(1)>'))
+        )));
+        $this->createFixtureFile($folder, 'plugin.php', "<?php\n");
+        PluginRegistry::reset();
+
+        $response = PluginsPresenter::enableAddedPlugin('unmet');
+
+        $this->assertSame('error', $response['status']);
+        $this->assertStringContainsString('&lt;img src=x onerror=alert(1)&gt;', $response['message']);
+        $this->assertStringNotContainsString('<img', $response['message']);
+        $this->assertFalse(PluginRegistry::isInstalled('unmet'));
+    }
+
+    /**
+     * Test that plugin:install fails when the plugin it added cannot be enabled
+     *
+     * @testdox plugin:install fails and points to plugin:enable when the added plugin cannot be enabled
+     */
+    public function testCliInstallFailsWhenTheAddedPluginCannotBeEnabled(): void
+    {
+        // "dependent" requires "hello", which is not enabled
+        $archive = $this->packAndRemove(self::DEPENDENT_ID);
+
+        try {
+            CoreTasks::pluginInstall(array($archive), array());
+            $this->fail('plugin:install was expected to fail.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('could not be enabled', $exception->getMessage());
+            $this->assertStringContainsString('plugin:enable ' . self::DEPENDENT_ID, $exception->getMessage());
+        }
+
+        $this->assertDirectoryExists($this->pluginsPath . '/' . self::DEPENDENT_ID, 'The files must be kept.');
+        $this->assertFalse(PluginRegistry::isInstalled(self::DEPENDENT_ID));
+    }
+
+    /**
+     * Test that plugin:install points to plugin:update when the update scripts of the added plugin fail
+     *
+     * Enabling such a plugin would switch it on with its database changes incomplete.
+     *
+     * @testdox plugin:install fails and points to plugin:update when the update scripts of the added plugin fail
+     */
+    public function testCliInstallPointsToTheUpdateWhenTheUpdateScriptsFail(): void
+    {
+        $this->writeUpdateScript('1_2', array(10 => 'updateStep10Succeed', 20 => 'updateStep20FailWhileRequested'));
+        $GLOBALS['helloPluginUpdateShouldFail'] = true;
+        $archive = $this->packAndRemove(self::PLUGIN_ID);
+
+        try {
+            CoreTasks::pluginInstall(array($archive), array());
+            $this->fail('plugin:install was expected to fail.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('plugin:update ' . self::PLUGIN_ID, $exception->getMessage());
+            $this->assertStringNotContainsString('plugin:enable', $exception->getMessage());
+        }
+
+        $this->assertSame(PluginRegistry::STATE_UPDATE, PluginRegistry::getState(self::PLUGIN_ID));
         $this->assertFalse(PluginRegistry::isEnabled(self::PLUGIN_ID));
     }
 
@@ -1465,6 +1542,32 @@ class PluginInstallerTest extends FilesystemTestCase
         PluginStore::setCacheFile($directory . '/cache.json');
         PluginStore::setUrl($catalogue);
         PluginStore::reset();
+
+        return $archive;
+    }
+
+    /**
+     * Pack a plugin of the directory of this test into a ZIP archive and take its folder away, so
+     * that installing the archive adds the plugin as if it had never been there.
+     * @param string $id
+     * @return string Absolute path of the archive.
+     */
+    private function packAndRemove(string $id): string
+    {
+        $folder = $this->pluginsPath . '/' . $id;
+        $archive = $this->createIsolatedDirectory('plugin-archive') . '/' . $id . '.zip';
+
+        $zip = new ZipArchive();
+        if ($zip->open($archive, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+            throw new RuntimeException('Could not write the plugin archive ' . $archive . '.');
+        }
+        foreach (self::filesBelow($folder) as $relative => $absolute) {
+            $zip->addFile($absolute, $id . '/' . $relative);
+        }
+        $zip->close();
+
+        FileSystemUtils::deleteDirectoryIfExists($folder, true);
+        PluginRegistry::reset();
 
         return $archive;
     }
