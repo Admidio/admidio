@@ -1527,6 +1527,7 @@
   <string name="SYS_PHP_VERSION_REQUIRED">Admidio requires #VAR1# or higher</string>
   <string name="SYS_PIPE">Pipe (|)</string>
   <string name="SYS_PLEASE_CHOOSE">Select option</string>
+  <string name="SYS_PLEASE_WAIT">Please wait...</string>
   <string name="SYS_PLUGIN_ADD_FROM_DIRECTORY">Add from plugin directory</string>
   <string name="SYS_PLUGIN_ALREADY_EXISTS">The plugin #VAR1# already exists. Its files are replaced only if replacement was explicitly requested.</string>
   <string name="SYS_PLUGIN_ALREADY_INSTALLED">The plugin #VAR1# is already installed.</string>
@@ -1545,8 +1546,11 @@
   <string name="SYS_PLUGIN_ENABLED">Plugin successfully enabled.</string>
   <string name="SYS_PLUGIN_ID_CONFLICT">The plugin folder #VAR1# cannot be used: another plugin folder has a name that differs only in capitalization, hyphens or underscores, and the two would share their settings. Remove or rename one of them.</string>
   <string name="SYS_PLUGIN_INCOMPATIBLE">This plugin cannot be used: #VAR1#</string>
+  <string name="SYS_PLUGIN_INSTALLED_AND_ENABLED">The plugin #VAR1# was installed and enabled.</string>
+  <string name="SYS_PLUGIN_INSTALLED_NOT_ENABLED">The plugin #VAR1# was installed, but could not be enabled: #VAR2#</string>
+  <string name="SYS_PLUGIN_INSTALLED_UPDATE_INCOMPLETE">The plugin #VAR1# was installed, but its update scripts did not finish: #VAR2# Once that is solved, update it in the plugin manager and then enable it.</string>
+  <string name="SYS_PLUGIN_INSTALL_AND_ENABLE_FROM_FILE_DESC">Choose a plugin ZIP file. Admidio checks the file before extracting it. The plugin is installed and enabled for this organization.</string>
   <string name="SYS_PLUGIN_INSTALL_FROM_FILE">Install from a file</string>
-  <string name="SYS_PLUGIN_INSTALL_FROM_FILE_DESC">Choose a plugin ZIP file. Admidio checks the file before extracting it. The plugin is installed without being enabled. You can enable it in the plugin manager afterward.</string>
   <string name="SYS_PLUGIN_INVALID_ID">The plugin folder #VAR1# is not a valid plugin name. A plugin name may only contain letters, digits, hyphens and underscores.</string>
   <string name="SYS_PLUGIN_INVALID_MANIFEST">This plugin is not compatible with the plugin system in Admidio 6.0 and later: The manifest #VAR1# is not a valid JSON object.</string>
   <string name="SYS_PLUGIN_LEGACY">This plugin was made for an Admidio version before 6.0. Update it to its current version; its data and settings are kept.</string>
@@ -1561,11 +1565,11 @@
   <string name="SYS_PLUGIN_MODULE_PAGES_NOT_WRITABLE">Admidio cannot write to its modules folder, so this option cannot be enabled. Plugin pages remain available at their longer addresses, and all other functionality is unaffected.</string>
   <string name="SYS_PLUGIN_NOT_FOUND">The plugin was not found.</string>
   <string name="SYS_PLUGIN_NOT_INSTALLED">The plugin #VAR1# is not installed.</string>
+  <string name="SYS_PLUGIN_NOT_LOADED">The plugin could not be loaded: #VAR1#</string>
   <string name="SYS_PLUGIN_NO_MANIFEST">This plugin is not compatible with the plugin system in Admidio 6.0 and later: The manifest #VAR1# is missing.</string>
   <string name="SYS_PLUGIN_ORPHANED">Plugins whose files are missing</string>
   <string name="SYS_PLUGIN_PACKAGE_BROKEN_MANIFEST">The plugin\'s plugin.json file could not be read: #VAR1#</string>
   <string name="SYS_PLUGIN_PACKAGE_EMPTY">The file is an empty archive.</string>
-  <string name="SYS_PLUGIN_PACKAGE_INSTALLED">The plugin #VAR1# was added. Enable it to start using it.</string>
   <string name="SYS_PLUGIN_PACKAGE_INVALID_ID">#VAR1# cannot be a plugin name. A plugin name may only contain letters, digits, hyphens and underscores. It is taken from "id" in plugin.json, or else from the name of the folder in the archive.</string>
   <string name="SYS_PLUGIN_PACKAGE_NOT_A_ZIP">The file is not a ZIP archive.</string>
   <string name="SYS_PLUGIN_PACKAGE_NOT_EXTRACTED">The archive could not be unpacked. Check that Admidio may write into its temporary folder.</string>
@@ -1574,7 +1578,9 @@
   <string name="SYS_PLUGIN_PACKAGE_NO_ENTRY_FILE">The archive contains no #VAR1#. Every plugin needs that file.</string>
   <string name="SYS_PLUGIN_PACKAGE_NO_MANIFEST">The archive contains no #VAR1#. Every plugin needs that file.</string>
   <string name="SYS_PLUGIN_PACKAGE_REPLACE">Replace the installed plugin</string>
-  <string name="SYS_PLUGIN_PACKAGE_REPLACE_DESC">The files of the installed plugin are deleted and replaced by the ones in this archive. Its settings and its data are kept.</string>
+  <string name="SYS_PLUGIN_PACKAGE_REPLACED">The files of the plugin #VAR1# were replaced. Its settings and its data are kept.</string>
+  <string name="SYS_PLUGIN_PACKAGE_REPLACED_UPDATE_PENDING">The files of the plugin #VAR1# were replaced. It stays inactive until it is updated in the plugin manager.</string>
+  <string name="SYS_PLUGIN_PACKAGE_REPLACE_DESC">The files of the plugin that is already there are deleted and replaced by the ones in this archive. If it is installed, it keeps its settings, its data and whether it is enabled; otherwise it is installed and enabled for this organization.</string>
   <string name="SYS_PLUGIN_PACKAGE_TOO_LARGE">The archive is too large to be a plugin.</string>
   <string name="SYS_PLUGIN_PACKAGE_UNREADABLE">The file could not be read.</string>
   <string name="SYS_PLUGIN_PACKAGE_UNSAFE_ENTRY">The archive contains the entry #VAR1#, which would write outside the plugin folder. The file was rejected.</string>
@@ -1591,11 +1597,13 @@
   <string name="SYS_PLUGIN_STORE_EMPTY">No plugins are published for this version of Admidio yet.</string>
   <string name="SYS_PLUGIN_STORE_ID_MISMATCH">The catalog offered the plugin #VAR1#, but the downloaded archive contains the plugin #VAR2#. The download was rejected.</string>
   <string name="SYS_PLUGIN_STORE_INSTALL">Install this plugin</string>
+  <string name="SYS_PLUGIN_STORE_INSTALLING">The plugin is being downloaded and installed. Please wait...</string>
   <string name="SYS_PLUGIN_STORE_NOTHING_NEWER">No newer version of the plugin #VAR1# is published.</string>
   <string name="SYS_PLUGIN_STORE_NOT_OFFERED">The plugin #VAR1# is not offered for this version of Admidio.</string>
   <string name="SYS_PLUGIN_STORE_REFRESH">Refresh</string>
   <string name="SYS_PLUGIN_STORE_REFRESHED">The list of plugins was refreshed.</string>
   <string name="SYS_PLUGIN_STORE_UNAVAILABLE">The list of plugins published for Admidio could not be read. Uploading a plugin from a file still works.</string>
+  <string name="SYS_PLUGIN_STORE_UPDATING">The plugin is being downloaded and updated. Please wait...</string>
   <string name="SYS_PLUGIN_STORE_VERSION_MISMATCH">The catalog listed version #VAR2# of the plugin #VAR1#, but the downloaded archive contains version #VAR3#. The download was rejected.</string>
   <string name="SYS_PLUGIN_UPDATE">Update plugin</string>
   <string name="SYS_PLUGIN_UPDATED_TO">Plugin successfully updated to version #VAR1#.</string>
@@ -2383,7 +2391,7 @@
   <string name="SYS_WANT_DELETE_CATEGORY">Do you want to delete the category #VAR1_BOLD#?</string>
   <string name="SYS_WANT_DELETE_ENTRY">Do you want to delete the entry #VAR1_BOLD#?</string>
   <string name="SYS_WANT_DELETE_PHOTO">Would you like to delete the selected photo?</string>
-  <string name="SYS_WANT_INSTALL_FROM_STORE">Do you want to install the plugin #VAR1_BOLD#?\n\nIt will be downloaded and installed without being enabled. You can enable it in the plugin manager afterward.</string>
+  <string name="SYS_WANT_INSTALL_AND_ENABLE_FROM_STORE">Do you want to install the plugin #VAR1_BOLD#?\n\nIt will be downloaded, installed and enabled for this organization.</string>
   <string name="SYS_WANT_REMOVE_PLUGIN">Do you want to remove the plugin #VAR1_BOLD#?\n\nThis affects every organization in this installation. All plugin data will be permanently deleted, and its files will be removed from the server. Disable the plugin if you only want to stop using it.</string>
   <string name="SYS_WANT_REMOVE_PLUGIN_ENABLED_IN">Do you want to remove the plugin #VAR1_BOLD#?\n\nIt is still enabled in these organizations: #VAR2_BOLD#.\n\nRemoval affects every organization in this installation. All plugin data will be permanently deleted, and its files will be removed from the server. Disable the plugin if you only want to stop using it.</string>
   <string name="SYS_WANT_UPDATE_LEGACY_PLUGIN">Do you want to update the plugin #VAR1_BOLD# to its current version?\n\nIts files are replaced by the version for this Admidio. Its data and settings are kept.</string>

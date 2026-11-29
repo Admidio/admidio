@@ -2152,7 +2152,7 @@ final class CoreTasks
             'plugin:show PLUGIN [--format=text|json|json-api]', 'PLUGINS', true,
             array(self::arg('plugin', 'Plugin ID, the name of its directory below plugins/.')),
             array(self::opt('format', 'Output format.', 'FORMAT', false, false, false, array('text', 'json', 'json-api'))));
-        self::task('plugin:install', 'pluginInstall', 'Install a plugin from the store or from an archive file.',
+        self::task('plugin:install', 'pluginInstall', 'Install a plugin from the store or from an archive file and enable it.',
             'plugin:install SOURCE [--replace]', 'PLUGINS', true,
             array(self::arg('source', 'Plugin ID the store offers, or the path of a ZIP archive.')),
             array(self::opt(
@@ -9003,12 +9003,60 @@ final class CoreTasks
         }
 
         $plugin = PluginRegistry::get($id);
-        CliApplication::writeSuccess(
-            'Plugin "' . $id . '"' . ($plugin === null ? '' : ' ' . $plugin->version)
-                . ' installed. Enable it with plugin:enable ' . $id . '.',
-            $options
-        );
-        return 0;
+        $installed = 'Plugin "' . $id . '"' . ($plugin === null ? '' : ' ' . $plugin->version) . ' installed';
+
+        /*
+         * Enabled right away, like an installation in the plugin manager. A failure leaves the files
+         * in place, but the command did not do what it was asked to, so it fails: automation must
+         * not carry on with a plugin that is not running. Which commands finish the job depends on
+         * how far the installation got - once its update scripts have started, the plugin has its
+         * component record, and only plugin:update completes them. The installation stopped before
+         * the plugin was switched on, and plugin:update leaves that as it is, so plugin:enable
+         * follows in either case.
+         */
+        try {
+            $enabled = PluginInstaller::enableAdded($id);
+        } catch (Exception $e) {
+            PluginRegistry::reset();
+            $next = PluginRegistry::getState($id) === PluginRegistry::STATE_UPDATE
+                ? 'Once that is solved, complete its update scripts with plugin:update ' . $id
+                    . ', then enable it with plugin:enable ' . $id . '.'
+                : 'Once that is solved, enable it with plugin:enable ' . $id . '.';
+
+            throw new RuntimeException(
+                $installed . ', but it could not be enabled: ' . $e->getMessage()
+                    . ' Its files are kept. ' . $next,
+                0,
+                $e
+            );
+        }
+
+        if ($enabled) {
+            // PluginInstaller::enable() can only mark the web sessions when there is one
+            self::reloadAllSessions();
+            CliApplication::writeSuccess($installed . ' and enabled.', $options);
+            return CliApplication::EXIT_SUCCESS;
+        }
+
+        /*
+         * The files of an installed plugin were replaced, which keeps whether it is enabled. Newer
+         * files - or the retry of an installation whose update scripts failed - leave it waiting
+         * for its update, and it is not loaded until then; a caller has to be able to tell that
+         * from a plugin that is ready.
+         */
+        PluginRegistry::reset();
+        if (PluginRegistry::getState($id) === PluginRegistry::STATE_UPDATE) {
+            CliApplication::writeWarning(
+                'PLUGIN_UPDATE_PENDING',
+                'The plugin waits for its update and is not loaded until then. Run plugin:update ' . $id . '.',
+                $options
+            );
+            CliApplication::writeSuccess($installed . '; its files were replaced.', $options);
+            return CliApplication::EXIT_STATE_NOT_OK;
+        }
+
+        CliApplication::writeSuccess($installed . '; its files were replaced and it keeps its previous state.', $options);
+        return CliApplication::EXIT_SUCCESS;
     }
 
     public static function pluginInspect(array $arguments, array $options): int
@@ -9130,6 +9178,8 @@ final class CoreTasks
     {
         $plugin = self::resolvePlugin(CliApplication::requireArgument($arguments, 0, 'plugin'));
         PluginInstaller::enable($plugin);
+        // PluginInstaller::enable() can only mark the web sessions when there is one
+        self::reloadAllSessions();
         CliApplication::writeSuccess('Plugin enabled.', $options);
         return 0;
     }
@@ -9138,6 +9188,7 @@ final class CoreTasks
     {
         $plugin = self::resolvePlugin(CliApplication::requireArgument($arguments, 0, 'plugin'));
         PluginInstaller::disable($plugin);
+        self::reloadAllSessions();
         CliApplication::writeSuccess('Plugin disabled.', $options);
         return 0;
     }

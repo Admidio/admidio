@@ -37,6 +37,7 @@
 use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\Plugins\PluginCrashGuard;
 use Admidio\Infrastructure\Plugins\PluginInstaller;
+use Admidio\Infrastructure\Plugins\PluginLoader;
 use Admidio\Infrastructure\Plugins\PluginPackage;
 use Admidio\Infrastructure\Plugins\PluginPanel;
 use Admidio\Infrastructure\Plugins\PluginRegistry;
@@ -134,11 +135,15 @@ try {
 
             $installedId = PluginPackage::install($uploadedFile, !empty($formValues['plugin_replace']));
 
-            $gNavigation->deleteLastUrl();
-            echo json_encode(array(
-                'status' => 'success',
-                'message' => $gL10n->get('SYS_PLUGIN_PACKAGE_INSTALLED', array($installedId)),
-                'url' => SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/plugins.php')
+            // An error is shown in the form, and the administrator stays on its page.
+            $response = PluginsPresenter::enableAddedPlugin($installedId);
+            if ($response['status'] === 'success') {
+                $gNavigation->deleteLastUrl();
+            }
+
+            echo json_encode(array_merge(
+                $response,
+                array('url' => SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/plugins.php'))
             ));
             break;
 
@@ -151,16 +156,30 @@ try {
             // A plugin from before the plugin system was in use, so its new version is installed at
             // once: that carries its data and settings over and leaves it enabled where it was.
             $legacyPlugin = $legacy ? PluginRegistry::get($installedId) : null;
-            if ($legacyPlugin !== null && !PluginRegistry::isInstalled($installedId)) {
-                PluginInstaller::install($legacyPlugin);
+            if ($legacyPlugin !== null) {
+                if (!PluginRegistry::isInstalled($installedId)) {
+                    PluginInstaller::install($legacyPlugin);
+
+                    // install() records a failing entry file instead of throwing it, see PluginInstaller::enable()
+                    if (!PluginLoader::isLoaded($installedId)) {
+                        echo json_encode(array(
+                            'status' => 'error',
+                            'message' => $gL10n->get('SYS_PLUGIN_NOT_LOADED', array(
+                                SecurityUtils::encodeHTML(PluginLoader::getFailures()[$installedId] ?? '')
+                            ))
+                        ));
+                        break;
+                    }
+                }
+
+                echo json_encode(array(
+                    'status' => 'success',
+                    'message' => $gL10n->get('SYS_PLUGIN_UPDATED_TO', array($legacyPlugin->version))
+                ));
+                break;
             }
 
-            echo json_encode(array(
-                'status' => 'success',
-                'message' => $legacyPlugin !== null
-                    ? $gL10n->get('SYS_PLUGIN_UPDATED_TO', array($legacyPlugin->version))
-                    : $gL10n->get('SYS_PLUGIN_PACKAGE_INSTALLED', array($installedId))
-            ));
+            echo json_encode(PluginsPresenter::enableAddedPlugin($installedId));
             break;
 
         case 'store_refresh':
