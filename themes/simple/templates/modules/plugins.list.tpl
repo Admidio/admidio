@@ -47,6 +47,7 @@
                                 {if $pluginEntry.toggle}
                                     <a class="admidio-icon-link {$pluginEntry.toggle.class}" href="javascript:void(0);"
                                        onclick="{$pluginEntry.toggle.dataHref|escape:'html'}"
+                                       data-prerelease-confirmation="{$pluginEntry.toggle.prereleaseConfirmation|escape:'html'}"
                                        data-bs-toggle="tooltip" title="{$pluginEntry.toggle.tooltip|escape:'html'}"
                                        aria-label="{$pluginEntry.toggle.tooltip|escape:'html'}">
                                         <i class="{$pluginEntry.toggle.icon} fs-5"></i></a>
@@ -68,7 +69,10 @@
                                     <div class="text-danger"><small><code>{$diagnostic}</code></small></div>
                                 {/foreach}
                             </td>
-                            <td>{$pluginEntry.version}</td>
+                            <td>
+                                {$pluginEntry.version}
+                                {if $pluginEntry.prereleaseLabel}<span class="badge bg-warning text-dark ms-1">{$pluginEntry.prereleaseLabel|escape:'html'}</span>{/if}
+                            </td>
                             <td>
                                 {if $pluginEntry.versionState === 'update'}
                                     <i class="bi bi-exclamation-triangle-fill me-1 text-warning"
@@ -110,6 +114,7 @@
                             {if $pluginEntry.toggle}
                                 <a class="admidio-icon-link {$pluginEntry.toggle.class}" href="javascript:void(0);"
                                    onclick="{$pluginEntry.toggle.dataHref|escape:'html'}"
+                                   data-prerelease-confirmation="{$pluginEntry.toggle.prereleaseConfirmation|escape:'html'}"
                                    data-bs-toggle="tooltip" title="{$pluginEntry.toggle.tooltip|escape:'html'}"
                                    aria-label="{$pluginEntry.toggle.tooltip|escape:'html'}">
                                     <i class="{$pluginEntry.toggle.icon}"></i></a>
@@ -133,7 +138,9 @@
                             </div>
                             <div id="adm_plugin_card_entry_{$pluginEntry.id}_version">
                                 <strong>{$l10n->get('SYS_PLUGIN_VERSION')}:</strong>
-                                <p>{$pluginEntry.version}</p>
+                                <p>{$pluginEntry.version}
+                                    {if $pluginEntry.prereleaseLabel}<span class="badge bg-warning text-dark ms-1">{$pluginEntry.prereleaseLabel|escape:'html'}</span>{/if}
+                                </p>
                             </div>
                             <div id="adm_plugin_card_entry_{$pluginEntry.id}_installed_version">
                                 <strong>{$l10n->get('SYS_INSTALLED_VERSION')}:</strong>
