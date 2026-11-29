@@ -104,7 +104,7 @@ docker run --detach -it --name "Admidio" \
 * **`-p 8080:8080`:** published port (see https://docs.docker.com/config/containers/container-networking/#published-ports)
 * **admidio/admidio:latest:** Image name with version tag. We recommend a version tag instead of latest, because latest will also switch to the next major version:
   * `admidio/admidio:5.0` always points to the newest 5.0.x release, so you automatically get bugfix and security updates (e.g. with `docker compose pull`)
-  * `admidio/admidio:5.0.19` is a fixed version that never changes
+  * `admidio/admidio:5.0.20` is a fixed version that never changes
   * Older images were only published with a `v` prefix (e.g. `admidio/admidio:v5.0.18`). These tags are still available
 
 ## Volumes
