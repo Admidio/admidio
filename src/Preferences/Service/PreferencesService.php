@@ -5,6 +5,7 @@ namespace Admidio\Preferences\Service;
 use Admidio\Changelog\Service\ChangelogService;
 use Admidio\Infrastructure\Backups;
 use Admidio\Infrastructure\Exception;
+use Admidio\Infrastructure\InstallationSettings;
 use Admidio\Infrastructure\Htaccess;
 use Admidio\Infrastructure\Utils\FileSystemUtils;
 use Admidio\Infrastructure\Utils\SecurityUtils;
@@ -493,6 +494,11 @@ class PreferencesService
                 continue;
             }
 
+            if ($panel === 'common' && $key === 'system_statistics_enabled') {
+                (new InstallationSettings($gDb))->set($key, $value ? '1' : '0');
+                continue;
+            }
+
             if (str_starts_with($key, 'SYSMAIL_')) {
                 if (!isset(Text::SYSTEM_MAIL_DEFAULTS[$key])) {
                     continue; // Switches and read-only previews are not separate templates.
@@ -726,6 +732,38 @@ class PreferencesService
             $settingsManager =& $organization->getSettingsManager();
             // false: an organization that already decided about a preference is not overwritten.
             $settingsManager->setMulti($defaults, false);
+        }
+
+        if (isset($gSettingsManager) && $gSettingsManager instanceof SettingsManager) {
+            $gSettingsManager->resetAll();
+        }
+    }
+
+    /**
+     * Write values of preferences into every organization, replacing what is stored.
+     *
+     * This is for a setting that was one for the whole installation before it became a preference,
+     * as the config.php of a plugin from before the plugin system was (see LegacyConfig).
+     *
+     * @param array<string,mixed> $values The values, keyed by the name of the preference.
+     * @throws Exception
+     */
+    public static function setForAllOrganizations(array $values): void
+    {
+        global $gDb, $gSettingsManager;
+
+        if ($values === array()) {
+            return;
+        }
+
+        // SettingsManager stores a boolean as it casts to a string, and false casts to nothing.
+        $values = array_map(static fn (mixed $value): mixed => is_bool($value) ? (int)$value : $value, $values);
+
+        $statement = $gDb->queryPrepared('SELECT org_id FROM ' . TBL_ORGANIZATIONS);
+        while ($organizationId = $statement->fetchColumn()) {
+            $organization = new Organization($gDb, (int)$organizationId);
+            $settingsManager =& $organization->getSettingsManager();
+            $settingsManager->setMulti($values);
         }
 
         if (isset($gSettingsManager) && $gSettingsManager instanceof SettingsManager) {

@@ -6,6 +6,8 @@ use Admidio\Components\Entity\Component;
 use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\Language;
 use Admidio\Infrastructure\Plugins\Plugin;
+use Admidio\Infrastructure\Plugins\PluginCrashGuard;
+use Admidio\Infrastructure\Plugins\PluginInstaller;
 use Admidio\Infrastructure\Plugins\PluginLoader;
 use Admidio\Infrastructure\Plugins\PluginPages;
 use Admidio\Infrastructure\Plugins\PluginPanel;
@@ -88,6 +90,14 @@ class PluginsPresenter extends PagePresenter
 
         $this->addActionJavascript();
 
+        // The settings of a plugin open in a dialog that is loaded later, when there is no page any
+        // more to add files to. A panel with a multiselect (roles, languages, ...) needs Select2, so
+        // it is loaded here, as the preferences page does for its panels.
+        $this->addCssFile(ADMIDIO_URL . FOLDER_LIBS . '/select2/css/select2.css');
+        $this->addCssFile(ADMIDIO_URL . FOLDER_LIBS . '/select2-bootstrap-theme/select2-bootstrap-5-theme.css');
+        $this->addJavascriptFile(ADMIDIO_URL . FOLDER_LIBS . '/select2/js/select2.js');
+        $this->addJavascriptFile(ADMIDIO_URL . FOLDER_LIBS . '/select2/js/i18n/' . $gL10n->getLanguageLibs() . '.js');
+
         $this->pageContent .= $this->createListContent();
     }
 
@@ -105,6 +115,7 @@ class PluginsPresenter extends PagePresenter
 
         $this->smarty->assign('list', $this->getGroups());
         $this->smarty->assign('failures', PluginLoader::getFailures());
+        $this->smarty->assign('crashedPlugins', self::getCrashNotices());
         $this->smarty->assign('l10n', $gL10n);
 
         try {
@@ -112,6 +123,81 @@ class PluginsPresenter extends PagePresenter
         } catch (\Smarty\Exception $e) {
             throw new Exception($e->getMessage());
         }
+    }
+
+    /**
+     * What the administrators are told about the plugins that are kept out after a crash: one notice
+     * per crashed plugin, with the plugins that are kept out because they require it, and the
+     * address that tries it again. Template: sys-template-parts/plugins.crashed.tpl.
+     *
+     * The plugin administration and the overview show it. Nobody but an administrator can do
+     * anything about a crash, so everybody else gets nothing.
+     * @return array<int,array{message: string, dependants: string, location: string, time: string, retryUrl: string, csrfToken: string}>
+     * @throws Exception
+     */
+    public static function getCrashNotices(): array
+    {
+        global $gCurrentUser, $gCurrentSession, $gL10n, $gSettingsManager;
+
+        if (!isset($gCurrentUser) || !$gCurrentUser->isAdministrator()) {
+            return array();
+        }
+
+        $crashes = PluginCrashGuard::getActive();
+        if ($crashes === array()) {
+            return array();
+        }
+
+        $excluded = PluginRegistry::getExcluded();
+        $notices = array();
+
+        foreach ($crashes as $id => $crash) {
+            $dependants = array();
+            foreach ($excluded as $excludedId => $cause) {
+                if ($cause === $id && $excludedId !== $id) {
+                    $dependants[] = self::getPluginName((string)$excludedId);
+                }
+            }
+
+            $time = \DateTime::createFromFormat(DATE_ATOM, $crash['time']);
+
+            $notices[] = array(
+                'message' => $gL10n->get('SYS_PLUGIN_CRASHED', array(
+                    self::getPluginName($id),
+                    SecurityUtils::encodeHTML($crash['error'])
+                )),
+                'dependants' => $dependants === array() ? ''
+                    : $gL10n->get('SYS_PLUGIN_CRASHED_DEPENDANTS', array(implode(', ', $dependants))),
+                'location' => SecurityUtils::encodeHTML($crash['file'] . ($crash['line'] > 0 ? ':' . $crash['line'] : '')),
+                'time' => $time === false ? SecurityUtils::encodeHTML($crash['time'])
+                    : $time->format($gSettingsManager->getString('system_date') . ' ' . $gSettingsManager->getString('system_time')),
+                'retryUrl' => SecurityUtils::encodeUrl(
+                    ADMIDIO_URL . FOLDER_MODULES . '/plugins.php',
+                    array('mode' => 'retry', 'plugin' => $id)
+                ),
+                'csrfToken' => $gCurrentSession->getCsrfToken()
+            );
+        }
+
+        return $notices;
+    }
+
+    /**
+     * The translated name of a plugin, encoded for HTML. A plugin that is kept out is not loaded,
+     * so its language file has to be put on the search path first.
+     * @param string $id
+     * @return string
+     */
+    private static function getPluginName(string $id): string
+    {
+        $plugin = PluginRegistry::get($id);
+        if ($plugin === null) {
+            return SecurityUtils::encodeHTML($id);
+        }
+
+        PluginLoader::registerLanguages($plugin);
+
+        return SecurityUtils::encodeHTML(Language::translateIfTranslationStrId($plugin->name));
     }
 
     /**
@@ -170,20 +256,19 @@ class PluginsPresenter extends PagePresenter
             // A plugin this installation already has is shown, but there is nothing to do to it here
             // - the plugin manager is where it is enabled, configured and removed.
             if (!$row['installed']) {
+                $legacy = $entry['legacy'];
                 // The same action shape the plugin list uses, so list.functions.tpl renders it.
-                $row['actions'] = array(array(
+                $action = array(
+                    'id' => 'install',
                     'dataHref' => $this->actionScript((string)$entry['id'], 'store_install'),
-                    'dataMessage' => $row['prereleaseLabel'] !== '' ? $gL10n->get('SYS_PRERELEASE_VERSION_WARNING')
-                        : $gL10n->get('SYS_WANT_INSTALL_FROM_STORE', array($name)),
-                    'icon' => 'bi bi-plus-circle-fill',
-                    'tooltip' => $gL10n->get('SYS_PLUGIN_STORE_INSTALL')
-                ));
+                    'dataMessage' => $gL10n->get($legacy ? 'SYS_WANT_UPDATE_LEGACY_PLUGIN' : 'SYS_WANT_INSTALL_FROM_STORE', array($name)),
+                    'icon' => $legacy ? 'bi bi-arrow-clockwise' : 'bi bi-plus-circle-fill',
+                    'tooltip' => $gL10n->get($legacy ? 'SYS_PLUGIN_LEGACY_UPDATE' : 'SYS_PLUGIN_STORE_INSTALL')
+                );
                 if ($row['prereleaseLabel'] !== '') {
-                    $row['actions'][0]['messageType'] = 'warning';
-                    $row['actions'][0]['messageTitle'] = $gL10n->get('SYS_WARNING');
-                    $row['actions'][0]['confirmLabel'] = $gL10n->get('SYS_INSTALL');
-                    $row['actions'][0]['cancelLabel'] = $gL10n->get('SYS_CANCEL');
+                    $action = $this->withPrereleaseWarning($action, $legacy ? 'SYS_PLUGIN_UPDATE' : 'SYS_INSTALL');
                 }
+                $row['actions'] = array($action);
             }
 
             $store[] = $row;
@@ -821,10 +906,25 @@ class PluginsPresenter extends PagePresenter
         return match ($plugin->errorCode) {
             Plugin::ERROR_INVALID_ID => $gL10n->get('SYS_PLUGIN_INVALID_ID', array($plugin->id)),
             Plugin::ERROR_ID_CONFLICT => $gL10n->get('SYS_PLUGIN_ID_CONFLICT', array($plugin->id)),
-            Plugin::ERROR_NO_MANIFEST => $gL10n->get('SYS_PLUGIN_NO_MANIFEST', array(Plugin::MANIFEST_FILE)),
+            Plugin::ERROR_NO_MANIFEST => $this->isLegacyWithUpdate($plugin)
+                ? $gL10n->get('SYS_PLUGIN_LEGACY')
+                : $gL10n->get('SYS_PLUGIN_NO_MANIFEST', array(Plugin::MANIFEST_FILE)),
             Plugin::ERROR_INVALID_MANIFEST => $gL10n->get('SYS_PLUGIN_INVALID_MANIFEST', array(Plugin::MANIFEST_FILE)),
             default => $gL10n->get('SYS_PLUGIN_INCOMPATIBLE', array((string)$plugin->error)),
         };
+    }
+
+    /**
+     * Whether a plugin is a folder from before the plugin system that the plugin directory has a
+     * version for. Such a plugin is not broken, it is waiting for that version.
+     * @param Plugin|null $plugin
+     * @return bool
+     * @throws Exception
+     */
+    private function isLegacyWithUpdate(?Plugin $plugin): bool
+    {
+        return $plugin !== null && $plugin->errorCode === Plugin::ERROR_NO_MANIFEST
+            && PluginStore::getEntry($plugin->id) !== null;
     }
 
     /**
@@ -845,6 +945,7 @@ class PluginsPresenter extends PagePresenter
             && $this->getSettingsPanelId($plugin) !== '') {
             // The settings open in a dialog, so that the administrator keeps their place in the list.
             $actions[] = array(
+                'id' => 'settings',
                 'popup' => true,
                 'dataHref' => SecurityUtils::encodeUrl(
                     ADMIDIO_URL . FOLDER_MODULES . '/plugins.php',
@@ -864,15 +965,17 @@ class PluginsPresenter extends PagePresenter
         if ($state === PluginRegistry::STATE_UPDATE || $release !== null) {
             $action = $this->action($id, 'update', 'bi bi-arrow-clockwise', 'SYS_PLUGIN_UPDATE', 'SYS_WANT_UPDATE_PLUGIN');
             if ($release !== null ? PluginStore::getReleaseStatus($release) !== 'stable' : ($plugin?->prerelease ?? '') !== '') {
-                $action['dataMessage'] = $gL10n->get('SYS_PRERELEASE_VERSION_WARNING');
-                $action['messageType'] = 'warning';
-                $action['messageTitle'] = $gL10n->get('SYS_WARNING');
-                $action['confirmLabel'] = $gL10n->get('SYS_PLUGIN_UPDATE');
-                $action['cancelLabel'] = $gL10n->get('SYS_CANCEL');
+                $action = $this->withPrereleaseWarning($action, 'SYS_PLUGIN_UPDATE');
+            }
+            $actions[] = $action;
+        } elseif ($plugin?->errorCode === Plugin::ERROR_NO_MANIFEST && ($entry = PluginStore::getEntry($id)) !== null) {
+            // The version for the plugin system replaces the old folder and is installed at once.
+            $action = $this->action($id, 'store_install', 'bi bi-arrow-clockwise', 'SYS_PLUGIN_LEGACY_UPDATE', 'SYS_WANT_UPDATE_LEGACY_PLUGIN');
+            if (PluginStore::getReleaseStatus($entry['release']) !== 'stable') {
+                $action = $this->withPrereleaseWarning($action, 'SYS_PLUGIN_UPDATE');
             }
             $actions[] = $action;
         }
-
 
         /*
          * The history of this one plugin. Its component record, its settings and its menu entries
@@ -901,6 +1004,7 @@ class PluginsPresenter extends PagePresenter
              * clicked; it is there so that the tooltip can say what is going on.
              */
             $actions[] = array(
+                'id' => 'built_in',
                 'url' => 'javascript:void(0);',
                 'icon' => 'bi bi-shield-lock',
                 'tooltip' => $gL10n->get('SYS_PLUGIN_BUILT_IN')
@@ -912,7 +1016,7 @@ class PluginsPresenter extends PagePresenter
              */
             $organizations = PluginRegistry::getEnabledOrganizations($id);
 
-            $actions[] = $this->action(
+            $action = $this->action(
                 $id,
                 'remove',
                 'bi bi-trash',
@@ -921,6 +1025,14 @@ class PluginsPresenter extends PagePresenter
                 array(),
                 $organizations === array() ? array($id) : array($id, implode(', ', $organizations))
             );
+
+            // what the plugin itself says removal leaves behind, for example data in other systems
+            $warnings = PluginInstaller::getRemovalWarnings($plugin ?? $id);
+            if ($warnings !== array()) {
+                $action['dataMessage'] .= '<br /><br />' . $gL10n->get('SYS_PLUGIN_REMOVAL_WARNINGS') . '<br />'
+                    . implode('<br />', array_map(static fn (string $warning): string => '&bull; ' . SecurityUtils::encodeHTML($warning), $warnings));
+            }
+            $actions[] = $action;
         }
 
         return $actions;
@@ -967,11 +1079,25 @@ class PluginsPresenter extends PagePresenter
         global $gL10n;
 
         return array(
+            'id' => $mode,
             'dataHref' => $this->actionScript($id, $mode, $parameters),
             'dataMessage' => $gL10n->get($message, $messageVariables ?? array($id)),
             'icon' => $icon,
             'tooltip' => $gL10n->get($tooltip)
         );
+    }
+
+    private function withPrereleaseWarning(array $action, string $confirmLabel): array
+    {
+        global $gL10n;
+
+        $action['dataMessage'] = $gL10n->get('SYS_PRERELEASE_VERSION_WARNING');
+        $action['messageType'] = 'warning';
+        $action['messageTitle'] = $gL10n->get('SYS_WARNING');
+        $action['confirmLabel'] = $gL10n->get($confirmLabel);
+        $action['cancelLabel'] = $gL10n->get('SYS_CANCEL');
+
+        return $action;
     }
 
     /**
