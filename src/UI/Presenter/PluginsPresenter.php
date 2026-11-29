@@ -189,7 +189,9 @@ class PluginsPresenter extends PagePresenter
      * If enabling fails, e.g. on a requirement this installation does not meet, the files stay in place
      * and the reason is shown; the plugin can be enabled in the plugin manager once that is solved.
      * The reason can quote the manifest of the plugin, and both callers show the message as HTML,
-     * so it is encoded.
+     * so it is encoded. A plugin that waits for its update afterwards - its update scripts failed,
+     * or the files of an installed plugin were replaced by a newer version - is not active until it
+     * is updated, and the message says so.
      * @param string $id ID of the plugin whose files were added.
      * @return array{status: string, message: string}
      * @throws Exception
@@ -201,18 +203,29 @@ class PluginsPresenter extends PagePresenter
         try {
             $enabled = PluginInstaller::enableAdded($id);
         } catch (Exception $e) {
+            PluginRegistry::reset();
+
             return array(
                 'status' => 'error',
                 'message' => $gL10n->get(
-                    'SYS_PLUGIN_INSTALLED_NOT_ENABLED',
+                    PluginRegistry::getState($id) === PluginRegistry::STATE_UPDATE
+                        ? 'SYS_PLUGIN_INSTALLED_UPDATE_INCOMPLETE' : 'SYS_PLUGIN_INSTALLED_NOT_ENABLED',
                     array($id, SecurityUtils::encodeHTML($e->getMessage()))
                 )
             );
         }
 
+        if ($enabled) {
+            $messageId = 'SYS_PLUGIN_INSTALLED_AND_ENABLED';
+        } else {
+            PluginRegistry::reset();
+            $messageId = PluginRegistry::getState($id) === PluginRegistry::STATE_UPDATE
+                ? 'SYS_PLUGIN_PACKAGE_REPLACED_UPDATE_PENDING' : 'SYS_PLUGIN_PACKAGE_REPLACED';
+        }
+
         return array(
             'status' => 'success',
-            'message' => $gL10n->get($enabled ? 'SYS_PLUGIN_INSTALLED_AND_ENABLED' : 'SYS_PLUGIN_PACKAGE_REPLACED', array($id))
+            'message' => $gL10n->get($messageId, array($id))
         );
     }
 
@@ -654,8 +667,37 @@ class PluginsPresenter extends PagePresenter
                     + "<span></span></div>")
                     .find("span").text(progressMessages[progress] || progressMessages["default"]);
 
+                /*
+                 * An error stays until the administrator closes the dialog: it is the only place the
+                 * reason is shown. The operation may have changed something before it failed - an
+                 * installation keeps the files it added - so the page is reloaded once the dialog
+                 * is closed, and also when the request itself got no answer, which does not mean
+                 * that the server did nothing. An operation started without a confirmation, like
+                 * refreshing the plugin directory, has no dialog open and gets one of its own.
+                 */
+                function keepPluginActionError(message) {
+                    const $messageBox = $("#adm_modal_messagebox");
+
+                    if ($messageBox.hasClass("show")) {
+                        showPluginActionMessage("error", message);
+                        $("#adm_messagebox_button_no").show();
+                    } else {
+                        showPluginActionError(message);
+                    }
+
+                    $messageBox.one("hidden.bs.modal", function() {
+                        location.reload();
+                    });
+                }
+
                 $.post(url, { "adm_csrf_token": csrfToken }, function(data) {
                     const result = parsePluginResponse(data);
+
+                    if (result.status !== "success") {
+                        keepPluginActionError(result.message);
+                        return;
+                    }
+
                     showPluginActionMessage(result.status, result.message);
 
                     setTimeout(function() {
@@ -664,9 +706,7 @@ class PluginsPresenter extends PagePresenter
                         location.reload();
                     }, 2000);
                 }).fail(function(jqXHR) {
-                    // Nothing was answered, so there is nothing to reload for; the dialog can be closed.
-                    showPluginActionMessage("error", getRequestFailedMessage(jqXHR));
-                    $("#adm_messagebox_button_no").show();
+                    keepPluginActionError(getRequestFailedMessage(jqXHR));
                 });
             }
 

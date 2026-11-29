@@ -1529,6 +1529,7 @@
   <string name="SYS_PLUGIN_INCOMPATIBLE">Dieses Plugin kann nicht verwendet werden: #VAR1#</string>
   <string name="SYS_PLUGIN_INSTALLED_AND_ENABLED">Das Plugin #VAR1# wurde installiert und aktiviert.</string>
   <string name="SYS_PLUGIN_INSTALLED_NOT_ENABLED">Das Plugin #VAR1# wurde installiert, konnte aber nicht aktiviert werden: #VAR2#</string>
+  <string name="SYS_PLUGIN_INSTALLED_UPDATE_INCOMPLETE">Das Plugin #VAR1# wurde installiert, aber seine Update-Skripte wurden nicht abgeschlossen: #VAR2# Sobald das behoben ist, aktualisieren Sie es in der Plugin-Verwaltung und aktivieren Sie es anschließend.</string>
   <string name="SYS_PLUGIN_INSTALL_AND_ENABLE_FROM_FILE_DESC">Wählen Sie die ZIP-Datei eines Plugins aus. Admidio prüft die Datei, bevor Inhalte entpackt werden. Das Plugin wird installiert und für diese Organisation aktiviert.</string>
   <string name="SYS_PLUGIN_INSTALL_FROM_FILE">Aus einer Datei installieren</string>
   <string name="SYS_PLUGIN_INVALID_ID">Der Plugin-Ordner #VAR1# ist kein gültiger Plugin-Name. Ein Plugin-Name darf nur Buchstaben, Ziffern, Bindestriche und Unterstriche enthalten.</string>
@@ -1545,6 +1546,7 @@
   <string name="SYS_PLUGIN_MODULE_PAGES_NOT_WRITABLE">Admidio darf nicht in den eigenen Modulordner schreiben. Daher kann diese Option nicht aktiviert werden. Plugin-Seiten behalten ihre längere Adresse; alle anderen Funktionen bleiben erhalten.</string>
   <string name="SYS_PLUGIN_NOT_FOUND">Das Plugin wurde nicht gefunden.</string>
   <string name="SYS_PLUGIN_NOT_INSTALLED">Das Plugin #VAR1# ist nicht installiert.</string>
+  <string name="SYS_PLUGIN_NOT_LOADED">Das Plugin konnte nicht geladen werden: #VAR1#</string>
   <string name="SYS_PLUGIN_NO_MANIFEST">Dieses Plugin ist nicht mit dem Plugin-System von Admidio ab Version 6.0 kompatibel: Das Manifest #VAR1# fehlt.</string>
   <string name="SYS_PLUGIN_ORPHANED">Plugins mit fehlenden Dateien</string>
   <string name="SYS_PLUGIN_PACKAGE_BROKEN_MANIFEST">Die plugin.json dieses Plugins kann nicht gelesen werden: #VAR1#</string>
@@ -1558,6 +1560,7 @@
   <string name="SYS_PLUGIN_PACKAGE_NO_MANIFEST">Das Archiv enthält keine #VAR1#. Jedes Plugin benötigt diese Datei.</string>
   <string name="SYS_PLUGIN_PACKAGE_REPLACE">Installiertes Plugin ersetzen</string>
   <string name="SYS_PLUGIN_PACKAGE_REPLACED">Die Dateien des Plugins #VAR1# wurden ersetzt. Seine Einstellungen und Daten bleiben erhalten.</string>
+  <string name="SYS_PLUGIN_PACKAGE_REPLACED_UPDATE_PENDING">Die Dateien des Plugins #VAR1# wurden ersetzt. Es bleibt inaktiv, bis es in der Plugin-Verwaltung aktualisiert wurde.</string>
   <string name="SYS_PLUGIN_PACKAGE_REPLACE_DESC">Die Dateien des bereits vorhandenen Plugins werden gelöscht und durch die Dateien aus diesem Archiv ersetzt. Ist es installiert, bleiben seine Einstellungen, seine Daten und ob es aktiviert ist erhalten; sonst wird es installiert und für diese Organisation aktiviert.</string>
   <string name="SYS_PLUGIN_PACKAGE_TOO_LARGE">Das Archiv ist zu groß für ein Plugin.</string>
   <string name="SYS_PLUGIN_PACKAGE_UNREADABLE">Die Datei konnte nicht gelesen werden.</string>

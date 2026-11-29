@@ -338,7 +338,8 @@ final class PluginInstaller
      * given - replacing files is not a decision to switch it on.
      * @param string $id ID of the plugin whose files were added.
      * @return bool **true** if the plugin was enabled, **false** if it was installed before and is
-     *              left as it was.
+     *              left as it was. Such a plugin may wait for its update now, see
+     *              PluginRegistry::getState().
      * @throws Exception
      */
     public static function enableAdded(string $id): bool
@@ -373,6 +374,16 @@ final class PluginInstaller
 
         if (!PluginRegistry::isInstalled($plugin->id)) {
             self::install($plugin);
+
+            /*
+             * install() loads the plugin, and PluginLoader::load() does not throw when the entry
+             * file fails: it records the failure and leaves the plugin out. Switching such a plugin
+             * on would report it as enabled while none of it runs. It stays installed and disabled
+             * instead, so that it can be enabled once its files are fixed.
+             */
+            if (!PluginLoader::isLoaded($plugin->id)) {
+                throw new Exception('SYS_PLUGIN_NOT_LOADED', array(PluginLoader::getFailures()[$plugin->id] ?? ''));
+            }
         }
 
         $gSettingsManager->set($plugin->getEnabledSettingName(), '1');

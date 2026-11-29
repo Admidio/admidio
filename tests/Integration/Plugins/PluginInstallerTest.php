@@ -15,6 +15,7 @@
 namespace Admidio\Tests\Integration\Plugins;
 
 use Admidio\Hooks\Hooks;
+use Admidio\Infrastructure\Cli\CliApplication;
 use Admidio\Infrastructure\Cli\CoreTasks;
 use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\Plugins\LegacyConfig;
@@ -35,6 +36,8 @@ use Admidio\UI\Presenter\PluginsPresenter;
 use FilesystemIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use ReflectionMethod;
+use ReflectionProperty;
 use RuntimeException;
 use ZipArchive;
 
@@ -52,6 +55,11 @@ class PluginInstallerTest extends FilesystemTestCase
     private const DEPENDENT_ID = 'dependent';
 
     /**
+     * The commands are called directly. As json-api they collect what they would print.
+     */
+    private const CLI_OPTIONS = array('format' => 'json-api');
+
+    /**
      * The node "Extensions" of the standard menu, below which a plugin gets its entry.
      */
     private const EXTENSIONS_NODE_ID = 3;
@@ -62,9 +70,20 @@ class PluginInstallerTest extends FilesystemTestCase
     private string $pluginsPath = '';
     private string $modulesPath = '';
 
+    /**
+     * The preferences registered before the test. Loading a plugin registers the ones of its
+     * manifest for the rest of the process, and a test that rewrites the manifest of the fixture
+     * re-encodes the values of an enum as a list; the next load of the plugin would then conflict
+     * with what an earlier test registered, which a request of its own never sees.
+     * @var array<string,mixed>
+     */
+    private array $registeredPreferences = array();
+
     protected function setUp(): void
     {
         parent::setUp();
+
+        $this->registeredPreferences = (new ReflectionProperty(PreferenceDefinitions::class, 'registered'))->getValue();
 
         $root = $this->createIsolatedDirectory('plugin-installer');
         $this->pluginsPath = $root . '/plugins';
@@ -106,6 +125,11 @@ class PluginInstallerTest extends FilesystemTestCase
 
         // the entry file of the fixture registers this filter every time it is included
         Hooks::reset('hello_greeting');
+
+        // what the commands collected: the warnings and the session reload they asked for
+        (new ReflectionMethod(CliApplication::class, 'resetJsonApiState'))->invoke(null, false);
+        (new ReflectionProperty(CliApplication::class, 'reloadAllSessions'))->setValue(null, false);
+        (new ReflectionProperty(PreferenceDefinitions::class, 'registered'))->setValue(null, $this->registeredPreferences);
 
         parent::tearDown();
     }
@@ -318,7 +342,7 @@ class PluginInstallerTest extends FilesystemTestCase
         $archive = $this->packAndRemove(self::DEPENDENT_ID);
 
         try {
-            CoreTasks::pluginInstall(array($archive), array());
+            CoreTasks::pluginInstall(array($archive), self::CLI_OPTIONS);
             $this->fail('plugin:install was expected to fail.');
         } catch (RuntimeException $exception) {
             $this->assertStringContainsString('could not be enabled', $exception->getMessage());
@@ -330,11 +354,12 @@ class PluginInstallerTest extends FilesystemTestCase
     }
 
     /**
-     * Test that plugin:install points to plugin:update when the update scripts of the added plugin fail
+     * Test that plugin:install points to plugin:update and plugin:enable when the update scripts fail
      *
-     * Enabling such a plugin would switch it on with its database changes incomplete.
+     * Enabling such a plugin would switch it on with its database changes incomplete, and the update
+     * alone leaves it disabled, because the installation stopped before it was switched on.
      *
-     * @testdox plugin:install fails and points to plugin:update when the update scripts of the added plugin fail
+     * @testdox plugin:install fails and points to plugin:update, then plugin:enable, when the update scripts of the added plugin fail
      */
     public function testCliInstallPointsToTheUpdateWhenTheUpdateScriptsFail(): void
     {
@@ -343,15 +368,125 @@ class PluginInstallerTest extends FilesystemTestCase
         $archive = $this->packAndRemove(self::PLUGIN_ID);
 
         try {
-            CoreTasks::pluginInstall(array($archive), array());
+            CoreTasks::pluginInstall(array($archive), self::CLI_OPTIONS);
             $this->fail('plugin:install was expected to fail.');
         } catch (RuntimeException $exception) {
-            $this->assertStringContainsString('plugin:update ' . self::PLUGIN_ID, $exception->getMessage());
-            $this->assertStringNotContainsString('plugin:enable', $exception->getMessage());
+            $this->assertMatchesRegularExpression(
+                '/plugin:update ' . self::PLUGIN_ID . '.*plugin:enable ' . self::PLUGIN_ID . '/',
+                $exception->getMessage()
+            );
         }
 
         $this->assertSame(PluginRegistry::STATE_UPDATE, PluginRegistry::getState(self::PLUGIN_ID));
         $this->assertFalse(PluginRegistry::isEnabled(self::PLUGIN_ID));
+
+        // following the advice gets the plugin running
+        $GLOBALS['helloPluginUpdateShouldFail'] = false;
+        CoreTasks::pluginUpdate(array(self::PLUGIN_ID), self::CLI_OPTIONS);
+        CoreTasks::pluginEnable(array(self::PLUGIN_ID), self::CLI_OPTIONS);
+        $this->assertSame(PluginRegistry::STATE_ENABLED, PluginRegistry::getState(self::PLUGIN_ID));
+    }
+
+    /**
+     * Test that plugin:install enables the plugin and marks the web sessions for a reload
+     *
+     * The command line has no web session that PluginInstaller::enable() could mark, and the
+     * sessions cache the preferences that decide whether the plugin is shown.
+     *
+     * @testdox plugin:install enables the added plugin and has every web session reloaded
+     */
+    public function testCliInstallEnablesThePluginAndReloadsTheSessions(): void
+    {
+        $archive = $this->packAndRemove(self::PLUGIN_ID);
+
+        $this->assertSame(CliApplication::EXIT_SUCCESS, CoreTasks::pluginInstall(array($archive), self::CLI_OPTIONS));
+
+        $this->assertSame(PluginRegistry::STATE_ENABLED, PluginRegistry::getState(self::PLUGIN_ID));
+        $this->assertTrue(self::isSessionReloadQueued());
+    }
+
+    /**
+     * Test that replacing the files of an installed plugin by a newer version reports the pending update
+     *
+     * @testdox plugin:install --replace with a newer version reports that the plugin waits for its update
+     */
+    public function testCliReplaceReportsAPendingUpdate(): void
+    {
+        PluginInstaller::enable($this->plugin());
+        $this->writeManifestVersion('1.3.0');
+        $archive = $this->packAndRemove(self::PLUGIN_ID);
+
+        $this->assertSame(
+            CliApplication::EXIT_STATE_NOT_OK,
+            CoreTasks::pluginInstall(array($archive), array_merge(self::CLI_OPTIONS, array('replace' => true)))
+        );
+        $this->assertSame(PluginRegistry::STATE_UPDATE, PluginRegistry::getState(self::PLUGIN_ID));
+        $this->assertContains('PLUGIN_UPDATE_PENDING', array_column(self::jsonApiWarnings(), 'code'));
+    }
+
+    /**
+     * Test that a plugin whose entry file fails is installed, but not switched on
+     *
+     * PluginLoader::load() records the failure instead of throwing it, so enabling has to ask.
+     *
+     * @testdox A plugin whose entry file fails is installed but stays disabled
+     */
+    public function testAPluginWhoseEntryFileFailsIsNotEnabled(): void
+    {
+        $folder = $this->pluginsPath . '/faulty';
+        FileSystemUtils::createDirectoryIfNotExists($folder);
+        $this->createFixtureFile($folder, 'plugin.json', (string)json_encode(array('name' => 'Faulty', 'version' => '1.0.0')));
+        $this->createFixtureFile($folder, 'plugin.php', "<?php\nthrow new RuntimeException('The faulty entry file failed.');\n");
+        PluginRegistry::reset();
+
+        try {
+            PluginInstaller::enableAdded('faulty');
+            $this->fail('Enabling a plugin whose entry file fails was expected to fail.');
+        } catch (Exception $exception) {
+            $this->assertStringContainsString('The faulty entry file failed.', $exception->getMessage());
+        }
+
+        $this->assertTrue(PluginRegistry::isInstalled('faulty'));
+        $this->assertFalse(PluginRegistry::isEnabled('faulty'));
+    }
+
+    /**
+     * Test what the browser is told when the update scripts of an added plugin fail
+     *
+     * @testdox The browser is told to update and then enable a plugin whose update scripts failed
+     */
+    public function testTheBrowserIsToldToUpdateAPluginWhoseUpdateScriptsFailed(): void
+    {
+        global $gL10n;
+
+        $this->writeUpdateScript('1_2', array(10 => 'updateStep10Succeed', 20 => 'updateStep20FailWhileRequested'));
+        $GLOBALS['helloPluginUpdateShouldFail'] = true;
+
+        $response = PluginsPresenter::enableAddedPlugin(self::PLUGIN_ID);
+
+        $this->assertSame('error', $response['status']);
+        $this->assertStringStartsWith(
+            strstr($gL10n->get('SYS_PLUGIN_INSTALLED_UPDATE_INCOMPLETE', array(self::PLUGIN_ID, '')), ':', true),
+            $response['message']
+        );
+    }
+
+    /**
+     * Test what the browser is told when the files of an installed plugin were replaced by a newer version
+     *
+     * @testdox The browser is told that a plugin whose files were replaced by a newer version waits for its update
+     */
+    public function testTheBrowserIsToldThatAReplacedPluginWaitsForItsUpdate(): void
+    {
+        global $gL10n;
+
+        PluginInstaller::enable($this->plugin());
+        $this->writeManifestVersion('1.3.0');
+
+        $response = PluginsPresenter::enableAddedPlugin(self::PLUGIN_ID);
+
+        $this->assertSame('success', $response['status']);
+        $this->assertSame($gL10n->get('SYS_PLUGIN_PACKAGE_REPLACED_UPDATE_PENDING', array(self::PLUGIN_ID)), $response['message']);
     }
 
     /**
@@ -1544,6 +1679,23 @@ class PluginInstallerTest extends FilesystemTestCase
         PluginStore::reset();
 
         return $archive;
+    }
+
+    /**
+     * Whether a command asked for every web session to be reloaded.
+     */
+    private static function isSessionReloadQueued(): bool
+    {
+        return (new ReflectionProperty(CliApplication::class, 'reloadAllSessions'))->getValue();
+    }
+
+    /**
+     * The warnings the commands collected for their json-api answer.
+     * @return array<int,array{code: string, message: string}>
+     */
+    private static function jsonApiWarnings(): array
+    {
+        return (new ReflectionProperty(CliApplication::class, 'jsonApiWarnings'))->getValue();
     }
 
     /**
