@@ -124,5 +124,9 @@
     <step id="450">UpdateStepsCode::updateStep51ConvertBuiltInPlugins</step>
     <step id="460">UpdateStepsCode::updateStep51CheckFor3rdPartyPlugins</step>
     <step id="470">UpdateStepsCode::updateStep60LockPhotoDescendants</step>
+    <step id="480" database="mysql">ALTER TABLE %PREFIX%_components MODIFY COLUMN com_version varchar(32) NOT NULL</step>
+    <step id="490" database="pgsql">ALTER TABLE %PREFIX%_components ALTER COLUMN com_version TYPE varchar(32)</step>
+    <step id="500" database="mysql">ALTER TABLE %PREFIX%_components MODIFY COLUMN com_update_version varchar(32) NOT NULL DEFAULT ''</step>
+    <step id="510" database="pgsql">ALTER TABLE %PREFIX%_components ALTER COLUMN com_update_version TYPE varchar(32)</step>
     <step>stop</step>
 </update>
