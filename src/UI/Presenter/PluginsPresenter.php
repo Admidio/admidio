@@ -183,6 +183,40 @@ class PluginsPresenter extends PagePresenter
     }
 
     /**
+     * Enable a plugin whose files were just added and return the answer for the browser. The
+     * installation from the plugin directory and the upload of a ZIP file both answer with it.
+     *
+     * If enabling fails, e.g. on a requirement this installation does not meet, the files stay in place
+     * and the reason is shown; the plugin can be enabled in the plugin manager once that is solved.
+     * The reason can quote the manifest of the plugin, and both callers show the message as HTML,
+     * so it is encoded.
+     * @param string $id ID of the plugin whose files were added.
+     * @return array{status: string, message: string}
+     * @throws Exception
+     */
+    public static function enableAddedPlugin(string $id): array
+    {
+        global $gL10n;
+
+        try {
+            $enabled = PluginInstaller::enableAdded($id);
+        } catch (Exception $e) {
+            return array(
+                'status' => 'error',
+                'message' => $gL10n->get(
+                    'SYS_PLUGIN_INSTALLED_NOT_ENABLED',
+                    array($id, SecurityUtils::encodeHTML($e->getMessage()))
+                )
+            );
+        }
+
+        return array(
+            'status' => 'success',
+            'message' => $gL10n->get($enabled ? 'SYS_PLUGIN_INSTALLED_AND_ENABLED' : 'SYS_PLUGIN_PACKAGE_REPLACED', array($id))
+        );
+    }
+
+    /**
      * The translated name of a plugin, encoded for HTML. A plugin that is kept out is not loaded,
      * so its language file has to be put on the search path first.
      * @param string $id
@@ -261,7 +295,7 @@ class PluginsPresenter extends PagePresenter
                 // than the small icon of a list action.
                 $install = array(
                     'dataHref' => $this->actionScript((string)$entry['id'], 'store_install', array(), $legacy ? 'update' : 'install'),
-                    'dataMessage' => $gL10n->get($legacy ? 'SYS_WANT_UPDATE_LEGACY_PLUGIN' : 'SYS_WANT_INSTALL_FROM_STORE', array($name)),
+                    'dataMessage' => $gL10n->get($legacy ? 'SYS_WANT_UPDATE_LEGACY_PLUGIN' : 'SYS_WANT_INSTALL_AND_ENABLE_FROM_STORE', array($name)),
                     'icon' => $legacy ? 'bi-arrow-clockwise' : 'bi-download',
                     'label' => $gL10n->get($legacy ? 'SYS_PLUGIN_UPDATE' : 'SYS_INSTALL'),
                     'tooltip' => $gL10n->get($legacy ? 'SYS_PLUGIN_LEGACY_UPDATE' : 'SYS_PLUGIN_STORE_INSTALL')
@@ -330,7 +364,7 @@ class PluginsPresenter extends PagePresenter
             array(
                 'property' => FormPresenter::FIELD_REQUIRED,
                 'allowedMimeTypes' => array('application/zip', 'application/x-zip-compressed'),
-                'helpTextId' => 'SYS_PLUGIN_INSTALL_FROM_FILE_DESC'
+                'helpTextId' => 'SYS_PLUGIN_INSTALL_AND_ENABLE_FROM_FILE_DESC'
             )
         );
 
