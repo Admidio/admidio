@@ -50,6 +50,9 @@ function admHealthResponse(int $statusCode, string $body): void
     exit();
 }
 
+// A PHP notice in the answer would change the text that monitors check, the reason goes to the PHP error log.
+ini_set('display_errors', '0');
+
 $rootPath = dirname(__DIR__);
 
 if (!is_file($rootPath . '/adm_my_files/config.php')) {
@@ -101,13 +104,19 @@ try {
     }
 
     // The version is read directly, Component::checkDatabaseVersion() needs the language object and writes to the log.
+    // All columns are read, because com_update_completed only exists since 4.2 and update.php still supports older
+    // databases: such a database must report "update required", not a failure.
     $statement = $gDb->queryPrepared(
-        'SELECT com_version, com_beta, com_update_completed
+        'SELECT *
            FROM ' . TBL_COMPONENTS . '
           WHERE com_type = ?
             AND com_name_intern = ?',
-        array('SYSTEM', 'CORE')
+        array('SYSTEM', 'CORE'),
+        false
     );
+    if ($statement === false) {
+        throw new RuntimeException('The version of the system component could not be read from the database.');
+    }
     $component = $statement->fetch();
 } catch (Throwable $exception) {
     error_log('Admidio HEALTH: ' . $exception->getMessage());
@@ -121,7 +130,9 @@ if (!is_array($component)) {
 
 $databaseVersion = $component['com_version'] . ((int) $component['com_beta'] > 0 ? '-Beta.' . (int) $component['com_beta'] : '');
 $fileVersion = ADMIDIO_VERSION . (ADMIDIO_VERSION_BETA > 0 ? '-Beta.' . ADMIDIO_VERSION_BETA : '');
-$updateCompleted = in_array($component['com_update_completed'], array(true, 1, '1', 't', 'true'), true);
+// a database before 4.2 has no com_update_completed, its older version alone requires the update
+$updateCompleted = !array_key_exists('com_update_completed', $component)
+    || in_array($component['com_update_completed'], array(true, 1, '1', 't', 'true'), true);
 
 if (!$updateCompleted || version_compare($databaseVersion, $fileVersion) !== 0) {
     admHealthResponse(200, 'update required');
