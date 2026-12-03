@@ -76,6 +76,21 @@ fi
 if [ -f "${ADMIDIO_CONFIG}" ]; then
     echo "[INFO ] configure admidio config.php file"
 
+    # normalize and validate the database type because Admidio only
+    # supports the values 'mariadb', 'mysql' and 'pgsql'
+    case "${ADMIDIO_DB_TYPE:-mysql}" in
+        mysql|mariadb|pgsql)
+            ;;
+        postgresql|postgres)
+            echo "[INFO ] map ADMIDIO_DB_TYPE '${ADMIDIO_DB_TYPE}' to 'pgsql'"
+            ADMIDIO_DB_TYPE="pgsql"
+            ;;
+        *)
+            echo "[ERROR] unsupported ADMIDIO_DB_TYPE '${ADMIDIO_DB_TYPE}'! Possible values: mariadb, mysql, pgsql"
+            exit 1
+            ;;
+    esac
+
     # Select your database system for example 'mysql' or 'pgsql'
     # $gDbType = 'mysql';
     sed -i "s/^\$gDbType.*/\$gDbType = '${ADMIDIO_DB_TYPE:-mysql}';/g" "${ADMIDIO_CONFIG}"

@@ -120,7 +120,9 @@ When you start the `admidio` image, you can adjust the configuration of the Admi
 ### `ADMIDIO_DB_TYPE`
 Admidio supports in addition to MySQL also PostgreSQL databases. This variable specifies which database engine is to be used.
 
-Possible values: mysql or postgresql
+Possible values: mariadb, mysql or pgsql
+
+The Docker entrypoint also accepts `postgres` and `postgresql` and maps them to `pgsql`. Any other value stops the container with an error message.
 
 see https://www.admidio.org/dokuwiki/doku.php?id=en:2.0:konfigurationsdatei_config.php#gdbtype
 
