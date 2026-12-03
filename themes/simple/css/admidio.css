@@ -247,10 +247,22 @@
     background-color: var(--bs-link-color);
 }
 
+/* The two parts of a split button sit together and are as wide as one button with its gap. */
+.admidio-menu-function-split > .nav-link:first-child {
+    margin-right: 0;
+}
+
 @media (max-width: 767px) {
     .admidio-menu-function-node .nav-link {
         width: 150px;
         margin-right: 1rem;
+    }
+    .admidio-menu-function-split > .nav-link:first-child {
+        width: 118px;
+        margin-right: 0;
+    }
+    .admidio-menu-function-split > .dropdown-toggle-split {
+        width: 32px;
     }
 }
 
