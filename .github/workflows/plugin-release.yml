@@ -18,6 +18,9 @@ name: Plugin release
 # EXCLUDED). Its address and SHA-256 are what the release form of the plugin directory on
 # admidio.org asks for. Unlike the source archive GitHub generates for a tag, an attached file never
 # changes, so its checksum stays valid.
+#
+# If the plugin directory contains composer.json, the workflow installs production dependencies
+# from composer.lock in the staging directory and includes that generated vendor/ in the ZIP.
 
 on:
   workflow_call:
@@ -34,8 +37,12 @@ on:
         description: The tag to release. Defaults to the tag the calling workflow runs for.
         type: string
         default: ''
+      composer-php-version:
+        description: PHP version for plugins with Composer dependencies.
+        type: string
+        default: '8.2'
       draft:
-        description: Create a missing release as a draft, to be published by hand.
+        description: Attach new archives to a draft release for manual publication.
         type: boolean
         default: false
     outputs:
@@ -68,6 +75,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ inputs.tag || github.ref }}
+          persist-credentials: false
 
       - name: Read and check the manifest
         id: manifest
@@ -122,11 +130,30 @@ jobs:
             tag=""
           fi
 
+          has_composer=false
+          if [ -f "$DIRECTORY/composer.json" ]; then
+            if [ ! -f "$DIRECTORY/composer.lock" ]; then
+              echo "::error::Commit composer.lock to build a reproducible plugin release."
+              exit 1
+            fi
+            has_composer=true
+          fi
+
           {
             echo "id=$id"
             echo "version=$version"
             echo "tag=$tag"
+            echo "has-composer=$has_composer"
           } >> "$GITHUB_OUTPUT"
+
+      - name: Set up PHP and Composer
+        if: steps.manifest.outputs.has-composer == 'true'
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ inputs.composer-php-version }}
+          extensions: dom, gd, xml, xmlwriter, zip
+          tools: composer:v2
+          coverage: none
 
       - name: Build the archive
         id: build
@@ -134,6 +161,7 @@ jobs:
           DIRECTORY: ${{ inputs.plugin-directory }}
           ID: ${{ steps.manifest.outputs.id }}
           VERSION: ${{ steps.manifest.outputs.version }}
+          HAS_COMPOSER: ${{ steps.manifest.outputs.has-composer }}
         run: |
           # Keep in step with PluginPackage::EXCLUDED: a name that matches is left out at any depth.
           excluded=(.git .github .svn .hg node_modules vendor tests phpunit.xml phpunit.xml.dist
@@ -166,6 +194,15 @@ jobs:
 
           (cd "$DIRECTORY" && find . -mindepth 1 \( "${prune[@]}" \) -prune -o \( -type f -o -type l \) -print0 \
             | xargs -0 --no-run-if-empty cp --parents -L -p -t "$staging/$ID")
+
+          if [ "$HAS_COMPOSER" = true ]; then
+            # Build from the staged copy so checkout-only files and an existing vendor/ stay out.
+            export COMPOSER_ROOT_VERSION="$VERSION"
+            export COMPOSER_MIRROR_PATH_REPOS=1
+            composer --working-dir="$staging/$ID" install --no-dev --prefer-dist --optimize-autoloader \
+              --no-interaction --no-scripts --no-plugins
+            composer --working-dir="$staging/$ID" check-platform-reqs --no-dev --no-plugins
+          fi
 
           # The checkout gives every file the time it ran, and zip stores that time. Use the time of
           # the commit instead, so that building the same commit again gives the same bytes.
@@ -229,6 +266,10 @@ jobs:
               fi
               echo "::notice::The release $TAG already holds this $ARCHIVE."
             else
+              if [ "$DRAFT" = "true" ] && [ "$(gh release view "$TAG" --json isDraft --jq '.isDraft')" != true ]; then
+                echo "::error::The existing release must be a draft before attaching a new archive."
+                exit 1
+              fi
               gh release upload "$TAG" "$ARCHIVE"
             fi
           else
