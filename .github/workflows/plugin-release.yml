@@ -164,16 +164,16 @@ jobs:
           VERSION: ${{ steps.manifest.outputs.version }}
           HAS_COMPOSER: ${{ steps.manifest.outputs.has-composer }}
         run: |
-          # Keep in step with PluginPackage::EXCLUDED: a name that matches is left out at any depth.
-          excluded=(.git .github .svn .hg node_modules vendor tests phpunit.xml phpunit.xml.dist
-                    .phpunit.result.cache .DS_Store Thumbs.db .gitignore .gitattributes)
+          # Keep the checkout filter in step with PluginPackage::EXCLUDED.
+          skipped=(.git .github .svn .hg tests phpunit.xml phpunit.xml.dist
+                   .phpunit.result.cache .DS_Store Thumbs.db .gitignore .gitattributes)
 
           staging="$RUNNER_TEMP/package"
           archive="$ID-$VERSION.zip"
           mkdir -p "$staging/$ID"
 
           prune=()
-          for name in "${excluded[@]}"; do
+          for name in "${skipped[@]}" node_modules vendor; do
             prune+=(-name "$name" -o)
           done
           unset 'prune[${#prune[@]}-1]'
@@ -203,6 +203,14 @@ jobs:
             composer --working-dir="$staging/$ID" install --no-dev --prefer-dist --optimize-autoloader \
               --no-interaction --no-scripts --no-plugins
             composer --working-dir="$staging/$ID" check-platform-reqs --no-dev --no-plugins
+
+            # Remove only paths that PluginPackage::SKIPPED would omit during extraction.
+            package_prune=()
+            for name in __MACOSX "${skipped[@]}"; do
+              package_prune+=(-name "$name" -o)
+            done
+            unset 'package_prune[${#package_prune[@]}-1]'
+            find "$staging/$ID" -mindepth 1 \( "${package_prune[@]}" \) -prune -exec rm -rf -- {} +
           fi
 
           # The checkout gives every file the time it ran, and zip stores that time. Use the time of
@@ -211,6 +219,26 @@ jobs:
           find "$staging/$ID" -exec touch -h -d "@$epoch" {} +
 
           (cd "$staging" && find "$ID" -type f | LC_ALL=C sort | TZ=UTC zip -X -q "$GITHUB_WORKSPACE/$archive" -@)
+
+          # Match PluginPackage's size limits before publishing the archive.
+          python3 - "$archive" <<'PY'
+          import sys
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          archive = Path(sys.argv[1])
+          with ZipFile(archive) as package:
+              entries = package.infolist()
+
+          limits = (
+              ("compressed bytes", archive.stat().st_size, 32 * 1024 * 1024),
+              ("ZIP entries", len(entries), 5000),
+              ("uncompressed bytes", sum(entry.file_size for entry in entries), 128 * 1024 * 1024),
+          )
+          for unit, actual, maximum in limits:
+              if actual > maximum:
+                  sys.exit(f"::error::{archive} has {actual} {unit}, exceeding the Admidio installer limit of {maximum}.")
+          PY
 
           sha256=$(sha256sum "$archive" | cut -d' ' -f1)
           {
