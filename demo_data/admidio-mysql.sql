@@ -284,6 +284,7 @@ INSERT INTO `%PREFIX%_files` (`fil_id`, `fil_fol_id`, `fil_uuid`, `fil_name`, `f
 (5, 1, '2fee7e92-a38a-4129-864c-77d4c90bcf77', 'admidio-readme.md', NULL, 0, 134, 1, '2015-07-01 08:05:23'),
 (6, 1, '9792023e-a74d-4a89-ab89-8a15645b94a4', 'admidio-logo.png', NULL, 0, 45, 1, '2015-07-01 08:07:23'),
 (7, 3, 'd9b14196-e272-44cb-b263-6dd46d704692', '20160511_meeting.txt', NULL, 0, 45, 354, '2015-07-01 08:07:23'),
+(8, 1, '4e4201f5-03ed-46ae-a324-7262165cdcde', 'scope-of-work.pdf', 'Sample scope of work for clubhouse event support.', 0, 0, 1, '2025-09-19 22:00:00'),
 (100, 100, '2859ffec-8691-4d22-a0df-188215e7df25', 'admidio-readme.md', NULL, 0, 14, 1, '2015-07-01 08:05:23'),
 (101, 100, '0213c7e4-3564-4448-ad39-8a19bc56adcb', 'admidio-logo.png', NULL, 0, 6, 1, '2015-07-01 08:07:23');
 
