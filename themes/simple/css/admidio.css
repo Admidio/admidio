@@ -139,18 +139,14 @@
     margin: 0 0 0 0.75rem;
     padding: 0;
     border-radius: 50%;
-    color: var(--admidio-header-font-color);
+    color: var(--admidio-header-link-color);
     font-size: 1.25rem;
     line-height: 1;
     text-decoration: none;
 }
 
-#adm_header_register_icon {
-    order: -1;
-}
-
 #adm_main_navbar .adm-header-icon:active {
-    background-color: color-mix(in srgb, var(--admidio-header-font-color) 15%, transparent);
+    background-color: color-mix(in srgb, var(--admidio-header-link-color) 15%, transparent);
 }
 
 #adm_main_navbar .adm-header-icon:focus-visible {
@@ -160,7 +156,7 @@
 
 @media (hover: hover) and (pointer: fine) {
     #adm_main_navbar .adm-header-icon:hover {
-        color: color-mix(in srgb, var(--admidio-header-font-color) 70%, black);
+        color: color-mix(in srgb, var(--admidio-header-link-color) 10%, black);
     }
 }
 

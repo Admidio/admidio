@@ -151,13 +151,27 @@
                 return Math.max(1, Math.round(element.getBoundingClientRect().height / lineHeight));
             }
 
+            // A word that is wider than the title is cut with an ellipsis but still counts as one line,
+            // so it must be checked separately. Then a smaller font is tried before a word is cut.
+            function wordsFit(element) {
+                var words = element.querySelectorAll('.adm-header-title-word');
+
+                for (var i = 0; i < words.length; i++) {
+                    if (words[i].scrollWidth > words[i].clientWidth) {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+
             function fitsInLines(element, fontSize, maxLines) {
                 element.style.fontSize = fontSize + 'px';
                 element.style.removeProperty('-webkit-line-clamp');
                 element.classList.add('adm-header-title-measuring');
-                var lines = countLines(element);
+                var fits = countLines(element) <= maxLines && wordsFit(element);
                 element.classList.remove('adm-header-title-measuring');
-                return lines <= maxLines;
+                return fits;
             }
 
             function getRemSize(navbar, property, fallbackRem) {
@@ -457,14 +471,14 @@
                     </ul>
 
                     <div class="adm-auth-actions d-md-none">
-                        <a id="adm_header_login_icon" class="adm-header-icon" href="{$urlAdmidio}/system/login.php" title="{$l10n->get('SYS_LOGIN')}" aria-label="{$l10n->get('SYS_LOGIN')}">
-                            <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>
-                        </a>
                         {if $registrationEnabled}
                             <a id="adm_header_register_icon" class="adm-header-icon" href="{$urlAdmidio}/modules/registration.php" title="{$l10n->get('SYS_REGISTER')}" aria-label="{$l10n->get('SYS_REGISTER')}">
                                 <i class="bi bi-person-plus" aria-hidden="true"></i>
                             </a>
                         {/if}
+                        <a id="adm_header_login_icon" class="adm-header-icon" href="{$urlAdmidio}/system/login.php" title="{$l10n->get('SYS_LOGIN')}" aria-label="{$l10n->get('SYS_LOGIN')}">
+                            <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>
+                        </a>
                     </div>
                 </div>
             </div>
