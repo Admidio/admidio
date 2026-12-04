@@ -18,6 +18,10 @@ it is not an HTTP entry point. `PluginRegistry` governs discovery and installed/
 Do not independently scan folders or instantiate unavailable plugin classes in web, CLI or tests.
 Use existing loader/installer/package/store/pages abstractions where appropriate.
 
+Database scripts live in `db_scripts/` (`install.sql`, `update_x_y.xml`, `uninstall.sql`); when each
+one runs, including the takeover of a plugin from before the plugin system, is described in
+`plugins/hello-world/README.md` and `PluginInstaller::install()`.
+
 Contribute through hooks, including `PluginWidget::register()` for overview widgets and
 `PluginPanel::HOOK` for preference panels. Read manifest settings through `$plugin->getSettingValues()`;
 do not add them to core definitions. Read the [hooks skill](../admidio-hooks/SKILL.md) for contracts
