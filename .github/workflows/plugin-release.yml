@@ -152,7 +152,8 @@ jobs:
         with:
           php-version: ${{ inputs.composer-php-version }}
           extensions: dom, gd, xml, xmlwriter, zip
-          tools: composer:v2
+          # Composer-generated vendor files are included in the release checksum.
+          tools: composer:2.11.3
           coverage: none
 
       - name: Build the archive
