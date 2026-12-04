@@ -554,13 +554,17 @@ final class PluginPackage
 
     /**
      * The settings of a plugin from before the plugin system that the folder being replaced still
-     * holds, or **null** if it holds none.
+     * holds, or **null** if the folder is not one of such a plugin.
      *
      * A folder without a manifest is such a plugin, and its config.php holds the settings the
      * administrator made. A folder that already got them carried over by an earlier replacement
      * holds them as LegacyConfig::CARRIED_FILE until the update steps of the plugin took them over.
      * They are carried into the new version under that name, whatever files the new version brings,
      * so that its update steps can still read them (see LegacyConfig).
+     *
+     * An old folder without a config.php is carried over as a file that sets nothing. The
+     * replacement is then still remembered: the installation that follows, in this request or a
+     * later one, takes the earlier version over (see PluginInstaller::install()).
      * @param string $target The folder that is replaced.
      * @param string $id
      * @return string|null
@@ -570,10 +574,13 @@ final class PluginPackage
     {
         if (is_file($target . '/' . LegacyConfig::CARRIED_FILE)) {
             $file = $target . '/' . LegacyConfig::CARRIED_FILE;
-        } elseif (!is_file($target . '/' . Plugin::MANIFEST_FILE) && is_file($target . '/' . LegacyConfig::FILE)) {
+        } elseif (!is_dir($target) || is_file($target . '/' . Plugin::MANIFEST_FILE)) {
+            return null;
+        } elseif (is_file($target . '/' . LegacyConfig::FILE)) {
             $file = $target . '/' . LegacyConfig::FILE;
         } else {
-            return null;
+            return "<?php\n// The folder of an earlier version without " . Plugin::MANIFEST_FILE . " was replaced. It had no\n"
+                . '// ' . LegacyConfig::FILE . ", so there are no settings to take over.\n";
         }
 
         $contents = is_readable($file) ? @file_get_contents($file) : false;

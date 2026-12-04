@@ -177,10 +177,23 @@ and convert what the old version left behind; `LegacyConfig::import()` takes the
 already be in the newest shape, so a step that changes a table is written with `error="ignore"`.
 Admidio treats an installation as such a takeover when
 
-* the plugin directory installs the plugin over a folder without a `plugin.json`, or
-* the plugin manager or `plugin:install --replace` replaces such a folder that had a `config.php`, or
-* the update of Admidio to 6.0 converts one of its own plugins, or
-* an old `config.php` is still in `adm_plugins/` below the plugin ID.
+* the plugin manager, the plugin directory or `plugin:install --replace` replaced a folder without a
+  `plugin.json` — Admidio remembers that until the plugin is installed, even in a later request,
+* the update of Admidio to 6.0 converts one of its own plugins,
+* the folder of the earlier version is still in `adm_plugins/`, because the update to 6.0 could not
+  move it, or
+* `UpdateStepsCode::isTakeOver()` of the plugin returns `true`. That is for an earlier version whose
+  folder is gone or had another name, but whose tables are still there. The method is optional and
+  static, and it runs before `install.sql`, so it sees the database as the earlier version left it:
+
+  ```php
+  public static function isTakeOver(): bool
+  {
+      global $gDb;
+
+      return $gDb->tableExists(TABLE_PREFIX . '_hello_world_greetings');
+  }
+  ```
 
 A `config.php` beside the `plugin.json` is an ordinary file of the plugin and is never taken over.
 

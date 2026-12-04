@@ -112,7 +112,8 @@ class PluginInstallerTest extends FilesystemTestCase
             $GLOBALS['helloPluginUpdatePreviousStepRuns'],
             $GLOBALS['helloPluginUpdateShouldFail'],
             $GLOBALS['helloPluginLifecycleRuns'],
-            $GLOBALS['helloPluginLifecycleShouldFail']
+            $GLOBALS['helloPluginLifecycleShouldFail'],
+            $GLOBALS['helloPluginIsTakeOver']
         );
 
         PluginRegistry::setPluginsPath(null);
@@ -871,6 +872,76 @@ class PluginInstallerTest extends FilesystemTestCase
 
         $this->assertSame('1.2.1', $this->component()['com_version']);
         $this->assertSame(2, $GLOBALS['helloPluginUpdateFirstStepRuns']);
+    }
+
+    /**
+     * Test that the plugin manager remembers that it replaced an old folder without a config.php
+     *
+     * @testdox Replacing a folder without a manifest is a takeover, also when the old folder had no config.php
+     */
+    public function testReplacingAnOldFolderWithoutConfigIsATakeover(): void
+    {
+        $this->writeUpdateScript('1_2', array(10 => 'updateStep10Succeed'));
+        $archive = $this->packAndRemove(self::PLUGIN_ID);
+        $this->writeLegacyFolder(false);
+
+        CoreTasks::pluginInstall(array($archive), array_merge(self::CLI_OPTIONS, array('replace' => true)));
+
+        $this->assertSame(1, $GLOBALS['helloPluginUpdateFirstStepRuns'] ?? 0, 'The update scripts take the earlier version over.');
+        $this->assertSame(PluginRegistry::STATE_ENABLED, PluginRegistry::getState(self::PLUGIN_ID));
+    }
+
+    /**
+     * Test that the plugin's code decides about a takeover where no folder of the earlier version is left
+     *
+     * @testdox UpdateStepsCode::isTakeOver() makes an installation a takeover
+     * @dataProvider provideIsTakeOver
+     * @param bool $isTakeOver What the method of the plugin returns.
+     */
+    public function testIsTakeOverOfThePlugin(bool $isTakeOver): void
+    {
+        $this->writeUpdateScript('1_2', array(10 => 'updateStep10Succeed'));
+        $GLOBALS['helloPluginIsTakeOver'] = $isTakeOver;
+
+        PluginInstaller::enable($this->plugin());
+
+        $this->assertSame($isTakeOver ? 1 : 0, $GLOBALS['helloPluginUpdateFirstStepRuns'] ?? 0);
+        $this->assertSame(PluginRegistry::STATE_ENABLED, PluginRegistry::getState(self::PLUGIN_ID));
+    }
+
+    /**
+     * @return array<string,array{0:bool}>
+     */
+    public static function provideIsTakeOver(): array
+    {
+        return array(
+            'isTakeOver() returns true' => array(true),
+            'isTakeOver() returns false' => array(false)
+        );
+    }
+
+    /**
+     * Test that an old folder the update to 6.0 could not move makes the installation a takeover
+     *
+     * @testdox A folder of the plugin that is still in adm_plugins makes an installation a takeover, also without a config.php
+     */
+    public function testAnOldFolderInAdmPluginsIsATakeover(): void
+    {
+        $oldPlugins = ADMIDIO_PATH . '/adm_plugins';
+        if (file_exists($oldPlugins)) {
+            $this->markTestSkipped('The checkout has an adm_plugins folder of its own, which this test must not touch.');
+        }
+
+        $this->writeUpdateScript('1_2', array(10 => 'updateStep10Succeed'));
+        FileSystemUtils::createDirectoryIfNotExists($oldPlugins . '/' . self::PLUGIN_ID);
+
+        try {
+            PluginInstaller::enable($this->plugin());
+        } finally {
+            FileSystemUtils::deleteDirectoryIfExists($oldPlugins, true);
+        }
+
+        $this->assertSame(1, $GLOBALS['helloPluginUpdateFirstStepRuns'] ?? 0);
     }
 
     /**
@@ -2092,12 +2163,14 @@ class PluginInstallerTest extends FilesystemTestCase
      * Put the folder of the fixture plugin as it was before the plugin system: no manifest, only
      * its code and its config.php.
      */
-    private function writeLegacyFolder(): void
+    private function writeLegacyFolder(bool $withConfig = true): void
     {
         $folder = $this->pluginsPath . '/' . self::PLUGIN_ID;
         FileSystemUtils::createDirectoryIfNotExists($folder);
         $this->createFixtureFile($folder, 'index.php', "<?php\n");
-        $this->createFixtureFile($folder, LegacyConfig::FILE, "<?php\n\$plg_greeting = 'Servus';\n");
+        if ($withConfig) {
+            $this->createFixtureFile($folder, LegacyConfig::FILE, "<?php\n\$plg_greeting = 'Servus';\n");
+        }
         PluginRegistry::reset();
     }
 

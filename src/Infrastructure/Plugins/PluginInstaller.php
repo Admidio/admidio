@@ -53,8 +53,8 @@ final class PluginInstaller
      * Taking over what an earlier version left behind is different: tables in an old shape, a
      * config.php from before the plugin system (see LegacyConfig), menu entries it once inserted
      * itself. Then the update scripts run from the first one on, after install.sql, and a step has
-     * to cope with a database that is already in the newest shape. A plugin is taken over when the
-     * caller says so, or when LegacyConfig finds the settings of an earlier version.
+     * to cope with a database that is already in the newest shape. Whether a plugin is taken over
+     * is decided before install.sql runs, see isTakeOver().
      *
      * db_scripts/install.php runs directly after install.sql, for what SQL cannot do, such as
      * copying files into adm_my_files. See runPhpFile() for what it can use. Until both succeeded
@@ -91,8 +91,7 @@ final class PluginInstaller
         // Reading the update files fails on a malformed one. That has to happen before install.sql
         // created any table, or the failed attempt leaves them behind and every retry fails on them.
         $firstUpdateVersion = self::getFirstUpdateVersion($plugin);
-        $runUpdateScripts = $firstUpdateVersion !== null
-            && ($takeOver || LegacyConfig::find($plugin->id) !== null);
+        $runUpdateScripts = $firstUpdateVersion !== null && ($takeOver || self::isTakeOver($plugin));
 
         self::executeSqlFile($plugin, 'install.sql');
         self::runPhpFile($plugin, 'install.php');
@@ -519,6 +518,44 @@ final class PluginInstaller
             'com_name_intern' => $plugin->id
         ));
         $componentUpdate->updatePlugin($plugin->version, self::getUpdateNamespace($plugin));
+    }
+
+    /**
+     * Whether the installation of a plugin takes over an earlier version from before the plugin
+     * system. That is the case when
+     * - LegacyConfig finds the file of an earlier version, which includes the one the plugin
+     *   manager carried over when it replaced a folder without a manifest,
+     * - the folder of an earlier version is still in adm_plugins/, because the update to Admidio 6.0
+     *   could not move it, or
+     * - the plugin's **UpdateStepsCode::isTakeOver()** returns true. That is for what the earlier
+     *   version leaves behind when its folder is gone or was named differently, such as its tables.
+     * It has to be asked before install.sql runs, which creates the tables of the plugin.
+     * @param Plugin $plugin
+     * @return bool
+     * @throws Exception
+     */
+    private static function isTakeOver(Plugin $plugin): bool
+    {
+        global $gDb;
+
+        if (LegacyConfig::find($plugin->id) !== null || is_dir(ADMIDIO_PATH . '/adm_plugins/' . $plugin->id)) {
+            return true;
+        }
+
+        $class = self::getUpdateNamespace($plugin) . 'UpdateStepsCode';
+        if ($class === 'UpdateStepsCode') {
+            return false;
+        }
+
+        PluginLoader::prepareForUpdate($plugin);
+        if (!class_exists($class) || !method_exists($class, 'isTakeOver')) {
+            return false;
+        }
+        if (method_exists($class, 'setDatabase')) {
+            $class::setDatabase($gDb);
+        }
+
+        return (bool)$class::isTakeOver();
     }
 
     /**
