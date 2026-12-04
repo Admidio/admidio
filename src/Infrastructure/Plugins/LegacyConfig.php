@@ -61,20 +61,27 @@ final class LegacyConfig
      * The file an earlier version of the plugin left behind, or **null** if there is none.
      *
      * It is looked for in the folder of the plugin itself - as CARRIED_FILE where the plugin
-     * manager put the new version in place (see PluginPackage::moveIntoPlace()), as FILE where the
-     * new files were copied over the old ones - and in adm_plugins/, where the plugins of Admidio
-     * itself were and where a plugin stays that the update could not move.
+     * manager put the new version in place (see PluginPackage::moveIntoPlace()), as FILE while the
+     * folder is still the one of the old version - and in adm_plugins/, where the plugins of
+     * Admidio itself were and where a plugin stays that the update could not move.
+     *
+     * A config.php beside a manifest belongs to the plugin of the plugin system, like any other of
+     * its files, and is not the file of an earlier version: it would otherwise be run and its
+     * variables taken over, and the installation would be taken for one over an earlier version
+     * (see PluginInstaller::install()). This is the same rule PluginPackage follows when it carries
+     * the old file over.
      * @param string $pluginId The ID of the plugin, which is the name of its folder.
      * @param string $legacyFolder The name the folder had in adm_plugins/, if it was a different one.
      * @return string|null
      */
     public static function find(string $pluginId, string $legacyFolder = ''): ?string
     {
-        $files = array(
-            PluginRegistry::getPluginsPath() . '/' . $pluginId . '/' . self::CARRIED_FILE,
-            PluginRegistry::getPluginsPath() . '/' . $pluginId . '/' . self::FILE,
-            ADMIDIO_PATH . '/adm_plugins/' . ($legacyFolder === '' ? $pluginId : $legacyFolder) . '/' . self::FILE
-        );
+        $folder = PluginRegistry::getPluginsPath() . '/' . $pluginId;
+        $files = array($folder . '/' . self::CARRIED_FILE);
+        if (!is_file($folder . '/' . Plugin::MANIFEST_FILE)) {
+            $files[] = $folder . '/' . self::FILE;
+        }
+        $files[] = ADMIDIO_PATH . '/adm_plugins/' . ($legacyFolder === '' ? $pluginId : $legacyFolder) . '/' . self::FILE;
 
         foreach ($files as $file) {
             if (is_file($file)) {

@@ -936,6 +936,34 @@ class PluginInstallerTest extends FilesystemTestCase
     }
 
     /**
+     * Test that a config.php of a plugin with a manifest is a file of that plugin
+     *
+     * It is not the file of an earlier version: it is neither run nor taken over, and the plugin is
+     * installed as a new one.
+     *
+     * @testdox A config.php beside the manifest is a file of the plugin and does not make its installation a takeover
+     */
+    public function testAConfigBesideTheManifestIsNoLegacyConfig(): void
+    {
+        $folder = $this->pluginsPath . '/' . self::PLUGIN_ID;
+        $this->createFixtureFile($folder, LegacyConfig::FILE, "<?php\n\$GLOBALS['helloPluginConfigRuns'] = true;\n");
+        $this->writeUpdateScript('1_2', array(10 => 'updateStep10Succeed', 30 => 'updateStep30ImportLegacyConfig'));
+
+        try {
+            $this->assertNull(LegacyConfig::find(self::PLUGIN_ID));
+
+            PluginInstaller::enable($this->plugin());
+
+            $this->assertArrayNotHasKey('helloPluginUpdateFirstStepRuns', $GLOBALS, 'A new installation runs no update step.');
+            $this->assertArrayNotHasKey('helloPluginConfigRuns', $GLOBALS, 'The config.php of the plugin must not be run.');
+            $this->assertSame(30, (int)$this->component()['com_update_step']);
+            $this->assertFileExists($folder . '/' . LegacyConfig::FILE);
+        } finally {
+            unset($GLOBALS['helloPluginConfigRuns']);
+        }
+    }
+
+    /**
      * Test that the settings the plugin manager carried over stay while no update step imports them
      *
      * @testdox The old settings the plugin manager carried over are kept by a version that does not import them
@@ -984,7 +1012,7 @@ class PluginInstallerTest extends FilesystemTestCase
         $second = $this->getFixture()->createAndSaveOrganization('Second Organization', 'SECOND');
         $this->createFixtureFile(
             $this->pluginsPath . '/' . self::PLUGIN_ID,
-            'config.php',
+            LegacyConfig::CARRIED_FILE,
             "<?php\n\$plg_greeting = 'Servus';\n\$plg_unknown = 1;\n"
         );
         $this->writeUpdateScript('1_2', array(30 => 'updateStep30ImportLegacyConfig'));
@@ -1009,21 +1037,21 @@ class PluginInstallerTest extends FilesystemTestCase
 
         $folder = $this->pluginsPath . '/' . self::PLUGIN_ID;
         // a syntax error: the semicolon is missing
-        $this->createFixtureFile($folder, 'config.php', "<?php\n\$plg_greeting = 'Servus'\n");
+        $this->createFixtureFile($folder, LegacyConfig::CARRIED_FILE, "<?php\n\$plg_greeting = 'Servus'\n");
         $this->writeUpdateScript('1_2', array(30 => 'updateStep30ImportLegacyConfig'));
 
         try {
             PluginInstaller::enable($this->plugin());
             $this->fail('The installation was expected to stop at the unreadable config.php.');
         } catch (Exception $exception) {
-            $this->assertStringContainsString('config.php', $exception->getMessage());
+            $this->assertStringContainsString(LegacyConfig::CARRIED_FILE, $exception->getMessage());
         }
 
-        $this->assertFileExists($folder . '/config.php', 'The old configuration must be kept.');
+        $this->assertFileExists($folder . '/' . LegacyConfig::CARRIED_FILE, 'The old configuration must be kept.');
         $this->assertFalse((bool)$this->component()['com_update_completed']);
         $this->assertSame(PluginRegistry::STATE_UPDATE, PluginRegistry::getState(self::PLUGIN_ID));
 
-        file_put_contents($folder . '/config.php', "<?php\n\$plg_greeting = 'Servus';\n");
+        file_put_contents($folder . '/' . LegacyConfig::CARRIED_FILE, "<?php\n\$plg_greeting = 'Servus';\n");
         $plugin = $this->plugin();
         PluginInstaller::update($plugin);
 
@@ -1042,7 +1070,7 @@ class PluginInstallerTest extends FilesystemTestCase
 
         $this->createFixtureFile(
             $this->pluginsPath . '/' . self::PLUGIN_ID,
-            'config.php',
+            LegacyConfig::CARRIED_FILE,
             "\xEF\xBB\xBF<?php\n\$plg_greeting = 'Servus';\n?>\n\n"
         );
         $this->writeUpdateScript('1_2', array(30 => 'updateStep30ImportLegacyConfig'));
@@ -1088,10 +1116,11 @@ class PluginInstallerTest extends FilesystemTestCase
     public function testAnOldConfigWithoutReadPermissionStopsTheInstallation(): void
     {
         $folder = $this->pluginsPath . '/' . self::PLUGIN_ID;
-        $this->createFixtureFile($folder, 'config.php', "<?php\n\$plg_greeting = 'Servus';\n");
-        chmod($folder . '/config.php', 0000);
-        if (is_readable($folder . '/config.php')) {
-            chmod($folder . '/config.php', 0644);
+        $file = $folder . '/' . LegacyConfig::CARRIED_FILE;
+        $this->createFixtureFile($folder, LegacyConfig::CARRIED_FILE, "<?php\n\$plg_greeting = 'Servus';\n");
+        chmod($file, 0000);
+        if (is_readable($file)) {
+            chmod($file, 0644);
             $this->markTestSkipped('The tests run as a user that can read every file.');
         }
         $this->writeUpdateScript('1_2', array(30 => 'updateStep30ImportLegacyConfig'));
@@ -1103,13 +1132,13 @@ class PluginInstallerTest extends FilesystemTestCase
             PluginInstaller::enable($this->plugin());
             $this->fail('The installation was expected to stop at the config.php it may not read.');
         } catch (Exception $exception) {
-            $this->assertStringContainsString('config.php', $exception->getMessage());
+            $this->assertStringContainsString(LegacyConfig::CARRIED_FILE, $exception->getMessage());
         } finally {
             restore_error_handler();
-            chmod($folder . '/config.php', 0644);
+            chmod($file, 0644);
         }
 
-        $this->assertFileExists($folder . '/config.php', 'The old configuration must be kept.');
+        $this->assertFileExists($file, 'The old configuration must be kept.');
         $this->assertFalse((bool)$this->component()['com_update_completed']);
     }
 
@@ -1189,7 +1218,7 @@ class PluginInstallerTest extends FilesystemTestCase
         FileSystemUtils::copyDirectory(ADMIDIO_PATH . '/plugins/birthday', $this->pluginsPath . '/birthday');
         $this->createFixtureFile(
             $this->pluginsPath . '/birthday',
-            'config.php',
+            LegacyConfig::CARRIED_FILE,
             "<?php\n\$plg_show_age = 1;\n\$plg_show_hinweis_keiner = 0;\n\$plg_show_zeitraum = 5;\n"
             . "\$plg_rolle_sql = array(2, 3);\n\$plg_birthday_roles_view_plugin = array();\n"
         );
