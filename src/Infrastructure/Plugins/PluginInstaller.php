@@ -42,8 +42,8 @@ final class PluginInstaller
     }
 
     /**
-     * Install a plugin: run its installation script and its update scripts, create its component
-     * record, give its preferences a row in every organization and add its menu entry.
+     * Run the installation script, create the component record, seed preferences, run versioned
+     * updates and add the plugin's menu entry.
      *
      * The update scripts run from the first one on, whatever the plugin is installed over. That
      * makes them the one place where a plugin changes its schema and takes over what an earlier
@@ -52,9 +52,9 @@ final class PluginInstaller
      * database that is already in the newest shape after the installation script. A step that changes
      * a table is written with error="ignore".
      *
-     * An installation whose update scripts fail keeps its component record at the last step that
-     * ran: the plugin then waits for its update, and update() resumes from that step and completes
-     * the installation. Starting over would rerun the installation script on the tables it already created.
+     * A failed install.xml resumes through install() from its lifecycle checkpoint. Once the
+     * component record exists, a failed versioned update instead resumes through update() from the
+     * component's update checkpoint.
      * @param Plugin $plugin
      * @param bool $addMenuEntry Whether the plugin should get a menu entry below "Extensions". A
      *                           plugin without a page, and one whose manifest says "menu": false,
@@ -66,8 +66,25 @@ final class PluginInstaller
      */
     public static function install(Plugin $plugin, bool $addMenuEntry = true): void
     {
+        if (self::needsLifecycleLock($plugin->id, $plugin)) {
+            PluginLifecycle::withLock($plugin->id, static function () use ($plugin, $addMenuEntry): void {
+                PluginRegistry::reset();
+                self::installPlugin($plugin, $addMenuEntry);
+            });
+        } else {
+            self::installPlugin($plugin, $addMenuEntry);
+        }
+    }
+
+    /**
+     * Perform installation after obtaining the lifecycle lock when required.
+     * Clear the install checkpoint when the component record takes over progress tracking.
+     */
+    private static function installPlugin(Plugin $plugin, bool $addMenuEntry): void
+    {
         global $gDb;
 
+        self::requireNoPendingRemoval($plugin);
         if (PluginRegistry::isInstalled($plugin->id)) {
             throw new Exception('SYS_PLUGIN_ALREADY_INSTALLED', array($plugin->id));
         }
@@ -81,7 +98,7 @@ final class PluginInstaller
         // would otherwise try to create again.
         $firstUpdateVersion = self::getFirstUpdateVersion($plugin);
 
-        if (!self::executeLifecycleXml($plugin, 'install.xml')) {
+        if (!self::executeLifecycleXml($plugin, PluginLifecycle::INSTALL)) {
             self::executeSqlFile($plugin, 'install.sql');
         }
 
@@ -93,6 +110,7 @@ final class PluginInstaller
         $component->setValue('com_name_intern', $plugin->id);
         $component->setValue('com_version', $firstUpdateVersion ?? $plugin->version);
         $component->save();
+        PluginLifecycle::complete($plugin->id, PluginLifecycle::INSTALL);
         $componentId = (int)$component->getValue('com_id');
 
         PluginRegistry::reset();
@@ -140,6 +158,7 @@ final class PluginInstaller
      */
     public static function update(Plugin $plugin): void
     {
+        self::requireNoPendingRemoval($plugin);
         if (!PluginRegistry::isInstalled($plugin->id)) {
             throw new Exception('SYS_PLUGIN_NOT_INSTALLED', array($plugin->id));
         }
@@ -181,6 +200,7 @@ final class PluginInstaller
      */
     public static function updateWithNewerFiles(Plugin $plugin): Plugin
     {
+        self::requireNoPendingRemoval($plugin);
         if (PluginStore::getNewerRelease($plugin->id) !== null) {
             PluginStore::updateFiles($plugin->id);
             PluginRegistry::reset();
@@ -249,6 +269,7 @@ final class PluginInstaller
      *
      * This is the destructive operation of the plugin lifecycle and the only one there is. Disabling
      * a plugin preserves everything; removing it runs its uninstall script before deleting its files.
+     * An unfinished uninstall.xml keeps the plugin inactive. Calling remove() again resumes the script.
      *
      * Removing is an operation on the installation, not on one organization: the schema and the
      * files are shared, so it takes the plugin away from every organization at once. The caller has
@@ -264,18 +285,42 @@ final class PluginInstaller
      */
     public static function remove(Plugin|string $plugin): bool
     {
-        global $gDb;
-
         $id = $plugin instanceof Plugin ? $plugin->id : $plugin;
-
         if (PluginRegistry::isBuiltIn($id)) {
             throw new Exception('SYS_PLUGIN_REMOVE_BUILT_IN', array($id));
         }
 
+        if (self::needsLifecycleLock($id, $plugin instanceof Plugin ? $plugin : null)) {
+            return PluginLifecycle::withLock($id, static function () use ($plugin): bool {
+                PluginRegistry::reset();
+                return self::removePlugin($plugin);
+            });
+        }
+
+        return self::removePlugin($plugin);
+    }
+
+    /**
+     * Complete removal after obtaining the lifecycle lock when required.
+     * Run uninstall.xml before removing the component so a failed script can be retried.
+     * @return bool Whether the plugin files could be removed.
+     */
+    private static function removePlugin(Plugin|string $plugin): bool
+    {
+        global $gDb;
+
+        $id = $plugin instanceof Plugin ? $plugin->id : $plugin;
+
         $componentId = PluginRegistry::getComponentId($id);
+        if ($componentId === 0 && PluginLifecycle::isPending($id, PluginLifecycle::INSTALL)) {
+            throw new Exception('SYS_PLUGIN_INSTALLATION_PENDING', array($id));
+        }
+        if (!$plugin instanceof Plugin && $componentId > 0 && PluginLifecycle::isPending($id, PluginLifecycle::UNINSTALL)) {
+            throw new Exception('INS_ERROR_OPEN_FILE', array(PluginLifecycle::UNINSTALL));
+        }
 
         $ranUninstallXml = $plugin instanceof Plugin && $componentId > 0
-            && self::executeLifecycleXml($plugin, 'uninstall.xml');
+            && self::executeLifecycleXml($plugin, PluginLifecycle::UNINSTALL);
 
         PluginPages::unpublish($plugin);
 
@@ -298,6 +343,7 @@ final class PluginInstaller
             $component = new Component($gDb, $componentId);
             $component->delete();
         }
+        PluginLifecycle::complete($id, PluginLifecycle::UNINSTALL);
 
         $deleted = $plugin instanceof Plugin ? self::deleteDirectory($plugin) : true;
 
@@ -375,6 +421,7 @@ final class PluginInstaller
     {
         global $gSettingsManager, $gCurrentSession;
 
+        self::requireNoPendingRemoval($plugin);
         if (!PluginRegistry::isInstalled($plugin->id)) {
             self::install($plugin);
 
@@ -524,11 +571,38 @@ final class PluginInstaller
     }
 
     /**
-     * Run the lifecycle XML if present, with the same numbered steps as update_x_y.xml.
-     * A retry runs the script from its first step,
-     * so steps must tolerate changes made by an earlier attempt.
-     * @return bool Whether an XML script was present.
-     * @throws Exception
+     * Prevent installation, enabling or updating while removal may have already changed plugin data.
+     * @throws Exception If the administrator must finish removing the plugin first.
+     */
+    private static function requireNoPendingRemoval(Plugin $plugin): void
+    {
+        if (PluginLifecycle::isPending($plugin->id, PluginLifecycle::UNINSTALL)) {
+            throw new Exception('SYS_PLUGIN_REMOVAL_PENDING', array($plugin->id));
+        }
+    }
+
+    /**
+     * Decide whether to serialize installation and removal. A pending checkpoint still requires
+     * the lock if the script or the entire plugin directory has disappeared.
+     * @param Plugin|null $plugin The plugin on disk, or null for an orphaned component.
+     */
+    private static function needsLifecycleLock(string $id, ?Plugin $plugin): bool
+    {
+        $directory = $plugin?->getDirectory(Plugin::DIR_DB_SCRIPTS);
+        foreach (array(PluginLifecycle::INSTALL, PluginLifecycle::UNINSTALL) as $script) {
+            if (PluginLifecycle::isPending($id, $script) || ($directory !== null && is_file($directory . '/' . $script))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Validate the lifecycle XML before running any step, then resume after the last saved step ID.
+     * A stop marker ends execution. The remaining elements are still validated.
+     * @param string $fileName install.xml or uninstall.xml.
+     * @return bool Whether XML handled the operation. False allows the legacy SQL script to run.
+     * @throws Exception If the XML, its checkpoint or a step prevents the operation from completing.
      */
     private static function executeLifecycleXml(Plugin $plugin, string $fileName): bool
     {
@@ -536,6 +610,9 @@ final class PluginInstaller
 
         $directory = $plugin->getDirectory(Plugin::DIR_DB_SCRIPTS);
         if ($directory === null || !is_file($directory . '/' . $fileName)) {
+            if (PluginLifecycle::isPending($plugin->id, $fileName)) {
+                throw new Exception('INS_ERROR_OPEN_FILE', array($fileName));
+            }
             return false;
         }
 
@@ -547,29 +624,41 @@ final class PluginInstaller
             libxml_clear_errors();
             libxml_use_internal_errors($previous);
         }
-        if ($xml === false) {
+        if ($xml === false || $xml->getName() !== 'update' || trim((string)$xml) !== '' || $xml->getDocNamespaces(true) !== array()
+            || dom_import_simplexml($xml)->ownerDocument->doctype !== null || $xml->count() === 0) {
             throw new Exception('INS_ERROR_OPEN_FILE', array($path));
         }
 
         $steps = array();
         $lastId = 0;
+        $stopped = false;
         foreach ($xml->children() as $step) {
             $content = trim((string)$step);
-            if ($step->getName() === 'step' && $content === ComponentUpdate::UPDATE_STEP_STOP) {
-                break;
+            if ($step->getName() === 'step' && $step->count() === 0 && $content === ComponentUpdate::UPDATE_STEP_STOP) {
+                $stopped = true;
+                continue;
             }
             $id = (string)$step['id'];
-            if ($step->getName() !== 'step' || $content === '' || !ctype_digit($id) || (int)$id <= $lastId) {
+            if ($step->getName() !== 'step' || $step->count() !== 0 || $content === '' || !ctype_digit($id) || (int)$id <= $lastId) {
                 throw new Exception('INS_ERROR_OPEN_FILE', array($path));
             }
-            $steps[] = $step;
+            if (!$stopped) {
+                $steps[(int)$id] = $step;
+            }
             $lastId = (int)$id;
         }
 
         PluginLoader::prepareForUpdate($plugin);
         $namespace = self::getUpdateNamespace($plugin);
-        foreach ($steps as $step) {
-            ComponentUpdate::executeScriptStep($gDb, $step, $fileName, $namespace);
+        $checkpoint = PluginLifecycle::checkpoint($plugin, $fileName);
+        if ($checkpoint > 0 && !isset($steps[$checkpoint])) {
+            throw new Exception('INS_ERROR_OPEN_FILE', array($fileName));
+        }
+        foreach ($steps as $id => $step) {
+            if ($id > $checkpoint) {
+                ComponentUpdate::executeScriptStep($gDb, $step, $fileName, $namespace, lifecycle: true);
+                PluginLifecycle::save($plugin, $fileName, $id);
+            }
         }
 
         return true;

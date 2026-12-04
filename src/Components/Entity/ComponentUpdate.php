@@ -133,7 +133,7 @@ class ComponentUpdate extends Component
     }
 
     /**
-     * Get method name and execute this method
+     * Resolve and invoke an UpdateStepsCode callback with the database for the current operation.
      * @param Database $database
      * @param string $updateStepContent
      * @param string $namespace
@@ -192,11 +192,14 @@ class ComponentUpdate extends Component
 
     /**
      * Execute one SQL or UpdateStepsCode step shared by updates and plugin lifecycle scripts.
-     * The database attribute selects an engine, and error="ignore" applies to SQL only.
+     * The database attribute selects an engine, and error="ignore" applies to SQL only. The caller
+     * owns checkpoint persistence because updates and lifecycle operations store progress separately.
      * @param string $script Version or filename used to identify the script in error messages.
+     * @param bool $lifecycle Use a translated lifecycle error and log detailed diagnostics server-side.
      * @throws Exception
      */
-    public static function executeScriptStep(Database $database, SimpleXMLElement $xmlNode, string $script, string $namespace): void
+    public static function executeScriptStep(Database $database, SimpleXMLElement $xmlNode, string $script, string $namespace,
+        bool $lifecycle = false): void
     {
         global $gLogger;
 
@@ -229,6 +232,9 @@ class ComponentUpdate extends Component
                 try {
                     self::executeUpdateMethod($database, $updateStepContent, $namespace);
                 } catch (Throwable $e) {
+                    if ($lifecycle) {
+                        self::failLifecycleStep($script, $xmlNode, $e);
+                    }
                     if ($cli) {
                         throw new Exception('SCRIPT ERROR: ' . $errorMessage . PHP_EOL
                             . 'MESSAGE: ' . $e->getMessage() . PHP_EOL
@@ -252,9 +258,15 @@ class ComponentUpdate extends Component
                 }
 
                 try {
-                    self::executeUpdateSql($database, $updateStepContent, $showError);
+                    $success = self::executeUpdateSql($database, $updateStepContent, $showError && !$lifecycle);
                 } catch (Throwable $e) {
+                    if ($lifecycle) {
+                        self::failLifecycleStep($script, $xmlNode, $e);
+                    }
                     throw new Exception($errorMessage . ($cli ? PHP_EOL : '<br />') . $e->getMessage());
+                }
+                if ($lifecycle && $showError && !$success) {
+                    self::failLifecycleStep($script, $xmlNode);
                 }
             }
             $gLogger->debug('UPDATE: Execution time ' . getExecutionTime($startTime));
@@ -264,6 +276,19 @@ class ComponentUpdate extends Component
                 array('database' => (string) $xmlNode['database'], 'step' => (int) $xmlNode['id'])
             );
         }
+    }
+
+    /**
+     * Log the original failure and expose only the script name and step ID to the caller.
+     * @throws Exception The translated lifecycle error without the underlying exception details.
+     */
+    private static function failLifecycleStep(string $script, SimpleXMLElement $step, ?Throwable $exception = null): never
+    {
+        global $gLogger;
+
+        $id = (string)(int)$step['id'];
+        $gLogger->error('Plugin lifecycle step failed.', array('script' => $script, 'step' => $id, 'exception' => $exception));
+        throw new Exception('SYS_PLUGIN_LIFECYCLE_STEP_FAILED', array($id, $script));
     }
 
     /**

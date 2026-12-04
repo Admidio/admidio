@@ -21,6 +21,7 @@ use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\Plugins\LegacyConfig;
 use Admidio\Infrastructure\Plugins\Plugin;
 use Admidio\Infrastructure\Plugins\PluginInstaller;
+use Admidio\Infrastructure\Plugins\PluginLifecycle;
 use Admidio\Infrastructure\Plugins\PluginLoader;
 use Admidio\Infrastructure\Plugins\PluginPages;
 use Admidio\Infrastructure\Plugins\PluginRegistry;
@@ -1530,6 +1531,118 @@ class PluginInstallerTest extends FilesystemTestCase
         $this->assertTrue(PluginRegistry::isInstalled(self::PLUGIN_ID));
         $this->assertNotEmpty($this->component());
         $this->assertFileExists($directory . '/uninstall.xml');
+    }
+
+    public function testLifecycleXmlRejectsWrongRootBeforeEitherScriptRuns(): void
+    {
+        $directory = $this->pluginsPath . '/' . self::PLUGIN_ID . '/db_scripts';
+        mkdir($directory);
+        file_put_contents($directory . '/install.xml', '<configuration/>');
+        $where = " WHERE com_type = 'SYSTEM' AND com_name_intern = 'CORE'";
+        $select = 'SELECT com_beta FROM ' . TBL_COMPONENTS . $where;
+        $before = $this->getDatabase()->queryPrepared($select)->fetchColumn();
+        file_put_contents($directory . '/install.sql', 'UPDATE %PREFIX%_components SET com_beta = 99' . $where);
+
+        try {
+            PluginInstaller::install($this->plugin());
+            $this->fail('An unrelated XML root must abort installation.');
+        } catch (Exception $exception) {
+            $this->assertSame('INS_ERROR_OPEN_FILE', $exception->getTranslationId());
+        }
+
+        $this->assertFalse(PluginRegistry::isInstalled(self::PLUGIN_ID));
+        $this->assertFalse(PluginLifecycle::isPending(self::PLUGIN_ID, PluginLifecycle::INSTALL));
+        $this->assertSame($before, $this->getDatabase()->queryPrepared($select)->fetchColumn());
+    }
+
+    public function testLifecycleInstallResumesAndKeepsCallbackDetailsOutOfTheResponse(): void
+    {
+        $this->writeFailingLifecycleScript(PluginLifecycle::INSTALL);
+        $plugin = $this->plugin();
+        $GLOBALS['helloPluginUpdateShouldFail'] = true;
+
+        try {
+            PluginInstaller::install($plugin);
+            $this->fail('The second installation step should fail.');
+        } catch (Exception $exception) {
+            $this->assertSame('SYS_PLUGIN_LIFECYCLE_STEP_FAILED', $exception->getTranslationId());
+            $this->assertStringContainsString('20', $exception->getMessage());
+            $this->assertStringContainsString('install.xml', $exception->getMessage());
+            $this->assertStringNotContainsString('The test plugin update step failed.', $exception->getMessage());
+            $this->assertStringNotContainsString($plugin->path, $exception->getMessage());
+        }
+        $this->assertFalse(PluginRegistry::isInstalled(self::PLUGIN_ID));
+        $this->assertTrue(PluginLifecycle::isPending(self::PLUGIN_ID, PluginLifecycle::INSTALL));
+        $this->assertSame(1, $GLOBALS['helloPluginUpdateFirstStepRuns']);
+
+        PluginRegistry::reset();
+        PluginLoader::reset();
+        $GLOBALS['helloPluginUpdateShouldFail'] = false;
+        $this->writeManifestVersion('1.2.1');
+        try {
+            PluginInstaller::install($this->plugin());
+            $this->fail('A different package version must not use the installation checkpoint.');
+        } catch (Exception $exception) {
+            $this->assertSame('INS_ERROR_OPEN_FILE', $exception->getTranslationId());
+        }
+        $this->assertFalse(PluginRegistry::isInstalled(self::PLUGIN_ID));
+        $this->writeManifestVersion(self::PLUGIN_VERSION);
+
+        PluginInstaller::install($this->plugin());
+        $this->assertTrue(PluginRegistry::isInstalled(self::PLUGIN_ID));
+        $this->assertFalse(PluginLifecycle::isPending(self::PLUGIN_ID, PluginLifecycle::INSTALL));
+        $this->assertSame(1, $GLOBALS['helloPluginUpdateFirstStepRuns']);
+    }
+
+    public function testLifecycleRemovalDisablesPluginWhilePendingAndResumes(): void
+    {
+        $plugin = $this->plugin();
+        PluginInstaller::enable($plugin);
+        $this->assertTrue(PluginRegistry::isEnabled(self::PLUGIN_ID));
+        $this->writeFailingLifecycleScript(PluginLifecycle::UNINSTALL);
+        $GLOBALS['helloPluginUpdateShouldFail'] = true;
+
+        try {
+            PluginInstaller::remove($plugin);
+            $this->fail('The second removal step should fail.');
+        } catch (Exception $exception) {
+            $this->assertSame('SYS_PLUGIN_LIFECYCLE_STEP_FAILED', $exception->getTranslationId());
+        }
+        $this->assertTrue(PluginRegistry::isInstalled(self::PLUGIN_ID));
+        $this->assertFalse(PluginRegistry::isEnabled(self::PLUGIN_ID));
+        $this->assertTrue(PluginLifecycle::isPending(self::PLUGIN_ID, PluginLifecycle::UNINSTALL));
+        $this->assertSame(1, $GLOBALS['helloPluginUpdateFirstStepRuns']);
+
+        try {
+            PluginInstaller::enable($plugin);
+            $this->fail('A pending removal must prevent enabling the plugin.');
+        } catch (Exception $exception) {
+            $this->assertSame('SYS_PLUGIN_REMOVAL_PENDING', $exception->getTranslationId());
+        }
+        try {
+            PluginInstaller::updateWithNewerFiles($plugin);
+            $this->fail('A pending removal must prevent replacing the plugin during an update.');
+        } catch (Exception $exception) {
+            $this->assertSame('SYS_PLUGIN_REMOVAL_PENDING', $exception->getTranslationId());
+        }
+
+        PluginRegistry::reset();
+        PluginLoader::reset();
+        $GLOBALS['helloPluginUpdateShouldFail'] = false;
+        $this->assertTrue(PluginInstaller::remove($this->plugin()));
+        $this->assertFalse(PluginRegistry::isInstalled(self::PLUGIN_ID));
+        $this->assertFalse(PluginLifecycle::isPending(self::PLUGIN_ID, PluginLifecycle::UNINSTALL));
+        $this->assertSame(1, $GLOBALS['helloPluginUpdateFirstStepRuns']);
+    }
+
+    private function writeFailingLifecycleScript(string $script): void
+    {
+        $directory = $this->pluginsPath . '/' . self::PLUGIN_ID . '/db_scripts';
+        FileSystemUtils::createDirectoryIfNotExists($directory);
+        $this->registerCleanupPath($this->getTestDataRoot() . '/plugin-lifecycle/' . hash('sha256', self::PLUGIN_ID) . '.' . $script);
+        file_put_contents($directory . '/' . $script,
+            '<update><step id="10">UpdateStepsCode::updateStep10Succeed</step>'
+            . '<step id="20">UpdateStepsCode::updateStep20FailWhileRequested</step><step>stop</step></update>');
     }
 
     /**

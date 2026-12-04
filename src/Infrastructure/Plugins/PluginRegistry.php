@@ -337,8 +337,8 @@ final class PluginRegistry
     }
 
     /**
-     * Whether the plugin is enabled for the current organization. An unusable or uninstalled
-     * plugin is never enabled, whatever the preference says.
+     * Whether a valid, installed plugin is enabled for the current organization. A pending
+     * removal overrides every organization's enabled preference until the removal finishes.
      *
      * Enabling a plugin is an explicit decision of an organization, so nothing but a preference
      * that says so enables it. Every organization has one: PluginLoader registers the preference
@@ -353,7 +353,8 @@ final class PluginRegistry
         global $gSettingsManager;
 
         $plugin = self::get($id);
-        if ($plugin === null || !$plugin->isValid() || !self::isInstalled($id)) {
+        if ($plugin === null || !$plugin->isValid() || !self::isInstalled($id)
+            || PluginLifecycle::isPending($id, PluginLifecycle::UNINSTALL)) {
             return false;
         }
 
