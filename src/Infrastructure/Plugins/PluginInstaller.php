@@ -42,15 +42,19 @@ final class PluginInstaller
     }
 
     /**
-     * Install a plugin: run its installation SQL and its update scripts, create its component
-     * record, give its preferences a row in every organization and add its menu entry.
+     * Install a plugin: run its installation SQL, create its component record, give its preferences
+     * a row in every organization and add its menu entry.
      *
-     * The update scripts run from the first one on, whatever the plugin is installed over. That
-     * makes them the one place where a plugin changes its schema and takes over what an earlier
-     * version left behind - tables in an old shape, a config.php from before the plugin system (see
-     * LegacyConfig), menu entries it once inserted itself. A step therefore has to cope with a
-     * database that is already in the newest shape, which is what install.sql creates: a step that
-     * changes a table is written with error="ignore".
+     * A new installation is like the installation of Admidio itself: install.sql creates the newest
+     * shape, and the update scripts do not run. The component record starts at the version of the
+     * plugin and at the last step of its update file, so that an update only runs the steps a later
+     * version adds.
+     *
+     * Taking over what an earlier version left behind is different: tables in an old shape, a
+     * config.php from before the plugin system (see LegacyConfig), menu entries it once inserted
+     * itself. Then the update scripts run from the first one on, after install.sql, and a step has
+     * to cope with a database that is already in the newest shape. A plugin is taken over when the
+     * caller says so, or when LegacyConfig finds the settings of an earlier version.
      *
      * db_scripts/install.php runs directly after install.sql, for what SQL cannot do, such as
      * copying files into adm_my_files. See runPhpFile() for what it can use. Until both succeeded
@@ -66,10 +70,12 @@ final class PluginInstaller
      *                           never gets one - see Plugin::wantsMenuEntry(). Neither does a plugin
      *                           whose update scripts took over an entry of an earlier version by
      *                           giving it the component of the plugin.
+     * @param bool $takeOver Whether the plugin takes over the data of a version from before the
+     *                       plugin system, which only its update scripts know how to convert.
      * @return void
      * @throws Exception
      */
-    public static function install(Plugin $plugin, bool $addMenuEntry = true): void
+    public static function install(Plugin $plugin, bool $addMenuEntry = true, bool $takeOver = false): void
     {
         global $gDb;
 
@@ -85,17 +91,24 @@ final class PluginInstaller
         // Reading the update files fails on a malformed one. That has to happen before install.sql
         // created any table, or the failed attempt leaves them behind and every retry fails on them.
         $firstUpdateVersion = self::getFirstUpdateVersion($plugin);
+        $runUpdateScripts = $firstUpdateVersion !== null
+            && ($takeOver || LegacyConfig::find($plugin->id) !== null);
 
         self::executeSqlFile($plugin, 'install.sql');
         self::runPhpFile($plugin, 'install.php');
 
-        $component = new Component($gDb);
+        $component = new ComponentUpdate($gDb);
         $component->setValue('com_type', PluginRegistry::COMPONENT_TYPE);
         $component->setValue('com_name', $plugin->name);
         // The update mechanism resolves db_scripts/update_x_y.xml through com_name_intern, so it
         // has to be the directory name and nothing else.
         $component->setValue('com_name_intern', $plugin->id);
-        $component->setValue('com_version', $firstUpdateVersion ?? $plugin->version);
+        if ($runUpdateScripts) {
+            $component->setValue('com_version', $firstUpdateVersion);
+        } else {
+            $component->setValue('com_version', $plugin->version);
+            $component->setValue('com_update_step', $component->getMaxUpdateStep());
+        }
         $component->save();
         $componentId = (int)$component->getValue('com_id');
 
@@ -108,7 +121,7 @@ final class PluginInstaller
         PluginLoader::load($plugin);
         PreferencesService::seedDefaults(self::getPreferenceNames($plugin));
 
-        if ($firstUpdateVersion !== null) {
+        if ($runUpdateScripts) {
             try {
                 self::runUpdateScripts($plugin);
             } finally {

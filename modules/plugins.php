@@ -160,7 +160,7 @@ try {
             $legacyPlugin = $legacy ? PluginRegistry::get($installedId) : null;
             if ($legacyPlugin !== null) {
                 if (!PluginRegistry::isInstalled($installedId)) {
-                    PluginInstaller::install($legacyPlugin);
+                    PluginInstaller::install($legacyPlugin, takeOver: true);
 
                     // install() records a failing entry file instead of throwing it, see PluginInstaller::enable()
                     if (!PluginLoader::isLoaded($installedId)) {
