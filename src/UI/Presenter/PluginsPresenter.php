@@ -530,6 +530,7 @@ class PluginsPresenter extends PagePresenter
         $warningTitle = json_encode($gL10n->get('SYS_WARNING'), JSON_THROW_ON_ERROR);
         $enableButtons = json_encode(array($gL10n->get('SYS_ENABLE'), $gL10n->get('SYS_CANCEL')), JSON_THROW_ON_ERROR);
         $installButtons = json_encode(array($gL10n->get('SYS_INSTALL'), $gL10n->get('SYS_CANCEL')), JSON_THROW_ON_ERROR);
+        $removeAnywayButtons = json_encode(array($gL10n->get('SYS_PLUGIN_REMOVE_ANYWAY'), $gL10n->get('SYS_CANCEL')), JSON_THROW_ON_ERROR);
         // What the confirmation shows while an operation runs, by the progress kind actionScript() names.
         $progressMessages = json_encode(array(
             'install' => $gL10n->get('SYS_PLUGIN_STORE_INSTALLING'),
@@ -652,6 +653,27 @@ class PluginsPresenter extends PagePresenter
                 messageBox(message, ' . $errorTitle . ', "error");
             }
 
+            /*
+             * The uninstall script of a plugin failed, and nothing was removed. The confirmation is
+             * still open, so it is reused to ask whether to remove the plugin without the script -
+             * the same operation again, with that decision added to it.
+             */
+            function askToRemoveWithoutUninstallScript(url, csrfToken, progress, message) {
+                const buttonLabels = ' . $removeAnywayButtons . ';
+                const skipUrl = new URL(url, window.location.href);
+                skipUrl.searchParams.set("skip_uninstall_script", "1");
+
+                $("#adm_status_message").html("");
+                $("#adm_modal_messagebox .modal-title").text(' . $warningTitle . ');
+                $("#adm_modal_messagebox .modal-body").html("<p class=\"alert alert-warning\"><i class=\"bi bi-exclamation-triangle-fill\" style=\"font-size: 2rem;\"></i>"
+                    + message + "</p>");
+                $("#adm_messagebox_button_yes").text(buttonLabels[0]).show();
+                $("#adm_messagebox_button_no").text(buttonLabels[1]).show();
+                document.getElementById("adm_messagebox_button_yes").onclick = function() {
+                    callPluginAction(skipUrl.toString(), csrfToken, progress);
+                };
+            }
+
             function callPluginAction(url, csrfToken, progress) {
                 const progressMessages = ' . $progressMessages . ';
 
@@ -692,6 +714,11 @@ class PluginsPresenter extends PagePresenter
 
                 $.post(url, { "adm_csrf_token": csrfToken }, function(data) {
                     const result = parsePluginResponse(data);
+
+                    if (result.status === "uninstall_script_failed") {
+                        askToRemoveWithoutUninstallScript(url, csrfToken, progress, result.message);
+                        return;
+                    }
 
                     if (result.status !== "success") {
                         keepPluginActionError(result.message);

@@ -262,6 +262,11 @@ final class PluginInstaller
      * script again; it therefore has to cope with what an earlier attempt already cleaned up. A
      * plugin whose files are gone has no script to run: its removal only takes the records away.
      *
+     * A script that keeps failing must not keep the plugin for good, so the administrator is asked
+     * whether to remove it without the script. That is a decision of its own: what the script
+     * should have cleaned up stays behind, and once the data of the plugin is gone, nothing can
+     * clean it up any more.
+     *
      * Removing is an operation on the installation, not on one organization: the schema and the
      * files are shared, so it takes the plugin away from every organization at once. The caller has
      * to have made that clear before it gets here.
@@ -269,14 +274,17 @@ final class PluginInstaller
      * A plugin of the Admidio distribution is refused, because the next core update would put its
      * files back and quietly undo the decision.
      * @param Plugin|string $plugin The plugin, or the ID of a plugin whose files are already gone.
+     * @param bool $skipUninstallScript Remove the plugin without running db_scripts/uninstall.php,
+     *                                  after the administrator was told that it failed.
      * @return bool Whether the directory of the plugin could be deleted. A deployment that keeps
      *              plugins/ read-only still gets everything else removed, so the plugin comes back
      *              as available rather than staying half-removed.
      * @throws Exception
+     * @throws PluginUninstallScriptException If db_scripts/uninstall.php failed. Nothing was removed.
      */
-    public static function remove(Plugin|string $plugin): bool
+    public static function remove(Plugin|string $plugin, bool $skipUninstallScript = false): bool
     {
-        global $gDb;
+        global $gDb, $gLogger;
 
         $id = $plugin instanceof Plugin ? $plugin->id : $plugin;
 
@@ -288,7 +296,18 @@ final class PluginInstaller
 
         // A plugin that was never installed has nothing its uninstall script could clean up.
         if ($plugin instanceof Plugin && $componentId > 0) {
-            self::runPhpFile($plugin, 'uninstall.php');
+            if (!$skipUninstallScript) {
+                try {
+                    self::runPhpFile($plugin, 'uninstall.php');
+                } catch (\Throwable $exception) {
+                    throw new PluginUninstallScriptException($id, $exception);
+                }
+            } elseif (self::hasScript($plugin, 'uninstall.php')) {
+                $gLogger->warning(
+                    'The plugin "' . $id . '" is removed without its uninstall script, as the administrator decided.',
+                    array('plugin' => $id)
+                );
+            }
         }
 
         PluginPages::unpublish($plugin);
@@ -588,8 +607,7 @@ final class PluginInstaller
      */
     private static function runPhpFile(Plugin $plugin, string $fileName): void
     {
-        $directory = $plugin->getDirectory(Plugin::DIR_DB_SCRIPTS);
-        if ($directory === null || !is_file($directory . '/' . $fileName)) {
+        if (!self::hasScript($plugin, $fileName)) {
             return;
         }
 
@@ -598,7 +616,20 @@ final class PluginInstaller
         // A scope of its own, so that the script sees $plugin and nothing of the installer.
         (static function (Plugin $plugin): void {
             require func_get_arg(1);
-        })($plugin, $directory . '/' . $fileName);
+        })($plugin, $plugin->getDirectory(Plugin::DIR_DB_SCRIPTS) . '/' . $fileName);
+    }
+
+    /**
+     * Whether the plugin has the given file in db_scripts/.
+     * @param Plugin $plugin
+     * @param string $fileName
+     * @return bool
+     */
+    private static function hasScript(Plugin $plugin, string $fileName): bool
+    {
+        $directory = $plugin->getDirectory(Plugin::DIR_DB_SCRIPTS);
+
+        return $directory !== null && is_file($directory . '/' . $fileName);
     }
 
     /**

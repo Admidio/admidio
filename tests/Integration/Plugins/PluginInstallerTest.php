@@ -25,6 +25,7 @@ use Admidio\Infrastructure\Plugins\PluginLoader;
 use Admidio\Infrastructure\Plugins\PluginPages;
 use Admidio\Infrastructure\Plugins\PluginRegistry;
 use Admidio\Infrastructure\Plugins\PluginStore;
+use Admidio\Infrastructure\Plugins\PluginUninstallScriptException;
 use Admidio\Infrastructure\Utils\FileSystemUtils;
 use Admidio\Menu\Entity\MenuEntry;
 use Admidio\Preferences\Service\PreferenceDefinitions;
@@ -1662,8 +1663,9 @@ class PluginInstallerTest extends FilesystemTestCase
         try {
             PluginInstaller::remove($plugin);
             $this->fail('The failing uninstall.php was expected to stop the removal.');
-        } catch (RuntimeException $exception) {
-            $this->assertSame('The test plugin lifecycle script failed.', $exception->getMessage());
+        } catch (PluginUninstallScriptException $exception) {
+            $this->assertSame(self::PLUGIN_ID, $exception->pluginId);
+            $this->assertSame('The test plugin lifecycle script failed.', $exception->getReason());
         }
 
         $this->assertNotSame(array(), $this->component());
@@ -1677,6 +1679,62 @@ class PluginInstallerTest extends FilesystemTestCase
 
         $this->assertCount(2, $GLOBALS['helloPluginLifecycleRuns']);
         $this->assertSame(21, $this->getCoreBeta());
+        $this->assertSame(array(), $this->component());
+    }
+
+    /**
+     * Test that a plugin whose uninstall.php fails can be removed without it
+     *
+     * @testdox A plugin can be removed without its failing uninstall.php, and everything else of the removal still runs
+     */
+    public function testRemoveWithoutTheFailingUninstallPhp(): void
+    {
+        $this->setCoreBeta(0);
+        $this->writeLifecycleFile('uninstall.sql', "UPDATE %PREFIX%_components SET com_beta = 21 WHERE com_type = 'SYSTEM' AND com_name_intern = 'CORE'");
+        $this->writeLifecycleScript('uninstall.php');
+
+        $plugin = $this->plugin();
+        PluginInstaller::enable($plugin);
+        $GLOBALS['helloPluginLifecycleShouldFail'] = true;
+
+        $this->assertTrue(PluginInstaller::remove($plugin, true));
+
+        $this->assertArrayNotHasKey('helloPluginLifecycleRuns', $GLOBALS, 'uninstall.php must not run.');
+        $this->assertSame(21, $this->getCoreBeta(), 'uninstall.sql still runs.');
+        $this->assertSame(array(), $this->component());
+        $this->assertSame(array(), $this->menuEntry());
+        $this->assertDirectoryDoesNotExist($this->pluginsPath . '/' . self::PLUGIN_ID);
+    }
+
+    /**
+     * Test that plugin:remove only skips a failing uninstall.php when it is told to
+     *
+     * --yes confirms the removal, not leaving behind what the script should have cleaned up.
+     *
+     * @testdox plugin:remove --yes keeps a plugin whose uninstall.php fails and points to --skip-uninstall-script, which removes it
+     */
+    public function testCliRemoveSkipsAFailingUninstallPhpOnlyWhenTold(): void
+    {
+        $this->writeLifecycleScript('uninstall.php');
+        PluginInstaller::enable($this->plugin());
+        $GLOBALS['helloPluginLifecycleShouldFail'] = true;
+
+        try {
+            CoreTasks::pluginRemove(array(self::PLUGIN_ID), array_merge(self::CLI_OPTIONS, array('yes' => true)));
+            $this->fail('plugin:remove was expected to fail.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('The test plugin lifecycle script failed.', $exception->getMessage());
+            $this->assertStringContainsString('--skip-uninstall-script', $exception->getMessage());
+        }
+        $this->assertNotSame(array(), $this->component());
+
+        PluginRegistry::reset();
+        $this->assertSame(0, CoreTasks::pluginRemove(
+            array(self::PLUGIN_ID),
+            array_merge(self::CLI_OPTIONS, array('yes' => true, 'skip-uninstall-script' => true))
+        ));
+
+        $this->assertCount(1, $GLOBALS['helloPluginLifecycleRuns'], 'The second run must not run uninstall.php again.');
         $this->assertSame(array(), $this->component());
     }
 
