@@ -34,18 +34,6 @@ use UnexpectedValueException;
 class ComponentUpdate extends Component
 {
     public const UPDATE_STEP_STOP = 'stop';
-    private static $database = null;
-    /**
-     * Constructor that will create an object for component updating.
-     * @param Database $database Object of the class Database. This should be the default global object **$gDb**.
-     * @throws Exception
-     */
-    public function __construct(Database $database)
-    {
-        parent::__construct($database);
-
-        self::$database = $database;
-    }
 
     /**
      * Gets the version parts of a version string
@@ -146,9 +134,11 @@ class ComponentUpdate extends Component
 
     /**
      * Get method name and execute this method
+     * @param Database $database
      * @param string $updateStepContent
+     * @param string $namespace
      */
-    private static function executeUpdateMethod(string $updateStepContent, string $namespace)
+    private static function executeUpdateMethod(Database $database, string $updateStepContent, string $namespace): void
     {
         // get the method name (remove "UpdateStepsCode::")
         $className = substr($updateStepContent, 0, strpos($updateStepContent, '::'));
@@ -158,50 +148,55 @@ class ComponentUpdate extends Component
         $className = $namespace . $className;
 
         // check if the class exists and the method is defined in this class
-        if (!class_exists($className) || !method_exists($className, $methodName)) {
+        if ($namespace === '' || !class_exists($className) || !method_exists($className, $methodName)) {
             throw new Exception('Update class ' . $className . ' not found!');
         }
         // now call the method
-        $className::setDatabase(self::$database);
+        $className::setDatabase($database);
         $className::{$methodName}();
     }
 
     /**
      * Prepares and execute a sql statement.
+     * @param Database $database
      * @param string $sql The sql statement that should be executed.
      * @param bool $showError If set to **true** the error will be shown and the script will be terminated
      *                        within the Database class.
      * @return bool Return **true** if the sql statement could be successfully executed otherwise **false**
      * @throws Exception
      */
-    private function executeUpdateSql(string $sql, bool $showError): bool
+    private static function executeUpdateSql(Database $database, string $sql, bool $showError): bool
     {
-        $result = !($this->db->queryPrepared(Database::prepareSqlAdmidioParameters($sql), array(), $showError) === false);
+        $result = !($database->queryPrepared(Database::prepareSqlAdmidioParameters($sql), array(), $showError) === false);
 
         // A step that changes the schema invalidates the cached column metadata of the database
         // object. Without this reset an entity that a later code step creates is still built from
         // the structure the table had when the update started, so a column this update added is
         // missing from its metadata while the selected row already contains it.
         if (preg_match('/^\s*(ALTER|CREATE|DROP|RENAME|TRUNCATE)\s/i', $sql) === 1) {
-            $this->db->initializeTableColumnProperties();
+            $database->initializeTableColumnProperties();
         }
 
         return $result;
     }
 
     /**
-     * Will execute the specific update step that is set through the parameter $xmlNode.
-     * If the step was successfully done the id will be stored in the component recordset
-     * so if the whole update crashs later we know that this step was successfully executed.
-     * When the node has an attribute **database** than this SQL statement will only be executed
-     * if the value of the attribute is equal to your current database engine. If the node has
-     * an attribute **error** and this is set to **ignore** than a SQL error will not stop
-     * the update script.
-     * @param SimpleXMLElement $xmlNode A SimpleXML node of the current update step.
-     * @param string $version A version string of the version corresponding to the $xmlNode
+     * Execute an update step and record its checkpoint for the next update attempt.
+     */
+    private function executeStep(SimpleXMLElement $xmlNode, string $version = '', string $namespace = 'Admidio\\InstallationUpdate\\Service\\'): void
+    {
+        self::executeScriptStep($this->db, $xmlNode, $version, $namespace);
+        $this->setValue('com_update_step', (int)$xmlNode['id']);
+        $this->save();
+    }
+
+    /**
+     * Execute one SQL or UpdateStepsCode step shared by updates and plugin lifecycle scripts.
+     * The database attribute selects an engine, and error="ignore" applies to SQL only.
+     * @param string $script Version or filename used to identify the script in error messages.
      * @throws Exception
      */
-    private function executeStep(SimpleXMLElement $xmlNode, string $version = '', $namespace = 'Admidio\\InstallationUpdate\\Service\\'): void
+    public static function executeScriptStep(Database $database, SimpleXMLElement $xmlNode, string $script, string $namespace): void
     {
         global $gLogger;
 
@@ -210,7 +205,7 @@ class ComponentUpdate extends Component
         $startTime = microtime(true);
 
         // only execute if sql statement is for all databases or for the used database
-        if (!isset($xmlNode['database']) || (string) $xmlNode['database'] === $this->db->getEngine()) {
+        if (!isset($xmlNode['database']) || (string) $xmlNode['database'] === $database->getEngine()) {
             // The web installer renders the message as markup, a run on the command line has
             // nobody who does, so the same information is reported as plain text there.
             $cli = PHP_SAPI === 'cli';
@@ -218,13 +213,13 @@ class ComponentUpdate extends Component
             if ($cli) {
                 $errorMessage = 'An error occured within the update script. Please visit our support'
                     . ' forum https://www.admidio.org/forum and provide the following information.' . PHP_EOL
-                    . 'VERSION: ' . $version . PHP_EOL
+                    . 'VERSION: ' . $script . PHP_EOL
                     . 'STEP: ' . (int) $xmlNode['id'];
             } else {
                 $errorMessage = '<p>An error occured within the update script. Please visit our
                 support forum <a href="https://www.admidio.org/forum">https://www.admidio.org/forum</a> and
                 provide the following information.</p>
-                <p><b>VERSION:</b> ' . $version . '<br><b>STEP:</b> ' . (int) $xmlNode['id'] . '</p>';
+                <p><b>VERSION:</b> ' . $script . '<br><b>STEP:</b> ' . (int) $xmlNode['id'] . '</p>';
             }
             $gLogger->info('UPDATE: Execute update step Nr: ' . (int) $xmlNode['id']);
 
@@ -232,7 +227,7 @@ class ComponentUpdate extends Component
             // then call this function and don't execute a SQL statement
             if (str_starts_with($updateStepContent, 'UpdateStepsCode::')) {
                 try {
-                    self::executeUpdateMethod($updateStepContent, $namespace);
+                    self::executeUpdateMethod($database, $updateStepContent, $namespace);
                 } catch (Throwable $e) {
                     if ($cli) {
                         throw new Exception('SCRIPT ERROR: ' . $errorMessage . PHP_EOL
@@ -257,7 +252,7 @@ class ComponentUpdate extends Component
                 }
 
                 try {
-                    $this->executeUpdateSql($updateStepContent, $showError);
+                    self::executeUpdateSql($database, $updateStepContent, $showError);
                 } catch (Throwable $e) {
                     throw new Exception($errorMessage . ($cli ? PHP_EOL : '<br />') . $e->getMessage());
                 }
@@ -269,10 +264,6 @@ class ComponentUpdate extends Component
                 array('database' => (string) $xmlNode['database'], 'step' => (int) $xmlNode['id'])
             );
         }
-
-        // save the successful executed update step in database
-        $this->setValue('com_update_step', (int) $xmlNode['id']);
-        $this->save();
     }
 
     /**

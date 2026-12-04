@@ -1455,6 +1455,83 @@ class PluginInstallerTest extends FilesystemTestCase
         $this->assertSame(10, (int)$this->component()['com_update_step']);
     }
 
+    public function testLifecycleXmlRunsSqlAndPhpInsteadOfLegacySql(): void
+    {
+        $directory = $this->pluginsPath . '/' . self::PLUGIN_ID . '/db_scripts';
+        mkdir($directory);
+        $where = " WHERE com_type = 'SYSTEM' AND com_name_intern = 'CORE'";
+        $update = 'UPDATE %PREFIX%_components SET com_beta = ';
+        file_put_contents($directory . '/install.sql', $update . '11' . $where . ';');
+        file_put_contents($directory . '/uninstall.sql', $update . '21' . $where . ';');
+        file_put_contents(
+            $directory . '/install.xml',
+            '<update><step id="10">' . $update . '12' . $where . '</step>'
+            . '<step id="20">UpdateStepsCode::updateStep10Succeed</step>'
+            . '<step>stop</step><step id="30">UpdateStepsCode::updateStep100MustNotRun</step></update>'
+        );
+        file_put_contents(
+            $directory . '/uninstall.xml',
+            '<update><step id="10">' . $update . '22' . $where . '</step>'
+            . '<step id="20">UpdateStepsCode::updateStep10Succeed</step>'
+            . '<step id="30" database="other">' . $update . '23' . $where . '</step><step>stop</step></update>'
+        );
+
+        $plugin = $this->plugin();
+        $select = 'SELECT com_beta FROM ' . TBL_COMPONENTS . $where;
+        PluginInstaller::install($plugin);
+        $this->assertSame(12, (int)$this->getDatabase()->queryPrepared($select)->fetchColumn());
+        $this->assertSame(1, $GLOBALS['helloPluginUpdateFirstStepRuns']);
+        $this->assertArrayNotHasKey('helloPluginUpdatePreviousStepRuns', $GLOBALS);
+        $this->assertSame(0, (int)$this->component()['com_update_step']);
+
+        $this->assertTrue(PluginInstaller::remove($plugin));
+        $this->assertSame(22, (int)$this->getDatabase()->queryPrepared($select)->fetchColumn());
+        $this->assertSame(2, $GLOBALS['helloPluginUpdateFirstStepRuns']);
+        $this->assertSame(array(), $this->component());
+    }
+
+    public function testLifecycleSqlStillRunsWhenXmlIsMissing(): void
+    {
+        $directory = $this->pluginsPath . '/' . self::PLUGIN_ID . '/db_scripts';
+        mkdir($directory);
+        $where = " WHERE com_type = 'SYSTEM' AND com_name_intern = 'CORE'";
+        $update = 'UPDATE %PREFIX%_components SET com_beta = ';
+        file_put_contents($directory . '/install.sql', $update . '11' . $where . ';');
+        file_put_contents($directory . '/uninstall.sql', $update . '21' . $where . ';');
+
+        $plugin = $this->plugin();
+        $select = 'SELECT com_beta FROM ' . TBL_COMPONENTS . $where;
+        PluginInstaller::install($plugin);
+        $this->assertSame(11, (int)$this->getDatabase()->queryPrepared($select)->fetchColumn());
+
+        $this->assertTrue(PluginInstaller::remove($plugin));
+        $this->assertSame(21, (int)$this->getDatabase()->queryPrepared($select)->fetchColumn());
+    }
+
+    public function testMalformedUninstallXmlPreservesPluginAndPreventsSqlFallback(): void
+    {
+        $plugin = $this->plugin();
+        PluginInstaller::install($plugin);
+        $directory = $this->pluginsPath . '/' . self::PLUGIN_ID . '/db_scripts';
+        mkdir($directory);
+        file_put_contents($directory . '/uninstall.xml', '<update><step id="10">');
+        file_put_contents(
+            $directory . '/uninstall.sql',
+            "DELETE FROM %PREFIX%_components WHERE com_type = 'PLUGIN' AND com_name_intern = 'hello';"
+        );
+
+        try {
+            PluginInstaller::remove($plugin);
+            $this->fail('Malformed XML must abort removal.');
+        } catch (Exception $exception) {
+            $this->assertSame('INS_ERROR_OPEN_FILE', $exception->getTranslationId());
+        }
+
+        $this->assertTrue(PluginRegistry::isInstalled(self::PLUGIN_ID));
+        $this->assertNotEmpty($this->component());
+        $this->assertFileExists($directory . '/uninstall.xml');
+    }
+
     /**
      * Test that an unreadable update file stops the installation before install.sql ran
      *

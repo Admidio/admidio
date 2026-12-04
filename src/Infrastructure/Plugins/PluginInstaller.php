@@ -42,19 +42,19 @@ final class PluginInstaller
     }
 
     /**
-     * Install a plugin: run its installation SQL and its update scripts, create its component
+     * Install a plugin: run its installation script and its update scripts, create its component
      * record, give its preferences a row in every organization and add its menu entry.
      *
      * The update scripts run from the first one on, whatever the plugin is installed over. That
      * makes them the one place where a plugin changes its schema and takes over what an earlier
      * version left behind - tables in an old shape, a config.php from before the plugin system (see
      * LegacyConfig), menu entries it once inserted itself. A step therefore has to cope with a
-     * database that is already in the newest shape, which is what install.sql creates: a step that
-     * changes a table is written with error="ignore".
+     * database that is already in the newest shape after the installation script. A step that changes
+     * a table is written with error="ignore".
      *
      * An installation whose update scripts fail keeps its component record at the last step that
      * ran: the plugin then waits for its update, and update() resumes from that step and completes
-     * the installation. Starting over would run install.sql on the tables it already created.
+     * the installation. Starting over would rerun the installation script on the tables it already created.
      * @param Plugin $plugin
      * @param bool $addMenuEntry Whether the plugin should get a menu entry below "Extensions". A
      *                           plugin without a page, and one whose manifest says "menu": false,
@@ -77,11 +77,13 @@ final class PluginInstaller
             throw new Exception(implode(' ', $problems));
         }
 
-        // Reading the update files fails on a malformed one. That has to happen before install.sql
-        // created any table, or the failed attempt leaves them behind and every retry fails on them.
+        // Validate the update files before the installation script can create tables that a retry
+        // would otherwise try to create again.
         $firstUpdateVersion = self::getFirstUpdateVersion($plugin);
 
-        self::executeSqlFile($plugin, 'install.sql');
+        if (!self::executeLifecycleXml($plugin, 'install.xml')) {
+            self::executeSqlFile($plugin, 'install.sql');
+        }
 
         $component = new Component($gDb);
         $component->setValue('com_type', PluginRegistry::COMPONENT_TYPE);
@@ -246,9 +248,7 @@ final class PluginInstaller
      * organization, its data, its component record and its files.
      *
      * This is the destructive operation of the plugin lifecycle and the only one there is. Disabling
-     * a plugin preserves everything; removing it keeps nothing, so db_scripts/uninstall.sql always
-     * runs - the files are gone afterwards, and data no code can ever read again is worse than no
-     * data at all.
+     * a plugin preserves everything; removing it runs its uninstall script before deleting its files.
      *
      * Removing is an operation on the installation, not on one organization: the schema and the
      * files are shared, so it takes the plugin away from every organization at once. The caller has
@@ -274,6 +274,9 @@ final class PluginInstaller
 
         $componentId = PluginRegistry::getComponentId($id);
 
+        $ranUninstallXml = $plugin instanceof Plugin && $componentId > 0
+            && self::executeLifecycleXml($plugin, 'uninstall.xml');
+
         PluginPages::unpublish($plugin);
 
         if ($componentId > 0) {
@@ -281,7 +284,7 @@ final class PluginInstaller
         }
 
         if ($plugin instanceof Plugin) {
-            if ($componentId > 0) {
+            if ($componentId > 0 && !$ranUninstallXml) {
                 self::executeSqlFile($plugin, 'uninstall.sql');
             }
             PreferencesService::removePreferences(self::getPreferenceNames($plugin));
@@ -518,6 +521,58 @@ final class PluginInstaller
         $sql = 'SELECT COUNT(*) FROM ' . TBL_MENU . ' WHERE men_com_id = ?';
 
         return (int)$gDb->queryPrepared($sql, array($componentId))->fetchColumn() > 0;
+    }
+
+    /**
+     * Run the lifecycle XML if present, with the same numbered steps as update_x_y.xml.
+     * A retry runs the script from its first step,
+     * so steps must tolerate changes made by an earlier attempt.
+     * @return bool Whether an XML script was present.
+     * @throws Exception
+     */
+    private static function executeLifecycleXml(Plugin $plugin, string $fileName): bool
+    {
+        global $gDb;
+
+        $directory = $plugin->getDirectory(Plugin::DIR_DB_SCRIPTS);
+        if ($directory === null || !is_file($directory . '/' . $fileName)) {
+            return false;
+        }
+
+        $path = $directory . '/' . $fileName;
+        $previous = libxml_use_internal_errors(true);
+        try {
+            $xml = simplexml_load_file($path, options: LIBXML_NONET);
+        } finally {
+            libxml_clear_errors();
+            libxml_use_internal_errors($previous);
+        }
+        if ($xml === false) {
+            throw new Exception('INS_ERROR_OPEN_FILE', array($path));
+        }
+
+        $steps = array();
+        $lastId = 0;
+        foreach ($xml->children() as $step) {
+            $content = trim((string)$step);
+            if ($step->getName() === 'step' && $content === ComponentUpdate::UPDATE_STEP_STOP) {
+                break;
+            }
+            $id = (string)$step['id'];
+            if ($step->getName() !== 'step' || $content === '' || !ctype_digit($id) || (int)$id <= $lastId) {
+                throw new Exception('INS_ERROR_OPEN_FILE', array($path));
+            }
+            $steps[] = $step;
+            $lastId = (int)$id;
+        }
+
+        PluginLoader::prepareForUpdate($plugin);
+        $namespace = self::getUpdateNamespace($plugin);
+        foreach ($steps as $step) {
+            ComponentUpdate::executeScriptStep($gDb, $step, $fileName, $namespace);
+        }
+
+        return true;
     }
 
     /**

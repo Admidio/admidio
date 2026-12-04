@@ -30,7 +30,7 @@
  *             retry         - Load a plugin again that is kept out after a crash, and return to
  *                             the page the administrator came from
  *  plugin   : ID of the plugin, which is the name of its directory below plugins/
- *  data     : uninstall - also run db_scripts/uninstall.sql and destroy the data of the plugin
+ *  data     : uninstall - also run the uninstall script and destroy the data of the plugin
  ***********************************************************************************************
  */
 
