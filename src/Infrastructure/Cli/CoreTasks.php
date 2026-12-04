@@ -34,6 +34,7 @@ use Admidio\Infrastructure\Plugins\PluginPackage;
 use Admidio\Infrastructure\Plugins\PluginPages;
 use Admidio\Infrastructure\Plugins\PluginRegistry;
 use Admidio\Infrastructure\Plugins\PluginStore;
+use Admidio\Infrastructure\Plugins\PluginUninstallScriptException;
 use Admidio\Infrastructure\Service\RegistrationService;
 use Admidio\Infrastructure\Utils\Maintenance;
 use Admidio\Infrastructure\Utils\MaintenanceMode;
@@ -2196,9 +2197,20 @@ final class CoreTasks
             'plugin:archive PLUGIN [--output=FILE] [--overwrite]', 'PLUGINS', true,
             array(self::arg('plugin', 'Plugin ID, the name of its directory below plugins/.')));
         self::task('plugin:remove', 'pluginRemove', 'Remove a plugin from every organization, with its data and its files.',
-            'plugin:remove PLUGIN [--yes]', 'PLUGINS', true,
+            'plugin:remove PLUGIN [--yes] [--skip-uninstall-script]', 'PLUGINS', true,
             array(self::arg('plugin', 'Plugin ID. The ID of an orphaned plugin whose files are gone is accepted too.')),
-            array(self::opt('yes', 'Confirm the removal.', '', false, false, true)));
+            array(
+                self::opt('yes', 'Confirm the removal.', '', false, false, true),
+                self::opt(
+                    'skip-uninstall-script',
+                    'Remove the plugin without running its db_scripts/uninstall.php, after that script failed. '
+                        . 'What the script should have cleaned up stays behind.',
+                    '',
+                    false,
+                    false,
+                    true
+                )
+            ));
     }
 
     private static function registerSsoTasks(): void
@@ -9290,7 +9302,28 @@ final class CoreTasks
         );
 
         // The ID keeps the orphan case working: the files are gone, but the row is not.
-        $filesDeleted = PluginInstaller::remove($plugin ?? $id);
+        $skipUninstallScript = (bool)CliApplication::optionBool($options, 'skip-uninstall-script', false);
+        try {
+            $filesDeleted = PluginInstaller::remove($plugin ?? $id, $skipUninstallScript);
+        } catch (PluginUninstallScriptException $exception) {
+            /*
+             * Nothing was removed. --yes confirmed the removal, not leaving behind what the script
+             * should have cleaned up, so only an administrator at the terminal is asked about that;
+             * a script has to say so with --skip-uninstall-script.
+             */
+            if (CliApplication::optionBool($options, 'yes', false) || CliApplication::optionBool($options, 'no-interaction', false)) {
+                throw new RuntimeException($exception->getMessage() . ' Nothing was removed. Re-run with '
+                    . '--skip-uninstall-script to remove the plugin without it.', 0, $exception);
+            }
+
+            CliApplication::confirm(
+                $exception->getMessage() . ' Nothing was removed. Remove the plugin without its uninstall script? '
+                    . 'Its data is deleted, but what the script should have cleaned up, such as files or accounts '
+                    . 'on other systems, may stay behind.',
+                $options
+            );
+            $filesDeleted = PluginInstaller::remove($plugin ?? $id, true);
+        }
         CliApplication::writeSuccess(
             $filesDeleted ? 'Plugin removed.' : 'Plugin removed, but its directory could not be deleted.',
             $options

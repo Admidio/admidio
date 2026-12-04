@@ -26,11 +26,12 @@
  *                             plugin's toggle uses - the menu can only change on a real navigation.
  *             disable       - Disable a plugin for the current organization. See 'enable'.
  *             update        - Run the update scripts of a plugin
- *             uninstall     - Uninstall a plugin
+ *             remove        - Remove a plugin from the installation, with its data and its files
  *             retry         - Load a plugin again that is kept out after a crash, and return to
  *                             the page the administrator came from
  *  plugin   : ID of the plugin, which is the name of its directory below plugins/
- *  data     : uninstall - also run the uninstall scripts and destroy the data of the plugin
+ *  skip_uninstall_script : remove - remove the plugin without its db_scripts/uninstall.php, after
+ *                          the administrator was told that the script failed
  ***********************************************************************************************
  */
 
@@ -42,6 +43,7 @@ use Admidio\Infrastructure\Plugins\PluginPackage;
 use Admidio\Infrastructure\Plugins\PluginPanel;
 use Admidio\Infrastructure\Plugins\PluginRegistry;
 use Admidio\Infrastructure\Plugins\PluginStore;
+use Admidio\Infrastructure\Plugins\PluginUninstallScriptException;
 use Admidio\Infrastructure\Utils\SecurityUtils;
 use Admidio\Preferences\Service\PreferencesService;
 use Admidio\UI\Presenter\PluginsPresenter;
@@ -278,11 +280,25 @@ try {
                 throw new Exception('SYS_PLUGIN_NOT_FOUND', array($getPluginId));
             }
 
+            $getSkipUninstallScript = admFuncVariableIsValid($_GET, 'skip_uninstall_script', 'bool', array('defaultValue' => false));
+
             /*
              * The ID keeps the cleanup of an orphan working: its files are gone, so there is no
              * plugin left to pass, but its component row and its enabled flag are still there.
              */
-            $filesDeleted = PluginInstaller::remove($plugin ?? $getPluginId);
+            try {
+                $filesDeleted = PluginInstaller::remove($plugin ?? $getPluginId, $getSkipUninstallScript);
+            } catch (PluginUninstallScriptException $exception) {
+                // Nothing was removed. The browser asks whether to remove the plugin without the script.
+                echo json_encode(array(
+                    'status' => 'uninstall_script_failed',
+                    'message' => $gL10n->get('SYS_PLUGIN_UNINSTALL_SCRIPT_FAILED', array(
+                        SecurityUtils::encodeHTML($plugin?->name ?? $getPluginId),
+                        SecurityUtils::encodeHTML($exception->getReason())
+                    ))
+                ));
+                break;
+            }
             echo json_encode(array(
                 'status' => 'success',
                 'message' => $gL10n->get($filesDeleted ? 'SYS_PLUGIN_REMOVED' : 'SYS_PLUGIN_REMOVED_FILES_KEPT')
