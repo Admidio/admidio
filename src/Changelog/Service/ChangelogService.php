@@ -160,8 +160,8 @@ class ChangelogService {
      * @param string $moduleOrKey The module or type that should be customized. If
      *     empty, the callback will be executed for all values, and it will be used
      *     if it evaluates to a non-empty value. For 'getVisibilityRestriction' this is the
-     *     database table (without prefix) whose entries the callback restricts, or empty for
-     *     all tables; such callbacks are always added and never replace an earlier one.
+     *     database table whose entries the callback restricts, with or without the table prefix,
+     *     or empty for all tables; such callbacks are always added and never replace an earlier one.
      * @param mixed $callback The callback function or value. A value will be returned
      *      unchanged, a function will be executed (arguments should be identical to
      *      the methods of the ChangelogService class)
@@ -175,6 +175,11 @@ class ChangelogService {
         }
 
         if ($function === 'getVisibilityRestriction') {
+            // log_table holds the name without the prefix. A prefixed name would never match, and
+            // the entries the callback should hide would stay visible.
+            if (str_starts_with($moduleOrKey, TABLE_PREFIX . '_')) {
+                $moduleOrKey = substr($moduleOrKey, strlen(TABLE_PREFIX) + 1);
+            }
             // Every restriction has to apply. Replacing an earlier callback of the same table
             // would silently make entries visible again that another module hides.
             self::$customCallbacks[$function][$moduleOrKey][] = $callback;
