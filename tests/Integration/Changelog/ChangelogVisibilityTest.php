@@ -4,6 +4,7 @@ namespace Admidio\Tests\Integration\Changelog;
 
 use Admidio\Changelog\Entity\LogChanges;
 use Admidio\Changelog\Service\ChangelogService;
+use Admidio\Infrastructure\Database;
 use Admidio\ProfileFields\Entity\ProfileField;
 use Admidio\ProfileFields\ValueObjects\ProfileFields;
 use Admidio\Roles\Entity\Role;
@@ -28,6 +29,7 @@ class ChangelogVisibilityTest extends AdministratorTestCase
     private User $leader;
     private User $member;
     private ProfileFields $profileFields;
+    private ?array $savedCallbacks = null;
 
     protected function setUp(): void
     {
@@ -82,6 +84,10 @@ class ChangelogVisibilityTest extends AdministratorTestCase
     protected function tearDown(): void
     {
         $GLOBALS['gProfileFields'] = $this->previousProfileFields;
+        if ($this->savedCallbacks !== null) {
+            (new \ReflectionProperty(ChangelogService::class, 'customCallbacks'))->setValue(null, $this->savedCallbacks);
+            ChangelogService::resetCache();
+        }
         parent::tearDown();
     }
 
@@ -95,6 +101,103 @@ class ChangelogVisibilityTest extends AdministratorTestCase
         $id = (int) $entry->getValue('log_id');
         $this->logIds[] = $id;
         return $id;
+    }
+
+    /**
+     * Register a visibility restriction for the duration of the test.
+     */
+    private function registerVisibilityRestriction(string $table, mixed $callback): void
+    {
+        $this->savedCallbacks ??= (new \ReflectionProperty(ChangelogService::class, 'customCallbacks'))->getValue();
+        ChangelogService::registerCallback('getVisibilityRestriction', $table, $callback);
+    }
+
+    /**
+     * Return the ids of the entries of this test that the leader may see in the history of the member.
+     * @return array<int,int>
+     */
+    private function visibleLogIdsForLeader(): array
+    {
+        [$condition, $params] = ChangelogService::getVisibilityRestriction($this->leader, $this->member);
+        $ids = $this->getDatabase()->queryPrepared(
+            'SELECT log_id FROM ' . TBL_LOG_CHANGES . ' WHERE log_id IN ('
+            . Database::getQmForValues($this->logIds) . ')' . $condition . ' ORDER BY log_id',
+            array_merge($this->logIds, $params)
+        )->fetchAll(\PDO::FETCH_COLUMN);
+        return array_map('intval', $ids);
+    }
+
+    /**
+     * A module hides single entries of a table through a callback, while the core restrictions and
+     * the entries of other tables stay as they are.
+     */
+    public function testRegisteredRestrictionHidesEntriesOnlyInItsTable(): void
+    {
+        // same field name in a table the callback is not registered for
+        $otherTableId = $this->addEntry('users', 'mem_comment');
+        $beginId = $this->addEntry('members', 'mem_begin', $this->team['rol_uuid']);
+        $this->addEntry('members', 'mem_comment', $this->team['rol_uuid']);
+        $this->addEntry('members', 'mem_begin', $this->hiddenRole['rol_uuid']);
+
+        $this->registerVisibilityRestriction('members', static fn (User $user, ?User $subject) => array('log_field <> ?', array('mem_comment')));
+
+        $this->withCurrentUser($this->leader, (int) $GLOBALS['gCurrentOrgId'], true, function () use ($otherTableId, $beginId) {
+            $this->assertSame(array($otherTableId, $beginId), $this->visibleLogIdsForLeader());
+        });
+    }
+
+    /**
+     * A restriction registered for all tables applies to every table, and a second callback for the
+     * same table is added to the first one instead of replacing it.
+     */
+    public function testRegisteredRestrictionsAllApply(): void
+    {
+        $publicId = $this->addEntry('user_data', (string) $this->profileFields->getProperty(self::PUBLIC_FIELD, 'usf_id'), '', 'Visible note');
+        $this->addEntry('user_data', (string) $this->profileFields->getProperty(self::PUBLIC_FIELD, 'usf_id'), '', 'Hidden everywhere');
+        $beginId = $this->addEntry('members', 'mem_begin', $this->team['rol_uuid'], 'Visible begin');
+        $this->addEntry('members', 'mem_end', $this->team['rol_uuid'], 'Visible end');
+        $this->addEntry('members', 'mem_comment', $this->team['rol_uuid'], 'Visible comment');
+        $this->addEntry('members', 'mem_leader', $this->team['rol_uuid'], 'Hidden everywhere');
+
+        $this->registerVisibilityRestriction('', static fn () => array('log_value_new <> ?', array('Hidden everywhere')));
+        $this->registerVisibilityRestriction('members', static fn () => array('log_field <> ?', array('mem_comment')));
+        $this->registerVisibilityRestriction('members', static fn () => array('log_field <> ?', array('mem_end')));
+        // nothing to restrict for this user
+        $this->registerVisibilityRestriction('members', static fn () => null);
+
+        $this->withCurrentUser($this->leader, (int) $GLOBALS['gCurrentOrgId'], true, function () use ($publicId, $beginId) {
+            $this->assertSame(array($publicId, $beginId), $this->visibleLogIdsForLeader());
+        });
+    }
+
+    /**
+     * The callback decides for the user and the subject passed to getVisibilityRestriction(), not
+     * for the current user.
+     */
+    public function testRegisteredRestrictionReceivesTheGivenUserAndSubject(): void
+    {
+        $commentId = $this->addEntry('members', 'mem_comment', $this->team['rol_uuid']);
+        $arguments = array();
+        $this->registerVisibilityRestriction('members', function (User $user, ?User $subject) use (&$arguments) {
+            $arguments = array((int) $user->getValue('usr_id'), (int) $subject?->getValue('usr_id'));
+            return $user->isAdministrator() ? null : array('log_field <> ?', array('mem_comment'));
+        });
+
+        // The current user is the administrator of the test case, who may see everything.
+        $this->assertTrue($GLOBALS['gCurrentUser']->isAdministrator());
+        $this->assertNotContains($commentId, $this->visibleLogIdsForLeader());
+        $this->assertSame(array((int) $this->leader->getValue('usr_id'), (int) $this->member->getValue('usr_id')), $arguments);
+    }
+
+    /**
+     * A restriction that cannot be applied stops the request instead of showing what it should hide.
+     */
+    public function testMalformedRegisteredRestrictionIsRejected(): void
+    {
+        $this->registerVisibilityRestriction('members', static fn () => 'log_field <> 1');
+
+        $this->expectException(\UnexpectedValueException::class);
+        ChangelogService::getVisibilityRestriction($this->leader, $this->member);
     }
 
     public function testLeaderHistoryFiltersFieldsAndRolesBeforeSearchAndGrouping(): void
