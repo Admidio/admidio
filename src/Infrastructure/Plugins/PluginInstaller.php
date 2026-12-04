@@ -52,6 +52,11 @@ final class PluginInstaller
      * database that is already in the newest shape, which is what install.sql creates: a step that
      * changes a table is written with error="ignore".
      *
+     * db_scripts/install.php runs directly after install.sql, for what SQL cannot do, such as
+     * copying files into adm_my_files. See runPhpFile() for what it can use. Until both succeeded
+     * the plugin has no component record, so a failed installation is started over from
+     * install.sql: what an earlier attempt left behind has to be expected by both of them.
+     *
      * An installation whose update scripts fail keeps its component record at the last step that
      * ran: the plugin then waits for its update, and update() resumes from that step and completes
      * the installation. Starting over would run install.sql on the tables it already created.
@@ -82,6 +87,7 @@ final class PluginInstaller
         $firstUpdateVersion = self::getFirstUpdateVersion($plugin);
 
         self::executeSqlFile($plugin, 'install.sql');
+        self::runPhpFile($plugin, 'install.php');
 
         $component = new Component($gDb);
         $component->setValue('com_type', PluginRegistry::COMPONENT_TYPE);
@@ -250,6 +256,12 @@ final class PluginInstaller
      * runs - the files are gone afterwards, and data no code can ever read again is worse than no
      * data at all.
      *
+     * db_scripts/uninstall.php runs first, while everything of the plugin is still there, for what
+     * SQL cannot clean up, such as files in adm_my_files or accounts on another system. If it fails,
+     * the removal stops before anything was taken away, and removing the plugin again runs the
+     * script again; it therefore has to cope with what an earlier attempt already cleaned up. A
+     * plugin whose files are gone has no script to run: its removal only takes the records away.
+     *
      * Removing is an operation on the installation, not on one organization: the schema and the
      * files are shared, so it takes the plugin away from every organization at once. The caller has
      * to have made that clear before it gets here.
@@ -273,6 +285,11 @@ final class PluginInstaller
         }
 
         $componentId = PluginRegistry::getComponentId($id);
+
+        // A plugin that was never installed has nothing its uninstall script could clean up.
+        if ($plugin instanceof Plugin && $componentId > 0) {
+            self::runPhpFile($plugin, 'uninstall.php');
+        }
 
         PluginPages::unpublish($plugin);
 
@@ -545,6 +562,43 @@ final class PluginInstaller
         foreach ($statements as $statement) {
             $gDb->queryPrepared($statement);
         }
+    }
+
+    /**
+     * Run one PHP script of the plugin, if it has one.
+     *
+     * The script runs whether the plugin is enabled in any organization or not, so it cannot rely
+     * on anything plugin.php registers: the entry file is not included for it. The classes of the
+     * plugin (through its autoload mapping) and its language files are available, as for its update
+     * steps. The script sees the plugin as **$plugin**; the global objects of Admidio such as
+     * **$gDb** are reached with **global**, as in any function. It reports a failure by throwing,
+     * which stops the operation; its return value is ignored.
+     *
+     * Like plugin.php, the script lies in a directory the web server may deliver, so it has to
+     * refuse to run when it is requested directly:
+     * ```
+     * if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
+     *     exit('This page may not be called directly!');
+     * }
+     * ```
+     * @param Plugin $plugin
+     * @param string $fileName **install.php** or **uninstall.php**.
+     * @return void
+     * @throws Exception
+     */
+    private static function runPhpFile(Plugin $plugin, string $fileName): void
+    {
+        $directory = $plugin->getDirectory(Plugin::DIR_DB_SCRIPTS);
+        if ($directory === null || !is_file($directory . '/' . $fileName)) {
+            return;
+        }
+
+        PluginLoader::prepareForUpdate($plugin);
+
+        // A scope of its own, so that the script sees $plugin and nothing of the installer.
+        (static function (Plugin $plugin): void {
+            require func_get_arg(1);
+        })($plugin, $directory . '/' . $fileName);
     }
 
     /**

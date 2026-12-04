@@ -109,7 +109,9 @@ class PluginInstallerTest extends FilesystemTestCase
         unset(
             $GLOBALS['helloPluginUpdateFirstStepRuns'],
             $GLOBALS['helloPluginUpdatePreviousStepRuns'],
-            $GLOBALS['helloPluginUpdateShouldFail']
+            $GLOBALS['helloPluginUpdateShouldFail'],
+            $GLOBALS['helloPluginLifecycleRuns'],
+            $GLOBALS['helloPluginLifecycleShouldFail']
         );
 
         PluginRegistry::setPluginsPath(null);
@@ -1548,6 +1550,137 @@ class PluginInstallerTest extends FilesystemTestCase
     }
 
     /**
+     * Test that install.php runs after install.sql and before the component record exists
+     *
+     * The plugin is only installed, not enabled, so its entry file has not been included when the
+     * script runs; the classes of the plugin can be used all the same.
+     *
+     * @testdox install.php runs after install.sql, before the plugin has a component record, without its entry file
+     */
+    public function testInstallPhpRunsAfterInstallSql(): void
+    {
+        $this->setCoreBeta(0);
+        $this->writeLifecycleFile('install.sql', "UPDATE %PREFIX%_components SET com_beta = 11 WHERE com_type = 'SYSTEM' AND com_name_intern = 'CORE'");
+        $this->writeLifecycleScript('install.php');
+        $GLOBALS['helloPluginEntryFileRuns'] = 0;
+
+        PluginInstaller::install($this->plugin());
+
+        $this->assertSame(array(array(
+            'script' => 'install.php',
+            'plugin' => self::PLUGIN_ID,
+            'coreBeta' => 11,
+            'components' => 0,
+            'menuEntries' => 0,
+            'entryFileRuns' => 0,
+            'greeterLoadable' => true
+        )), $GLOBALS['helloPluginLifecycleRuns']);
+        $this->assertTrue(PluginRegistry::isInstalled(self::PLUGIN_ID));
+        $this->assertFalse(PluginRegistry::isEnabled(self::PLUGIN_ID));
+    }
+
+    /**
+     * Test that a failing install.php leaves the plugin uninstalled, and the next attempt starts over
+     *
+     * @testdox A failing install.php leaves no component record, and installing again runs install.sql and install.php again
+     */
+    public function testFailingInstallPhpLeavesThePluginUninstalled(): void
+    {
+        $this->setCoreBeta(0);
+        $this->writeLifecycleFile('install.sql', "UPDATE %PREFIX%_components SET com_beta = com_beta + 1 WHERE com_type = 'SYSTEM' AND com_name_intern = 'CORE'");
+        $this->writeLifecycleScript('install.php');
+        $GLOBALS['helloPluginLifecycleShouldFail'] = true;
+
+        try {
+            PluginInstaller::enable($this->plugin());
+            $this->fail('The failing install.php was expected to stop the installation.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('The test plugin lifecycle script failed.', $exception->getMessage());
+        }
+
+        $this->assertSame(array(), $this->component());
+        $this->assertSame(array(), $this->menuEntry());
+        $this->assertFalse(PluginRegistry::isInstalled(self::PLUGIN_ID));
+
+        $GLOBALS['helloPluginLifecycleShouldFail'] = false;
+        PluginRegistry::reset();
+        PluginInstaller::enable($this->plugin());
+
+        $this->assertCount(2, $GLOBALS['helloPluginLifecycleRuns']);
+        $this->assertSame(2, $this->getCoreBeta());
+        $this->assertTrue(PluginRegistry::isEnabled(self::PLUGIN_ID));
+    }
+
+    /**
+     * Test that uninstall.php runs first, for a plugin that is not enabled anywhere
+     *
+     * @testdox uninstall.php runs before anything is removed, also for a plugin that is not enabled
+     */
+    public function testUninstallPhpRunsFirstEvenWhenNotEnabled(): void
+    {
+        $this->setCoreBeta(0);
+        $this->writeLifecycleFile('uninstall.sql', "UPDATE %PREFIX%_components SET com_beta = 21 WHERE com_type = 'SYSTEM' AND com_name_intern = 'CORE'");
+        $this->writeLifecycleScript('uninstall.php');
+
+        $plugin = $this->plugin();
+        PluginInstaller::install($plugin);
+        $this->assertFalse(PluginRegistry::isEnabled(self::PLUGIN_ID));
+        $this->assertNotSame(array(), $this->menuEntry());
+        $GLOBALS['helloPluginEntryFileRuns'] = 0;
+
+        $this->assertTrue(PluginInstaller::remove($plugin));
+
+        $this->assertSame(array(array(
+            'script' => 'uninstall.php',
+            'plugin' => self::PLUGIN_ID,
+            'coreBeta' => 0,
+            'components' => 1,
+            'menuEntries' => 1,
+            'entryFileRuns' => 0,
+            'greeterLoadable' => true
+        )), $GLOBALS['helloPluginLifecycleRuns']);
+        $this->assertSame(21, $this->getCoreBeta());
+        $this->assertSame(array(), $this->component());
+    }
+
+    /**
+     * Test that a failing uninstall.php stops the removal before anything is taken away
+     *
+     * @testdox A failing uninstall.php keeps the plugin with its data, and removing it again runs the script again
+     */
+    public function testFailingUninstallPhpKeepsThePlugin(): void
+    {
+        $this->setCoreBeta(0);
+        $this->writeLifecycleFile('uninstall.sql', "UPDATE %PREFIX%_components SET com_beta = 21 WHERE com_type = 'SYSTEM' AND com_name_intern = 'CORE'");
+        $this->writeLifecycleScript('uninstall.php');
+
+        $plugin = $this->plugin();
+        PluginInstaller::enable($plugin);
+        $menuEntry = $this->menuEntry();
+        $GLOBALS['helloPluginLifecycleShouldFail'] = true;
+
+        try {
+            PluginInstaller::remove($plugin);
+            $this->fail('The failing uninstall.php was expected to stop the removal.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('The test plugin lifecycle script failed.', $exception->getMessage());
+        }
+
+        $this->assertNotSame(array(), $this->component());
+        $this->assertSame($menuEntry, $this->menuEntry());
+        $this->assertSame(0, $this->getCoreBeta(), 'uninstall.sql must not have run.');
+        $this->assertDirectoryExists($this->pluginsPath . '/' . self::PLUGIN_ID);
+        $this->assertTrue(PluginRegistry::isEnabled(self::PLUGIN_ID));
+
+        $GLOBALS['helloPluginLifecycleShouldFail'] = false;
+        $this->assertTrue(PluginInstaller::remove($plugin));
+
+        $this->assertCount(2, $GLOBALS['helloPluginLifecycleRuns']);
+        $this->assertSame(21, $this->getCoreBeta());
+        $this->assertSame(array(), $this->component());
+    }
+
+    /**
      * Test that the pages are only written when the administrator allows it
      *
      * @testdox The pages of a plugin stay out of the modules directory until it is allowed
@@ -1765,6 +1898,70 @@ class PluginInstallerTest extends FilesystemTestCase
             . '</update>' . "\n"
         );
         PluginRegistry::reset();
+    }
+
+    /**
+     * Write a file into db_scripts/ of the copied plugin.
+     */
+    private function writeLifecycleFile(string $fileName, string $contents): void
+    {
+        $directory = $this->pluginsPath . '/' . self::PLUGIN_ID . '/db_scripts';
+        FileSystemUtils::createDirectoryIfNotExists($directory);
+
+        $this->createFixtureFile($directory, $fileName, $contents);
+    }
+
+    /**
+     * Write install.php or uninstall.php of the fixture plugin. The script records what it found
+     * in $GLOBALS['helloPluginLifecycleRuns'], and throws while
+     * $GLOBALS['helloPluginLifecycleShouldFail'] is set.
+     */
+    private function writeLifecycleScript(string $fileName): void
+    {
+        $this->writeLifecycleFile($fileName, <<<'PHP'
+            <?php
+            if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
+                exit('This page may not be called directly!');
+            }
+
+            global $gDb;
+
+            $GLOBALS['helloPluginLifecycleRuns'][] = array(
+                'script' => basename(__FILE__),
+                'plugin' => $plugin->id,
+                'coreBeta' => (int)$gDb->queryPrepared('SELECT com_beta FROM ' . TBL_COMPONENTS
+                    . " WHERE com_type = 'SYSTEM' AND com_name_intern = 'CORE'")->fetchColumn(),
+                'components' => (int)$gDb->queryPrepared('SELECT COUNT(*) FROM ' . TBL_COMPONENTS
+                    . " WHERE com_type = 'PLUGIN' AND com_name_intern = 'hello'")->fetchColumn(),
+                'menuEntries' => (int)$gDb->queryPrepared('SELECT COUNT(*) FROM ' . TBL_MENU
+                    . " WHERE men_name_intern = 'hello'")->fetchColumn(),
+                'entryFileRuns' => (int)($GLOBALS['helloPluginEntryFileRuns'] ?? 0),
+                'greeterLoadable' => class_exists(\AdmidioPlugin\Hello\Greeter::class)
+            );
+
+            if (!empty($GLOBALS['helloPluginLifecycleShouldFail'])) {
+                throw new RuntimeException('The test plugin lifecycle script failed.');
+            }
+            PHP);
+    }
+
+    /**
+     * com_beta of the core component, which the SQL files of the lifecycle tests write to: a column
+     * that exists in every installation and that no test reads otherwise.
+     */
+    private function setCoreBeta(int $value): void
+    {
+        $this->getDatabase()->queryPrepared(
+            'UPDATE ' . TBL_COMPONENTS . " SET com_beta = ? WHERE com_type = 'SYSTEM' AND com_name_intern = 'CORE'",
+            array($value)
+        );
+    }
+
+    private function getCoreBeta(): int
+    {
+        return (int)$this->getDatabase()->queryPrepared(
+            'SELECT com_beta FROM ' . TBL_COMPONENTS . " WHERE com_type = 'SYSTEM' AND com_name_intern = 'CORE'"
+        )->fetchColumn();
     }
 
     /**
