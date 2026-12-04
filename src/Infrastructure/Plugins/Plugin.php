@@ -69,6 +69,18 @@ final class Plugin
     public const ERROR_INVALID_ID = 'invalid_id';
     public const ERROR_ID_CONFLICT = 'id_conflict';
     /**
+     * The length of the column that stores the installed version (com_version).
+     */
+    public const VERSION_MAX_LENGTH = 32;
+
+    /**
+     * The kinds of prerelease a version may carry, e.g. 1.2.0-dev.20261106. version_compare() orders
+     * them dev < alpha < beta < rc < release. Do not add a kind that starts with "p": version_compare()
+     * reads it as "patch level" and ranks it above the release.
+     */
+    public const PRERELEASE_KINDS = array('dev', 'alpha', 'beta', 'rc');
+
+    /**
      * The internal names of the menu nodes a plugin may name as **menuParent** in its manifest.
      */
     public const MENU_PARENTS = array('modules', 'administration', 'extensions');
@@ -111,9 +123,17 @@ final class Plugin
     public readonly string $description;
 
     /**
-     * Version of the files, as declared in the manifest.
+     * Version of the files, as declared in the manifest: **X.Y.Z** for a stable release or
+     * **X.Y.Z-(dev|alpha|beta|rc).N** for a prerelease, e.g. **2.0.0-beta.1**.
+     * Short numeric versions such as **1** or **1.2** are also accepted.
      */
     public readonly string $version;
+
+    /**
+     * Maturity of the version: **dev**, **alpha**, **beta** or **rc** for a prerelease, an empty string for
+     * a stable release.
+     */
+    public readonly string $prerelease;
 
     /**
      * Bootstrap icon name, e.g. **bi-cake2**.
@@ -190,6 +210,7 @@ final class Plugin
         $this->name = (string)($manifest['name'] ?? $id);
         $this->description = (string)($manifest['description'] ?? '');
         $this->version = (string)($manifest['version'] ?? '0.0.0');
+        $this->prerelease = preg_match('/-(' . implode('|', self::PRERELEASE_KINDS) . ')\.\d+$/D', $this->version, $matches) === 1 ? $matches[1] : '';
         $this->icon = (string)($manifest['icon'] ?? 'bi-puzzle-fill');
         $this->author = (string)($manifest['author'] ?? '');
         $this->homepage = (string)($manifest['url'] ?? '');
@@ -234,6 +255,18 @@ final class Plugin
         }
 
         /*
+         * The ID is the directory name. A manifest may state it as well - the installer then accepts
+         * an archive whose folder is named differently, such as the source archive of a release
+         * tag - but a plugin directory that is not named like it would be a second identity.
+         */
+        if (array_key_exists('id', $manifest) && $manifest['id'] !== $id) {
+            return new self($id, $path, array(), array(), array(), $empty,
+                'The manifest declares the ID "' . (is_scalar($manifest['id']) ? (string)$manifest['id'] : '')
+                . '", but the plugin directory is named "' . $id . '". Rename the directory or correct the ID.',
+                self::ERROR_INVALID_ID);
+        }
+
+        /*
          * The permitted values of an enum may be a plain list or an object that names each value,
          * and after json_decode() with associative arrays the two are indistinguishable as soon as
          * the names are "0", "1", "2" - which is the most common enum there is. Decoding a second
@@ -250,6 +283,14 @@ final class Plugin
         if (!isset($manifest['version']) || !is_string($manifest['version']) || $manifest['version'] === '') {
             return new self($id, $path, $manifest, array(), array(), $empty,
                 'The manifest does not declare a version.', self::ERROR_BROKEN_MANIFEST);
+        }
+
+        if (strlen($manifest['version']) > self::VERSION_MAX_LENGTH
+            || preg_match('/^\d+(?:\.\d+){0,2}(?:-(?:' . implode('|', self::PRERELEASE_KINDS) . ')\.[1-9]\d*)?$/D', $manifest['version']) !== 1) {
+            return new self($id, $path, $manifest, array(), array(), $empty,
+                'The manifest version must be written X, X.Y or X.Y.Z, optionally followed by -(dev|alpha|beta|rc).N (at most '
+                . self::VERSION_MAX_LENGTH . ' characters).',
+                self::ERROR_BROKEN_MANIFEST);
         }
 
         if (isset($manifest['menuParent']) && !in_array($manifest['menuParent'], self::MENU_PARENTS, true)) {
@@ -541,13 +582,19 @@ final class Plugin
     }
 
     /**
-     * URL of a static file below **assets/**.
+     * URL of a static file below **assets/**. If the file exists, the URL carries its modification
+     * time as version, like the stylesheets of the theme, so that browsers load it again after an
+     * update of the plugin instead of using their cached copy.
      * @param string $file Relative path below the assets directory, e.g. **css/hello.css**.
      * @return string
      */
     public function getAssetUrl(string $file): string
     {
-        return ADMIDIO_URL . FOLDER_PLUGINS . '/' . $this->id . '/' . self::DIR_ASSETS . '/' . ltrim($file, '/');
+        $file = ltrim($file, '/');
+        $url = ADMIDIO_URL . FOLDER_PLUGINS . '/' . $this->id . '/' . self::DIR_ASSETS . '/' . $file;
+        $path = $this->path . '/' . self::DIR_ASSETS . '/' . $file;
+
+        return is_file($path) ? $url . '?v=' . filemtime($path) : $url;
     }
 
     /**

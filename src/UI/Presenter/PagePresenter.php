@@ -7,6 +7,7 @@ use Admidio\Infrastructure\Language;
 use Admidio\Infrastructure\Utils\SecurityUtils;
 use Admidio\Menu\ValueObject\MenuNode;
 use Admidio\Preferences\Service\PreferencesService;
+use Admidio\UI\Component\PageExtensions;
 use Smarty\Smarty;
 
 /**
@@ -337,6 +338,10 @@ class PagePresenter
             preg_split('/\s+/u', trim($organizationName), -1, PREG_SPLIT_NO_EMPTY) ?: array($organizationName)
         );
         $this->smarty->assign('urlAdmidio', ADMIDIO_URL);
+        $this->smarty->assign('coreJavascriptVersion', max(
+            filemtime(ADMIDIO_PATH . FOLDER_SYSTEM . '/js/common_functions.js'),
+            filemtime(ADMIDIO_PATH . FOLDER_SYSTEM . '/js/page-load.js')
+        ));
         $this->smarty->assign('urlTheme', THEME_URL);
         if (defined('THEME_FALLBACK_URL')) {
             $this->smarty->assign('urlThemeFallback', THEME_FALLBACK_URL);
@@ -712,6 +717,13 @@ class PagePresenter
         // three of them touch is handed to the template below, so nothing has to be assigned twice.
         $this->filterText();
         Hooks::doAction('page_before_render', $this);
+
+        // What plugins add to the frame of the page: header bar, profile menu and notices. The
+        // reduced layout has no frame, so the plugins are not asked for it.
+        $hasFrame = !$this->modeInline && !$gLayoutReduced;
+        $this->smarty->assign('headerItems', $hasFrame ? PageExtensions::getHeaderItems($this) : array());
+        $this->smarty->assign('userMenuItems', $hasFrame && $gValidLogin ? PageExtensions::getUserMenuItems($this) : array());
+        $this->smarty->assign('pageNotices', $hasFrame ? PageExtensions::getNotices($this) : array());
 
         $this->smarty->assign('id', $this->id);
         $this->smarty->assign('title', $this->title);

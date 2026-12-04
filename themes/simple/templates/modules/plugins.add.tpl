@@ -49,6 +49,7 @@
                                 </td>
                                 <td>
                                     {$storeEntry.version}
+                                    {if $storeEntry.prereleaseLabel}<span class="badge bg-warning text-dark ms-1">{$storeEntry.prereleaseLabel|escape:'html'}</span>{/if}
                                     {if $storeEntry.installed and $storeEntry.installedVersion neq $storeEntry.version}
                                         <div><small class="text-muted">{$l10n->get('SYS_INSTALLED_VERSION')}: {$storeEntry.installedVersion}</small></div>
                                     {/if}
@@ -57,7 +58,13 @@
                                     {if $storeEntry.installed}
                                         <span class="badge bg-success">{$l10n->get('SYS_INSTALLED')}</span>
                                     {else}
-                                        {include 'sys-template-parts/list.functions.tpl' listId='plugin-store' data=$storeEntry}
+                                        <button type="button" class="btn btn-primary text-nowrap admidio-messagebox"
+                                            data-buttons="yes-no" data-message="{$storeEntry.install.dataMessage|escape:'html'}"
+                                            data-href="{$storeEntry.install.dataHref}" title="{$storeEntry.install.tooltip|escape:'html'}"
+                                            {if isset($storeEntry.install.messageType)}data-type="{$storeEntry.install.messageType|escape:'html'}" data-title="{$storeEntry.install.messageTitle|escape:'html'}"{/if}
+                                            {if isset($storeEntry.install.confirmLabel)}data-confirm-label="{$storeEntry.install.confirmLabel|escape:'html'}" data-cancel-label="{$storeEntry.install.cancelLabel|escape:'html'}"{/if}>
+                                            <i class="bi {$storeEntry.install.icon}"></i> {$storeEntry.install.label}
+                                        </button>
                                     {/if}
                                 </td>
                             </tr>

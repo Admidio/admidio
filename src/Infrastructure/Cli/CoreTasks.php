@@ -26,6 +26,7 @@ use Admidio\Infrastructure\Entity\Entity;
 use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\Htaccess;
 use Admidio\Infrastructure\Language;
+use Admidio\Infrastructure\InstallationStatistics;
 use Admidio\Infrastructure\Plugins\Plugin;
 use Admidio\Infrastructure\Plugins\PluginInstaller;
 use Admidio\Infrastructure\Plugins\PluginLoader;
@@ -483,6 +484,9 @@ final class CoreTasks
         CliTaskRegistry::registerCoreMaintenanceJob('update-check', static function (): string {
             return self::checkForUpdate();
         }, 'Look for a new release of Admidio, unless the update check is switched off.');
+        CliTaskRegistry::registerCoreMaintenanceJob('statistics', static function (): void {
+            InstallationStatistics::sendIfDue($GLOBALS['gDb']);
+        }, 'Send monthly installation statistics if enabled and due.');
         CliTaskRegistry::registerCoreMaintenanceJob('memberships', static function (): string {
             // the cron job repeats a failed run at once, without its retry delay
             $count = (new MembershipPeriodService($GLOBALS['gDb']))->runIfDue(null, true);
@@ -575,7 +579,7 @@ final class CoreTasks
             'Install the newest Admidio release with the core updater: check, download, install the files and update the database.'
                 . ' Asks before the download and before the installation unless --yes is given. If an update stops,'
                 . ' continue it with "php install/core-update/cli.php apply --resume".',
-            'update:apply [--channel=CHANNEL] [--ref=REF] [--backup=dump|own] [--on-changed=archive|cancel] [--skip-database]'
+            'update:apply [--channel=CHANNEL] [--ref=REF] [--backup=dump|own] [--on-changed=archive|cancel] [--statistics=yes|no] [--skip-database]'
                 . ' [--dump-password-env=VAR] [--resume] [--dry-run] [--yes] [--format=text|json]',
             'PREFERENCES',
             true,
@@ -588,6 +592,8 @@ final class CoreTasks
                     array('dump', 'own')),
                 self::opt('on-changed', 'Changed or unknown files are archived and replaced (default), or the update is cancelled.', 'ACTION',
                     false, false, false, array('archive', 'cancel')),
+                self::opt('statistics', 'Send pseudonymous statistics for this update only; default: global setting. Never changes the global setting.', 'CHOICE',
+                    false, false, false, array('yes', 'no')),
                 self::opt('skip-database', 'Install the files only; maintenance mode stays on until the database is updated.', '', false, false, true),
                 self::opt('dump-password-env', 'Environment variable with the password that encrypts the backup of the database.', 'VAR'),
                 self::opt('resume', 'Continue the unfinished update.', '', false, false, true),
@@ -2146,7 +2152,7 @@ final class CoreTasks
             'plugin:show PLUGIN [--format=text|json|json-api]', 'PLUGINS', true,
             array(self::arg('plugin', 'Plugin ID, the name of its directory below plugins/.')),
             array(self::opt('format', 'Output format.', 'FORMAT', false, false, false, array('text', 'json', 'json-api'))));
-        self::task('plugin:install', 'pluginInstall', 'Install a plugin from the store or from an archive file.',
+        self::task('plugin:install', 'pluginInstall', 'Install a plugin from the store or from an archive file and enable it.',
             'plugin:install SOURCE [--replace]', 'PLUGINS', true,
             array(self::arg('source', 'Plugin ID the store offers, or the path of a ZIP archive.')),
             array(self::opt(
@@ -3169,7 +3175,7 @@ final class CoreTasks
     public static function updateApply(array $arguments, array $options): int
     {
         $updaterArguments = array('apply');
-        foreach (array('channel', 'ref', 'backup', 'on-changed', 'dump-password-env') as $name) {
+        foreach (array('channel', 'ref', 'backup', 'on-changed', 'statistics', 'dump-password-env') as $name) {
             $value = CliApplication::optionString($options, $name);
             if ($value !== '') {
                 $updaterArguments[] = '--' . $name . '=' . $value;
@@ -8694,7 +8700,7 @@ final class CoreTasks
 
     public static function changelogList(array $arguments, array $options): int
     {
-        global $gDb, $gCurrentUser, $gSettingsManager;
+        global $gDb, $gCurrentUser, $gSettingsManager, $gCurrentOrgId;
 
         if ($gSettingsManager->getInt('changelog_module_enabled') === 0) {
             throw new Exception('SYS_MODULE_DISABLED');
@@ -8714,8 +8720,9 @@ final class CoreTasks
             throw new Exception('SYS_NO_RIGHTS');
         }
 
-        $conditions = array();
-        $params = array();
+        // adm_log_changes is a global table, so the entries have to be restricted to the current organization.
+        $conditions = array(ChangelogService::getOrganizationCondition());
+        $params = array((int)$gCurrentOrgId);
 
         // An administrator that asked for no table also sees the tables of third-party extensions.
         if (!ChangelogService::hasUnrestrictedAccess($gCurrentUser) || $requestedTables !== array()) {
@@ -8730,6 +8737,15 @@ final class CoreTasks
                               OR log_record_uuid = ?)';
             array_push($params, ...ChangelogService::$userTables);
             $params[] = $userTableRestriction;
+        }
+
+        // Tables that are readable for the changes one made oneself only.
+        $ownChangeTables = ChangelogService::getOwnChangeRestriction($gCurrentUser);
+        if ($ownChangeTables !== array()) {
+            $conditions[] = '(log_table NOT IN (' . Database::getQmForValues($ownChangeTables) . ')
+                              OR log_usr_id_create = ?)';
+            array_push($params, ...$ownChangeTables);
+            $params[] = (int)$gCurrentUser->getValue('usr_id');
         }
 
         if ($objectUuid !== '') {
@@ -8800,7 +8816,7 @@ final class CoreTasks
 
     public static function changelogShow(array $arguments, array $options): int
     {
-        global $gDb, $gCurrentUser, $gSettingsManager;
+        global $gDb, $gCurrentUser, $gSettingsManager, $gCurrentOrgId;
 
         if ($gSettingsManager->getInt('changelog_module_enabled') === 0) {
             throw new Exception('SYS_MODULE_DISABLED');
@@ -8817,8 +8833,9 @@ final class CoreTasks
                     log_usr_id_create AS user_id, log_timestamp_create AS timestamp,
                     log_comment AS comment
                FROM ' . TBL_LOG_CHANGES . '
-              WHERE log_id = ?',
-            array($id)
+              WHERE log_id = ?
+                AND ' . ChangelogService::getOrganizationCondition(),
+            array($id, (int)$gCurrentOrgId)
         )->fetch();
 
         if ($row === false) {
@@ -8837,6 +8854,12 @@ final class CoreTasks
         if ($userTableRestriction !== ''
             && in_array($table, ChangelogService::$userTables, true)
             && (string)$row['record_uuid'] !== $userTableRestriction) {
+            throw new Exception('SYS_NO_RIGHTS');
+        }
+
+        // In a table readable for one's own changes only, a change by somebody else is not.
+        if (in_array($table, ChangelogService::getOwnChangeRestriction($gCurrentUser), true)
+            && (int)$row['user_id'] !== (int)$gCurrentUser->getValue('usr_id')) {
             throw new Exception('SYS_NO_RIGHTS');
         }
 
@@ -8980,12 +9003,60 @@ final class CoreTasks
         }
 
         $plugin = PluginRegistry::get($id);
-        CliApplication::writeSuccess(
-            'Plugin "' . $id . '"' . ($plugin === null ? '' : ' ' . $plugin->version)
-                . ' installed. Enable it with plugin:enable ' . $id . '.',
-            $options
-        );
-        return 0;
+        $installed = 'Plugin "' . $id . '"' . ($plugin === null ? '' : ' ' . $plugin->version) . ' installed';
+
+        /*
+         * Enabled right away, like an installation in the plugin manager. A failure leaves the files
+         * in place, but the command did not do what it was asked to, so it fails: automation must
+         * not carry on with a plugin that is not running. Which commands finish the job depends on
+         * how far the installation got - once its update scripts have started, the plugin has its
+         * component record, and only plugin:update completes them. The installation stopped before
+         * the plugin was switched on, and plugin:update leaves that as it is, so plugin:enable
+         * follows in either case.
+         */
+        try {
+            $enabled = PluginInstaller::enableAdded($id);
+        } catch (Exception $e) {
+            PluginRegistry::reset();
+            $next = PluginRegistry::getState($id) === PluginRegistry::STATE_UPDATE
+                ? 'Once that is solved, complete its update scripts with plugin:update ' . $id
+                    . ', then enable it with plugin:enable ' . $id . '.'
+                : 'Once that is solved, enable it with plugin:enable ' . $id . '.';
+
+            throw new RuntimeException(
+                $installed . ', but it could not be enabled: ' . $e->getMessage()
+                    . ' Its files are kept. ' . $next,
+                0,
+                $e
+            );
+        }
+
+        if ($enabled) {
+            // PluginInstaller::enable() can only mark the web sessions when there is one
+            self::reloadAllSessions();
+            CliApplication::writeSuccess($installed . ' and enabled.', $options);
+            return CliApplication::EXIT_SUCCESS;
+        }
+
+        /*
+         * The files of an installed plugin were replaced, which keeps whether it is enabled. Newer
+         * files - or the retry of an installation whose update scripts failed - leave it waiting
+         * for its update, and it is not loaded until then; a caller has to be able to tell that
+         * from a plugin that is ready.
+         */
+        PluginRegistry::reset();
+        if (PluginRegistry::getState($id) === PluginRegistry::STATE_UPDATE) {
+            CliApplication::writeWarning(
+                'PLUGIN_UPDATE_PENDING',
+                'The plugin waits for its update and is not loaded until then. Run plugin:update ' . $id . '.',
+                $options
+            );
+            CliApplication::writeSuccess($installed . '; its files were replaced.', $options);
+            return CliApplication::EXIT_STATE_NOT_OK;
+        }
+
+        CliApplication::writeSuccess($installed . '; its files were replaced and it keeps its previous state.', $options);
+        return CliApplication::EXIT_SUCCESS;
     }
 
     public static function pluginInspect(array $arguments, array $options): int
@@ -9107,6 +9178,8 @@ final class CoreTasks
     {
         $plugin = self::resolvePlugin(CliApplication::requireArgument($arguments, 0, 'plugin'));
         PluginInstaller::enable($plugin);
+        // PluginInstaller::enable() can only mark the web sessions when there is one
+        self::reloadAllSessions();
         CliApplication::writeSuccess('Plugin enabled.', $options);
         return 0;
     }
@@ -9115,6 +9188,7 @@ final class CoreTasks
     {
         $plugin = self::resolvePlugin(CliApplication::requireArgument($arguments, 0, 'plugin'));
         PluginInstaller::disable($plugin);
+        self::reloadAllSessions();
         CliApplication::writeSuccess('Plugin disabled.', $options);
         return 0;
     }

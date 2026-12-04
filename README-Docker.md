@@ -102,7 +102,10 @@ docker run --detach -it --name "Admidio" \
 * **`--name "Admidio"`:** Docker container name
 * **`--memory="1024m"`:** limit ram usage of docker container to 1GB
 * **`-p 8080:8080`:** published port (see https://docs.docker.com/config/containers/container-networking/#published-ports)
-* **admidio/admidio:latest:** Image name with version tag. We recommend a special version tag to be used instead of latest (e.g.: `admidio/admidio:v4.2.0`)
+* **admidio/admidio:latest:** Image name with version tag. We recommend a version tag instead of latest, because latest will also switch to the next major version:
+  * `admidio/admidio:5.0` always points to the newest 5.0.x release, so you automatically get bugfix and security updates (e.g. with `docker compose pull`)
+  * `admidio/admidio:5.0.20` is a fixed version that never changes
+  * Older images were only published with a `v` prefix (e.g. `admidio/admidio:v5.0.18`). These tags are still available
 
 ## Volumes
 * **`-v "Admidio-files:/opt/app-root/src/adm_my_files"`:** admidio config files and data uploads
@@ -117,7 +120,9 @@ When you start the `admidio` image, you can adjust the configuration of the Admi
 ### `ADMIDIO_DB_TYPE`
 Admidio supports in addition to MySQL also PostgreSQL databases. This variable specifies which database engine is to be used.
 
-Possible values: mysql or postgresql
+Possible values: mariadb, mysql or pgsql
+
+The Docker entrypoint also accepts `postgres` and `postgresql` and maps them to `pgsql`. Any other value stops the container with an error message.
 
 see https://www.admidio.org/dokuwiki/doku.php?id=en:2.0:konfigurationsdatei_config.php#gdbtype
 
@@ -198,6 +203,21 @@ Specifying the time zone that will be used for this organization. The value corr
 Possible values: `Europe/Vienna`
 
 see https://www.admidio.org/dokuwiki/doku.php?id=en:2.0:konfigurationsdatei_config.php#gtimezone
+
+
+## Health check
+
+The image contains a Docker `HEALTHCHECK` that requests `/system/health.php`. The endpoint needs no settings, starts no session and sets no cookie, so it can also be used by external monitors. It answers with a short text:
+
+| Answer | Meaning |
+|---|---|
+| `200 ok` | PHP, the database and the data folder work and the database matches the version of the files |
+| `200 not installed` | there is no `config.php` yet or the database is empty, the web installer is waiting |
+| `200 maintenance` | the maintenance mode is active (`adm_my_files/maintenance.json` exists) |
+| `200 update required` | the version of the database differs from the files or the last update is not completed: open `install/update.php` if the database is older, use an image with the version of the database if it is newer (e.g. after a downgrade of the image) |
+| `503 fail` | no connection to the database or the data folder is not writable (the reason is written to `docker logs`) |
+
+States that need an administrator in the browser answer `200`, so the container stays healthy and reachable, because swarm and reverse proxies don't route traffic to an unhealthy container. A monitor can alert on the text `update required`.
 
 
 ## Admidio update
