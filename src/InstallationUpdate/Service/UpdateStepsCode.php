@@ -546,7 +546,8 @@ final class UpdateStepsCode
             }
 
             if (!PluginRegistry::isInstalled($id)) {
-                PluginInstaller::install($plugin);
+                // It takes over the settings in the config.php of its old folder in adm_plugins.
+                PluginInstaller::install($plugin, takeOver: true);
                 continue;
             }
 

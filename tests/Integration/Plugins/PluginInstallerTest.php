@@ -359,8 +359,10 @@ class PluginInstallerTest extends FilesystemTestCase
     /**
      * Test that plugin:install points to plugin:update and plugin:enable when the update scripts fail
      *
-     * Enabling such a plugin would switch it on with its database changes incomplete, and the update
-     * alone leaves it disabled, because the installation stopped before it was switched on.
+     * Only a plugin that takes over an earlier version runs its update scripts when it is installed:
+     * here the archive replaces the folder of a plugin from before the plugin system. Enabling such
+     * a plugin would switch it on with its database changes incomplete, and the update alone leaves
+     * it disabled, because the installation stopped before it was switched on.
      *
      * @testdox plugin:install fails and points to plugin:update, then plugin:enable, when the update scripts of the added plugin fail
      */
@@ -369,9 +371,10 @@ class PluginInstallerTest extends FilesystemTestCase
         $this->writeUpdateScript('1_2', array(10 => 'updateStep10Succeed', 20 => 'updateStep20FailWhileRequested'));
         $GLOBALS['helloPluginUpdateShouldFail'] = true;
         $archive = $this->packAndRemove(self::PLUGIN_ID);
+        $this->writeLegacyFolder();
 
         try {
-            CoreTasks::pluginInstall(array($archive), self::CLI_OPTIONS);
+            CoreTasks::pluginInstall(array($archive), array_merge(self::CLI_OPTIONS, array('replace' => true)));
             $this->fail('plugin:install was expected to fail.');
         } catch (RuntimeException $exception) {
             $this->assertMatchesRegularExpression(
@@ -462,6 +465,8 @@ class PluginInstallerTest extends FilesystemTestCase
     {
         global $gL10n;
 
+        // what the plugin manager leaves when it replaced a plugin from before the plugin system
+        $this->createFixtureFile($this->pluginsPath . '/' . self::PLUGIN_ID, LegacyConfig::CARRIED_FILE, "<?php\n");
         $this->writeUpdateScript('1_2', array(10 => 'updateStep10Succeed', 20 => 'updateStep20FailWhileRequested'));
         $GLOBALS['helloPluginUpdateShouldFail'] = true;
 
@@ -810,16 +815,48 @@ class PluginInstallerTest extends FilesystemTestCase
     }
 
     /**
-     * Test that installing runs the update scripts, and that a later update does not run them again
+     * Test that a new installation does not run the update scripts, and that a later update does not either
      *
-     * @testdox Installing a plugin runs its update scripts from the first one and records the last step
+     * install.sql creates the newest shape, as db.sql does for Admidio itself. The component record
+     * starts at the last step of the update file of the installed version.
+     *
+     * @testdox A new installation does not run the update scripts and records the last step of its version
      */
-    public function testInstallRunsTheUpdateScriptsFromTheFirstOne(): void
+    public function testANewInstallationDoesNotRunTheUpdateScripts(): void
+    {
+        $this->writeUpdateScript('1_1', array(10 => 'updateStep10Succeed'));
+        $this->writeUpdateScript('1_2', array(10 => 'updateStep10Succeed', 20 => 'updateStep20FailWhileRequested'));
+        $GLOBALS['helloPluginUpdateShouldFail'] = true;
+
+        PluginInstaller::enable($this->plugin());
+
+        $component = $this->component();
+        $this->assertSame(self::PLUGIN_VERSION, $component['com_version']);
+        $this->assertSame('', $component['com_update_version']);
+        $this->assertSame(20, (int)$component['com_update_step']);
+        $this->assertTrue((bool)$component['com_update_completed']);
+        $this->assertArrayNotHasKey('helloPluginUpdateFirstStepRuns', $GLOBALS);
+        $this->assertSame(PluginRegistry::STATE_ENABLED, PluginRegistry::getState(self::PLUGIN_ID));
+
+        // a patch release runs nothing of the version that was installed
+        $this->writeManifestVersion('1.2.1');
+        PluginInstaller::update($this->plugin());
+
+        $this->assertSame('1.2.1', $this->component()['com_version']);
+        $this->assertArrayNotHasKey('helloPluginUpdateFirstStepRuns', $GLOBALS);
+    }
+
+    /**
+     * Test that taking over an earlier version runs the update scripts, and that a later update does not run them again
+     *
+     * @testdox Taking over an earlier version runs the update scripts from the first one and records the last step
+     */
+    public function testTakingOverRunsTheUpdateScriptsFromTheFirstOne(): void
     {
         $this->writeUpdateScript('1_1', array(10 => 'updateStep10Succeed'));
         $this->writeUpdateScript('1_2', array(10 => 'updateStep10Succeed', 20 => 'updateStep20FailWhileRequested'));
 
-        PluginInstaller::enable($this->plugin());
+        PluginInstaller::install($this->plugin(), takeOver: true);
 
         $component = $this->component();
         $this->assertSame(self::PLUGIN_VERSION, $component['com_version']);
@@ -837,7 +874,7 @@ class PluginInstallerTest extends FilesystemTestCase
     }
 
     /**
-     * Test that an installation whose update scripts fail resumes with the update
+     * Test that a takeover whose update scripts fail resumes with the update
      *
      * Starting the installation over would run install.sql on the tables it already created, so the
      * component record stays at the last step that ran. The plugin waits for its update - also when
@@ -852,7 +889,7 @@ class PluginInstallerTest extends FilesystemTestCase
         $GLOBALS['helloPluginUpdateShouldFail'] = true;
 
         try {
-            PluginInstaller::enable($this->plugin());
+            PluginInstaller::install($this->plugin(), takeOver: true);
             $this->fail('The deliberately broken installation was expected to fail.');
         } catch (Exception $exception) {
             $this->assertStringContainsString('STEP: 20', $exception->getMessage());
@@ -1211,7 +1248,7 @@ class PluginInstallerTest extends FilesystemTestCase
 
         $this->writeUpdateScript('1_2', array(40 => 'updateStep40TakeOverMenuEntry'));
 
-        PluginInstaller::enable($this->plugin());
+        PluginInstaller::install($this->plugin(), takeOver: true);
 
         $this->assertSame(array(), $this->menuEntry(), 'The plugin got a second menu entry.');
         $entry = $this->menuEntry('hello_legacy');
@@ -1399,12 +1436,12 @@ class PluginInstallerTest extends FilesystemTestCase
     }
 
     /**
-     * Test that an installation records the update steps it ran
+     * Test that an installation records the last update step of its version
      *
-     * Installing runs the update scripts, and records the last step of each. Without that the next
-     * update would run the update file of the installed version again.
+     * install.sql already created what the update file of the installed version describes. Without
+     * its last step recorded the next update would run that file.
      *
-     * @testdox Installing a plugin records the steps it ran, so the next update skips them
+     * @testdox Installing a plugin records the last step of its version, so the next update skips it
      */
     public function testAnUpdateDoesNotRepeatTheStepsOfTheInstalledVersion(): void
     {
@@ -1413,12 +1450,12 @@ class PluginInstallerTest extends FilesystemTestCase
 
         PluginInstaller::enable($this->plugin());
         $this->assertSame(10, (int)$this->component()['com_update_step']);
-        $this->assertSame(1, (int)$this->component()['com_beta'], 'Installing runs the update steps.');
+        $this->assertSame(0, (int)$this->component()['com_beta'], 'A new installation does not run the update steps.');
 
         $this->writeManifestVersion('1.3.0');
         PluginInstaller::update($this->plugin());
 
-        $this->assertSame(1, (int)$this->component()['com_beta'], 'The steps of the installed version must not run again.');
+        $this->assertSame(0, (int)$this->component()['com_beta'], 'The steps of the installed version must not run.');
         $this->assertSame('step of 1.3 ran', $this->component()['com_name'], 'The steps of the new version did run.');
         $this->assertSame('1.3.0', $this->component()['com_version']);
     }
@@ -1426,7 +1463,7 @@ class PluginInstallerTest extends FilesystemTestCase
     /**
      * Test that a plugin below version 2 has update steps at all
      *
-     * @testdox The update steps of a plugin with a version below 2.0 run and are recorded too
+     * @testdox The update steps of a plugin with a version below 2.0 are recorded too
      */
     public function testTheStepsOfAVersionBelowTwoAreRecorded(): void
     {
@@ -1436,7 +1473,7 @@ class PluginInstallerTest extends FilesystemTestCase
         PluginInstaller::enable($this->plugin());
 
         $this->assertSame(10, (int)$this->component()['com_update_step']);
-        $this->assertSame(4, (int)$this->component()['com_beta'], 'Installing runs the update steps.');
+        $this->assertSame(0, (int)$this->component()['com_beta'], 'A new installation does not run the update steps.');
     }
 
     /**
@@ -2020,6 +2057,19 @@ class PluginInstallerTest extends FilesystemTestCase
         return (int)$this->getDatabase()->queryPrepared(
             'SELECT com_beta FROM ' . TBL_COMPONENTS . " WHERE com_type = 'SYSTEM' AND com_name_intern = 'CORE'"
         )->fetchColumn();
+    }
+
+    /**
+     * Put the folder of the fixture plugin as it was before the plugin system: no manifest, only
+     * its code and its config.php.
+     */
+    private function writeLegacyFolder(): void
+    {
+        $folder = $this->pluginsPath . '/' . self::PLUGIN_ID;
+        FileSystemUtils::createDirectoryIfNotExists($folder);
+        $this->createFixtureFile($folder, 'index.php', "<?php\n");
+        $this->createFixtureFile($folder, LegacyConfig::FILE, "<?php\n\$plg_greeting = 'Servus';\n");
+        PluginRegistry::reset();
     }
 
     /**

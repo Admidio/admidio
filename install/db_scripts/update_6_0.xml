@@ -117,8 +117,8 @@
         WHERE prf_name IN ('system_statistics_enabled', 'system_statistics_last_sent', 'system_tenant_id')
         AND prf_org_id IS NOT NULL</step>
     <!--
-        The built-in plugins are installed at the end, on the finished schema: installing a plugin
-        runs its update scripts, which need com_update_version. The old folders in adm_plugins are
+        The built-in plugins are installed at the end, on the finished schema: they are taken over
+        by their update scripts, which need com_update_version. The old folders in adm_plugins are
         removed after that, not before, because installing a built-in plugin reads the config.php of
         its old folder and takes over the settings.
     -->
