@@ -7,6 +7,7 @@ use Admidio\Changelog\Service\ChangelogService;
 use Admidio\Infrastructure\Cli\CoreTasks;
 use Admidio\Infrastructure\Database;
 use Admidio\Events\Entity\Event;
+use Admidio\Events\Service\EventChangelog;
 use Admidio\Infrastructure\Exception;
 use Admidio\ProfileFields\Entity\ProfileField;
 use Admidio\ProfileFields\ValueObjects\ProfileFields;
@@ -40,6 +41,9 @@ class ChangelogVisibilityTest extends AdministratorTestCase
         parent::setUp();
 
         $this->previousProfileFields = $GLOBALS['gProfileFields'];
+        // as in every request (system/common.php), the events module adds its rule
+        $this->savedCallbacks = (new \ReflectionProperty(ChangelogService::class, 'customCallbacks'))->getValue();
+        EventChangelog::register();
         $db = $this->getDatabase();
         $fixture = new AdmidioTestFixture($db);
         $orgId = (int)$GLOBALS['gCurrentOrgId'];

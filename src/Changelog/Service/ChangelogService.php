@@ -1941,7 +1941,7 @@ class ChangelogService {
      */
     public static function getVisibilityRestriction(User $user, ?User $subject = null): array
     {
-        global $gDb, $gProfileFields, $gCurrentOrgId;
+        global $gDb, $gProfileFields;
 
         $fieldIds = array();
         $restrictedUuid = self::getUserTableRestriction($user, $subject);
@@ -1969,44 +1969,14 @@ class ChangelogService {
             }
         }
 
-        // Participation comments of events with comment privacy must stay hidden from users who
-        // may not manage that event, because the members changelog would otherwise reveal them.
-        // Admins, event admins and the leaders of the event role are covered by canManageEvent().
-        // It is checked for the given user, not for the current one, so that this method stays
-        // consistent with the rest of the permission checks above.
-        // Roles are not scoped by organization, so the category has to be joined; otherwise an
-        // event of another organization is read here and Event::readData() throws SYS_NO_RIGHTS.
-        $privateCommentRoleReferences = array();
-        $eventRoles = $gDb->queryPrepared(
-            'SELECT rol_id, rol_uuid FROM ' . TBL_ROLES . '
-         INNER JOIN ' . TBL_CATEGORIES . ' ON cat_id = rol_cat_id
-              WHERE rol_id IN (SELECT dat_rol_id FROM ' . TBL_EVENTS . ' WHERE dat_comment_privacy = true)
-                AND (cat_org_id = ? OR cat_org_id IS NULL)',
-            array($gCurrentOrgId)
-        );
-        while ($eventRole = $eventRoles->fetch()) {
-            $event = new Event($gDb);
-            $event->readDataByRoleId((int) $eventRole['rol_id']);
-            if (!$event->canManageEvent($user)) {
-                // Current entries use UUIDs; older entries may reference the numeric ID.
-                $privateCommentRoleReferences[] = (string) $eventRole['rol_id'];
-                $privateCommentRoleReferences[] = $eventRole['rol_uuid'];
-            }
-        }
-
         $fieldCondition = count($fieldIds) > 0
             ? 'log_field IN (' . Database::getQmForValues($fieldIds) . ')' : '1 = 0';
         $roleCondition = count($roleReferences) > 0
             ? 'log_related_id IN (' . Database::getQmForValues($roleReferences) . ')' : '1 = 0';
-        $privateCommentCondition = count($privateCommentRoleReferences) > 0
-            ? " AND (log_table <> 'members' OR log_field <> 'mem_comment' OR log_related_id NOT IN ("
-            . Database::getQmForValues($privateCommentRoleReferences) . '))'
-            : '';
 
         $condition = " AND (log_table <> 'user_data' OR (" . $fieldCondition . "))"
-            . " AND (log_table <> 'members' OR (" . $roleCondition . "))"
-            . $privateCommentCondition;
-        $params = array_merge($fieldIds, $roleReferences, $privateCommentRoleReferences);
+            . " AND (log_table <> 'members' OR (" . $roleCondition . "))";
+        $params = array_merge($fieldIds, $roleReferences);
 
         foreach (self::$customCallbacks['getVisibilityRestriction'] as $table => $callbacks) {
             foreach ($callbacks as $callback) {
