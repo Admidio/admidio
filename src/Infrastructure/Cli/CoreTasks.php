@@ -787,12 +787,12 @@ final class CoreTasks
             self::opt('parent', 'Parent organization.', 'ORG')
         ));
         self::task('organization:add', 'organizationAdd', 'Create a suborganization with native basic data and preferences.',
-            'organization:add --short-name=NAME --name=NAME --email=EMAIL [options]', 'ORGANIZATIONS', true, array(),
+            'organization:add --short-name=NAME --name=NAME --email=EMAIL [options] [--dry-run]', 'ORGANIZATIONS', true, array(),
             array_replace($orgAddOptions, array(
                 0 => self::opt('short-name', 'Organization short name.', 'NAME', true),
                 1 => self::opt('name', 'Organization long name.', 'NAME', true),
                 2 => self::opt('email', 'Administrator email address.', 'EMAIL', true)
-            )));
+            )), supportsDryRun: true);
         self::task('organization:update', 'organizationUpdate', 'Update organization properties.',
             'organization:update ORG [options]', 'ORGANIZATIONS', true,
             array(self::arg('org', 'Organization UUID, id or unique short name.')), $orgOptions);
@@ -3725,9 +3725,19 @@ final class CoreTasks
         return 0;
     }
 
+    /**
+     * Create an organization with its basic data. With --dry-run everything is created and then
+     * rolled back, so every check of the creation runs and nothing is kept.
+     *
+     * @param array<int,string> $arguments No arguments.
+     * @param array<string,mixed> $options The organization's properties, --parent, --share-members and --dry-run.
+     * @throws \Throwable
+     */
     public static function organizationAdd(array $arguments, array $options): int
     {
         global $gDb, $gCurrentOrgId, $gCurrentUserId, $gSettingsManager, $gCurrentOrganization;
+
+        $dryRun = CliApplication::optionBool($options, 'dry-run', false) === true;
 
         $shortName = CliApplication::optionString($options, 'short-name');
         $longName = CliApplication::optionString($options, 'name');
@@ -3794,11 +3804,20 @@ final class CoreTasks
                 $gCurrentOrganization->save();
             }
 
-            $gDb->endTransaction();
+            if ($dryRun) {
+                $gDb->rollback();
+            } else {
+                $gDb->endTransaction();
+            }
         } catch (\Throwable $exception) {
             Entity::setLoggingEnabled(true);
             $gDb->rollback();
             throw $exception;
+        }
+
+        if ($dryRun) {
+            CliApplication::writeSuccess('Dry run: organization ' . $shortName . ' can be created; nothing was saved.', $options);
+            return 0;
         }
 
         self::reloadAllSessions();

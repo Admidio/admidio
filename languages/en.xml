@@ -2279,6 +2279,7 @@
   <string name="SYS_SYSTEM_MAIL_TEXTS_DESC">Customize the text of each system notification here. Each notification has two sections, identified by #subject# and #content#. Enter the subject and message text after the corresponding marker. Leave the text field empty to disable a notification.\n\nYou can use the following placeholders in each email. They are replaced with the corresponding values when the email is sent.</string>
   <string name="SYS_SYSTEM_MAIL_USE_DEFAULT">Use system default</string>
   <string name="SYS_SYSTEM_MAIL_USE_DEFAULT_DESC">When enabled, the current system template is used and cannot be edited. Disable this switch to edit your own text. Enable it again to restore the system default. Your own text is retained and restored when you disable the switch again.</string>
+  <string name="SYS_SYSTEM_USER_MISSING">The system user of this installation was not found, so no organization can be created. Run the database update to repair it.</string>
   <string name="SYS_TAB">Tab</string>
   <string name="SYS_TABLE">Table</string>
   <string name="SYS_TEMPLATE">Template</string>

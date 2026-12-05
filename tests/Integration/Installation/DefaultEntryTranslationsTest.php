@@ -4,6 +4,7 @@ namespace Admidio\Tests\Integration\Installation;
 
 use Admidio\Events\Entity\Room;
 use Admidio\Infrastructure\Cli\CoreTasks;
+use Admidio\Infrastructure\Entity\Entity;
 use Admidio\Organizations\Entity\Organization;
 use Admidio\Preferences\Service\PreferenceDefinitions;
 use Admidio\ProfileFields\Entity\ProfileField;
@@ -234,5 +235,74 @@ class DefaultEntryTranslationsTest extends DatabaseTestCase
         $this->assertSame('SYS_SYSTEM', $db->queryPrepared('SELECT usr_login_name FROM ' . TBL_USERS . ' ORDER BY usr_id')->fetchColumn());
         $this->assertSame('SYS_SOCIAL_NETWORK_FIELD_URL_DESC', $db->queryPrepared('SELECT usf_description FROM ' . TBL_USER_FIELDS . ' WHERE usf_name_intern = ?', array('FACEBOOK'))->fetchColumn());
         $this->assertSame('SYS_SYSMAIL_PASSWORD_RESET', $db->queryPrepared('SELECT txt_text FROM ' . TBL_TEXTS . ' WHERE txt_name = ?', array('SYSMAIL_PASSWORD_RESET'))->fetchColumn());
+    }
+
+    /**
+     * The demo data has the administrator as user 1 and the system user after it. Finding the
+     * system user by its position left its login "System", and creating an organization failed.
+     */
+    public function testTheSystemUserIsConvertedWhenItIsNotTheFirstUser(): void
+    {
+        $db = $this->getDatabase();
+        $firstId = (int) $db->queryPrepared('SELECT MIN(usr_id) FROM ' . TBL_USERS)->fetchColumn();
+        $db->queryPrepared('UPDATE ' . TBL_USERS . ' SET usr_login_name = ?, usr_valid = true WHERE usr_id = ?', array('first_user', $firstId));
+        $db->queryPrepared('INSERT INTO ' . TBL_USERS . ' (usr_uuid, usr_login_name, usr_valid, usr_timestamp_create) VALUES (?, ?, false, ?)',
+            array(\Ramsey\Uuid\Uuid::uuid4(), 'System', DATETIME_NOW));
+        $systemId = (int) $db->lastInsertId();
+
+        UpdateStepsCode::setDatabase($db);
+        UpdateStepsCode::updateStep60ConvertSystemUserEntries();
+
+        $this->assertSame('SYS_SYSTEM', $db->queryPrepared('SELECT usr_login_name FROM ' . TBL_USERS . ' WHERE usr_id = ?', array($systemId))->fetchColumn());
+        $this->assertSame('first_user', $db->queryPrepared('SELECT usr_login_name FROM ' . TBL_USERS . ' WHERE usr_id = ?', array($firstId))->fetchColumn());
+    }
+
+    public function testAnOrganizationIsNotCreatedWithoutTheSystemUser(): void
+    {
+        $db = $this->getDatabase();
+        $db->queryPrepared('UPDATE ' . TBL_USERS . ' SET usr_login_name = ? WHERE usr_login_name = ?', array('System', 'SYS_SYSTEM'));
+        $data = (new AdmidioTestFixture($db))->createAndSaveOrganization('Without system user', 'NOSYSTEM');
+        $adminId = (int) $db->queryPrepared('SELECT usr_id FROM ' . TBL_USERS . ' WHERE usr_login_name = ?', array('admin'))->fetchColumn();
+
+        try {
+            (new Organization($db, $data['org_id']))->createBasicData($adminId);
+            $this->fail('The organization should not have been created.');
+        } catch (\Admidio\Infrastructure\Exception $exception) {
+            $this->assertSame('SYS_SYSTEM_USER_MISSING', $exception->getTranslationId());
+        }
+    }
+
+    /**
+     * Translations are HTML; a translated name comes out of getValue() encoded once, not with the
+     * entity spelled out ("Association&amp;rsquo;s board").
+     */
+    public function testATranslatedNameWithAnEntityIsEncodedOnce(): void
+    {
+        $db = $this->getDatabase();
+        $boardId = (int) $db->queryPrepared('SELECT rol_id FROM ' . TBL_ROLES . ' WHERE rol_name = ?', array('INS_BOARD'))->fetchColumn();
+
+        $this->assertSame("Association\u{2019}s board", (new Role($db, $boardId))->getValue('rol_name'));
+    }
+
+    /**
+     * organization:add --dry-run runs every step of the creation and keeps nothing.
+     */
+    public function testOrganizationAddDryRunKeepsNothing(): void
+    {
+        $db = $this->getDatabase();
+        ob_start();
+        try {
+            $exit = CoreTasks::organizationAdd(array(), array(
+                'short-name' => 'DRYRUN', 'name' => 'Dry run', 'email' => 'dry@example.test', 'dry-run' => true
+            ));
+        } finally {
+            $output = (string) ob_get_clean();
+            // organization:add switches the changelog on again; the suite runs without it
+            Entity::setLoggingEnabled(false);
+        }
+
+        $this->assertSame(0, $exit);
+        $this->assertStringContainsString('nothing was saved', $output);
+        $this->assertSame(0, (int) $db->queryPrepared('SELECT COUNT(*) FROM ' . TBL_ORGANIZATIONS . ' WHERE org_shortname = ?', array('DRYRUN'))->fetchColumn());
     }
 }
