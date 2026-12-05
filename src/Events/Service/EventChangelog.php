@@ -14,7 +14,8 @@ use Admidio\Users\Entity\User;
  * - the participation comments of an event with comment privacy are hidden from users who may not
  *   manage that event, because the history of the memberships would otherwise reveal them.
  *
- * register() is called once per request, like SSOHooks::register().
+ * register() is called once per request and once by the command line bootstrap, like
+ * SSOHooks::register().
  *
  * @copyright The Admidio Team
  * @see https://www.admidio.org/

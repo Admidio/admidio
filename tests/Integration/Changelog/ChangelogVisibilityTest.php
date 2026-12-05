@@ -4,6 +4,7 @@ namespace Admidio\Tests\Integration\Changelog;
 
 use Admidio\Changelog\Entity\LogChanges;
 use Admidio\Changelog\Service\ChangelogService;
+use Admidio\Infrastructure\Cli\CliApplication;
 use Admidio\Infrastructure\Cli\CoreTasks;
 use Admidio\Infrastructure\Database;
 use Admidio\Events\Entity\Event;
@@ -523,6 +524,33 @@ class ChangelogVisibilityTest extends AdministratorTestCase
             $this->assertContains($beginId, $visible);
             $this->assertNotContains($commentId, $visible);
         });
+    }
+
+    /**
+     * The command line does not run system/common.php. Its bootstrap registers the rule of the
+     * events module itself, so that changelog:list and changelog:show hide the comments as well.
+     */
+    public function testCommandLineBootstrapRegistersTheEventRule(): void
+    {
+        // the callbacks as they were before setUp() registered the rule
+        (new \ReflectionProperty(ChangelogService::class, 'customCallbacks'))->setValue(null, $this->savedCallbacks);
+
+        $event = $this->createEventWithPrivateComments();
+        $commentId = $this->addEntry('members', 'mem_comment', $event['rol_uuid'], 'Private decline reason');
+        $role = new Role($this->getDatabase(), $event['rol_id']);
+        $role->saveChangesWithoutRights();
+        $role->setValue('rol_view_memberships', Role::VIEW_LOGIN_USERS);
+        $role->save();
+        $leader = new User($this->getDatabase(), $this->profileFields, (int)$this->leader->getValue('usr_id'));
+        $leader->checkRolesRight();
+
+        [$condition, $params] = ChangelogService::getVisibilityRestriction($leader, $this->member);
+        $this->assertContains($commentId, $this->visibleLogIds($condition, $params));
+
+        CliApplication::ensureAnonymousActor();
+
+        [$condition, $params] = ChangelogService::getVisibilityRestriction($leader, $this->member);
+        $this->assertNotContains($commentId, $this->visibleLogIds($condition, $params));
     }
 
     public function testPrivateEventCommentsStayVisibleToEventManagers(): void
