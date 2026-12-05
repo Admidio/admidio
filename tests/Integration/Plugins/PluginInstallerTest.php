@@ -1414,6 +1414,55 @@ class PluginInstallerTest extends FilesystemTestCase
     }
 
     /**
+     * Test that the menu entries of a plugin that no longer has modules/index.php are removed,
+     * while an entry an administrator pointed somewhere else stays
+     *
+     * @testdox An update that drops modules/index.php removes the menu entries that led to the plugin
+     */
+    public function testUpdateWithoutIndexPageRemovesTheOwnMenuEntries(): void
+    {
+        PluginInstaller::enable($this->plugin());
+        $componentId = (int)$this->component()['com_id'];
+        $this->assertNotSame(array(), $this->menuEntry(), 'The plugin did not get a menu entry.');
+
+        $entryFileId = $this->createPluginMenuEntry($componentId, '/plugins/' . self::PLUGIN_ID . '/plugin.php');
+        $customId = $this->createPluginMenuEntry($componentId, '/modules/announcements/announcements.php');
+
+        unlink($this->pluginsPath . '/' . self::PLUGIN_ID . '/modules/index.php');
+        $this->writeManifestVersion('1.3.0');
+        $plugin = $this->plugin();
+        $this->assertFalse($plugin->hasIndexPage());
+
+        PluginInstaller::update($plugin);
+
+        $this->assertSame(array(), $this->menuEntry(), 'The entry that led to modules/index.php is still there.');
+        $remaining = $this->getDatabase()
+            ->queryPrepared('SELECT men_id FROM ' . TBL_MENU . ' WHERE men_com_id = ?', array($componentId))
+            ->fetchAll(\PDO::FETCH_COLUMN);
+        $this->assertNotContains($entryFileId, array_map('intval', $remaining), 'The entry that led to plugin.php is still there.');
+        $this->assertSame(array($customId), array_map('intval', $remaining), 'An entry pointed elsewhere was removed.');
+    }
+
+    /**
+     * Create a menu entry below "Extensions" that belongs to the component of a plugin.
+     * @param int $componentId ID of the component of the plugin the entry belongs to.
+     * @param string $url The URL the entry stores, relative to the Admidio root.
+     * @return int The ID of the new menu entry.
+     * @throws Exception
+     */
+    private function createPluginMenuEntry(int $componentId, string $url): int
+    {
+        $entry = new MenuEntry($this->getDatabase());
+        $entry->setValue('men_men_id_parent', self::EXTENSIONS_NODE_ID);
+        $entry->setValue('men_com_id', $componentId);
+        $entry->setValue('men_name', 'Entry for ' . $url);
+        $entry->setValue('men_url', $url);
+        $entry->save();
+
+        return (int)$entry->getValue('men_id');
+    }
+
+    /**
      * Test that an update raises the version of the component
      *
      * @testdox A plugin whose files declare a newer version is updated to it

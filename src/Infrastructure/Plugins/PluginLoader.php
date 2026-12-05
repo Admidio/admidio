@@ -204,7 +204,8 @@ final class PluginLoader
      * Load one plugin, whatever its state is. Use loadEnabled() for the regular request; this
      * method exists for the plugin administration, which loads a single plugin on purpose, and for
      * tests.
-     * @param Plugin $plugin
+     * @param Plugin $plugin The plugin to load: its classes, language files and settings are
+     *                       registered and its entry file, if it has one, is included.
      * @return bool Whether the plugin was loaded.
      */
     public static function load(Plugin $plugin): bool

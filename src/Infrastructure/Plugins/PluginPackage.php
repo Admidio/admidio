@@ -293,7 +293,8 @@ final class PluginPackage
 
     /**
      * Walk every entry of an opened archive and decide whether it may be extracted.
-     * @param ZipArchive $archive
+     * @param ZipArchive $archive The opened plugin archive whose entries are checked. It is only read;
+     *                             the caller closes it.
      * @return array{id:string,root:string,entries:array<int,string>}
      * @throws Exception
      */
