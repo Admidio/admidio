@@ -40,6 +40,25 @@ const TBL_DATES = TABLE_PREFIX . '_dates';
  */
 final class UpdateStepsCode
 {
+    /**
+     * Enable the wider SAML session participant index on legacy InnoDB tables.
+     * Run immediately before index creation so a previously failed update can resume.
+     * @throws Exception
+     */
+    public static function updateStep60PrepareSamlSessionParticipantIndex(): void
+    {
+        $sql = 'SELECT 1
+                  FROM information_schema.tables
+                 WHERE table_schema = DATABASE()
+                   AND table_name = ?
+                   AND engine = \'InnoDB\'
+                   AND row_format IN (\'Compact\', \'Redundant\')';
+        if (self::$db->queryPrepared($sql, array(TBL_SAML_SESSION_PARTICIPANTS))->fetchColumn()) {
+            $tableName = '`' . str_replace('`', '``', TBL_SAML_SESSION_PARTICIPANTS) . '`';
+            self::$db->queryPrepared('ALTER TABLE ' . $tableName . ' ROW_FORMAT = DYNAMIC');
+        }
+    }
+
     /** Initialize the installation identity once when upgrading to 6.0, including headless updates. */
     public static function updateStep60CreateTenantId(): void
     {
@@ -348,25 +367,31 @@ final class UpdateStepsCode
     }
 
     /**
-     * This method will convert the charset of the database tables to utf8mb4 if not already done.
-     * This is necessary to support emojis and other special characters in the future.
+     * Convert Admidio tables to utf8mb4 to support four-byte Unicode characters.
+     * Upgrade legacy InnoDB row formats during conversion to allow wider index keys.
      * @throws Exception
      */
     public static function updateStep51ConvertCharsetToUtf8mb4(): void
     {
         global $g_adm_db, $g_tbl_praefix;
 
-        $sql = 'SELECT table_name
+        $sql = 'SELECT table_name AS table_name,
+                       CASE WHEN engine = \'InnoDB\' AND row_format IN (\'Compact\', \'Redundant\')
+                            THEN 1 ELSE 0 END AS needs_dynamic_row_format
                   FROM information_schema.tables
-                 WHERE table_schema = ? -- $g_adm_db
-                   AND table_name LIKE ? -- $g_tbl_praefix
+                 WHERE table_schema = ?
+                   AND table_name LIKE ? ESCAPE \'!\'
                    AND table_type = \'BASE TABLE\'
                    AND (table_collation NOT LIKE \'utf8mb4%\' OR table_collation IS NULL)';
 
-        $admidioTables = self::$db->queryPrepared($sql, array($g_adm_db, $g_tbl_praefix . '_%'));
+        $escapedPrefix = strtr($g_tbl_praefix, array('!' => '!!', '%' => '!%', '_' => '!_'));
+        $admidioTables = self::$db->queryPrepared($sql, array($g_adm_db, $escapedPrefix . '!_%'));
         while ($row = $admidioTables->fetch()) {
-            $tableName = isset($row['table_name']) ? $row['table_name'] : (isset($row['TABLE_NAME']) ? $row['TABLE_NAME'] : null);
+            $tableName = '`' . str_replace('`', '``', $row['table_name']) . '`';
             $sql = 'ALTER TABLE ' . $tableName . ' CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci';
+            if ($row['needs_dynamic_row_format']) {
+                $sql .= ', ROW_FORMAT=DYNAMIC';
+            }
             self::$db->queryPrepared($sql);
         }
     }
@@ -521,7 +546,8 @@ final class UpdateStepsCode
             }
 
             if (!PluginRegistry::isInstalled($id)) {
-                PluginInstaller::install($plugin);
+                // It takes over the settings in the config.php of its old folder in adm_plugins.
+                PluginInstaller::install($plugin, takeOver: true);
                 continue;
             }
 

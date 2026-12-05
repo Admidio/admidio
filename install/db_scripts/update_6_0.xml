@@ -85,6 +85,7 @@
     <!-- one session can sign in several times at the same SAML client, each with its own SessionIndex -->
     <step id="330" database="mysql">DROP INDEX %PREFIX%_idx_ssp_session_client ON %PREFIX%_saml_session_participants</step>
     <step id="340" database="pgsql">DROP INDEX %PREFIX%_idx_ssp_session_client</step>
+    <step id="349" database="mysql">UpdateStepsCode::updateStep60PrepareSamlSessionParticipantIndex</step>
     <step id="350">CREATE UNIQUE INDEX %PREFIX%_idx_ssp_session_client ON %PREFIX%_saml_session_participants (ssp_external_session_id, ssp_client_id, ssp_session_index)</step>
     <!-- failed client authentications at the OIDC endpoints, for the lockout with growing delay -->
     <step id="360">CREATE TABLE %PREFIX%_sso_auth_failures (
@@ -116,8 +117,8 @@
         WHERE prf_name IN ('system_statistics_enabled', 'system_statistics_last_sent', 'system_tenant_id')
         AND prf_org_id IS NOT NULL</step>
     <!--
-        The built-in plugins are installed at the end, on the finished schema: installing a plugin
-        runs its update scripts, which need com_update_version. The old folders in adm_plugins are
+        The built-in plugins are installed at the end, on the finished schema: they are taken over
+        by their update scripts, which need com_update_version. The old folders in adm_plugins are
         removed after that, not before, because installing a built-in plugin reads the config.php of
         its old folder and takes over the settings.
     -->

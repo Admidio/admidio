@@ -2,6 +2,7 @@
 namespace Admidio\Changelog\Service;
 
 use InvalidArgumentException;
+use UnexpectedValueException;
 use Admidio\Infrastructure\Database;
 use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\Image;
@@ -80,7 +81,8 @@ use DateTime;
  * getPermittedTables() for the users that may read all of its entries, and getOwnChangeTables() for
  * the users that may read the entries of the changes they made themselves. A third-party extension
  * registers all of these through registerCallback() instead, see the example at the end of this
- * file.
+ * file. A module that hides individual entries of a table from some users, e.g. single fields of a
+ * record, registers a 'getVisibilityRestriction' callback, so that the rule stays in that module.
  *
  * **Code example**
  * ```
@@ -141,6 +143,7 @@ class ChangelogService {
         'getRelatedTable' => ['' => []],
         'getPermittedTables' => ['' => []],
         'getOwnChangeTables' => ['' => []],
+        'getVisibilityRestriction' => ['' => []],
     );
 
     /**
@@ -152,11 +155,14 @@ class ChangelogService {
      * method will proceed.
      * @param string $function The method of the ChangelogService class that should be customized. One of
      *     'getTableLabel', 'getTableLabelArray', 'getObjectForTable', 'getFieldTranslations', 'createLink',
-     *     'formatValue', 'getRelatedTable', 'getPermittedTables', 'getOwnChangeTables'. Any other value throws an
-     *     InvalidArgumentException.
+     *     'formatValue', 'getRelatedTable', 'getPermittedTables', 'getOwnChangeTables',
+     *     'getVisibilityRestriction'. Any other value throws an InvalidArgumentException.
      * @param string $moduleOrKey The module or type that should be customized. If
      *     empty, the callback will be executed for all values, and it will be used
-     *     if it evaluates to a non-empty value.
+     *     if it evaluates to a non-empty value. For 'getVisibilityRestriction' this is the
+     *     database table whose entries the callback restricts, as log_table stores it: without
+     *     the table prefix, e.g. 'members', not TABLE_PREFIX . '_members'. Empty for all tables.
+     *     Such callbacks are always added and never replace an earlier one.
      * @param mixed $callback The callback function or value. A value will be returned
      *      unchanged, a function will be executed (arguments should be identical to
      *      the methods of the ChangelogService class)
@@ -169,7 +175,11 @@ class ChangelogService {
             throw new InvalidArgumentException('Unsupported changelog callback "' . $function . '".');
         }
 
-        if (empty($moduleOrKey)) {
+        if ($function === 'getVisibilityRestriction') {
+            // Every restriction has to apply. Replacing an earlier callback of the same table
+            // would silently make entries visible again that another module hides.
+            self::$customCallbacks[$function][$moduleOrKey][] = $callback;
+        } elseif (empty($moduleOrKey)) {
             if ($function == 'getTableLabelArray' || $function == 'getFieldTranslations' || $function == 'getAreaArray') {
                 // These are merged into the lookup tables instead of being evaluated, so the
                 // registered value has to be an array.
@@ -1915,11 +1925,23 @@ class ChangelogService {
      * Restrict sensitive history entries before searching, counting and grouping them.
      * Table access alone does not grant visibility of individual profile fields or roles.
      *
+     * Modules add their own restrictions through the callback 'getVisibilityRestriction'. A
+     * callback receives the user and the subject of this method and returns null if it has
+     * nothing to restrict, otherwise array(condition, parameters): an SQL condition
+     * on the columns of the log table that is true for every entry the user may see, and the values
+     * of its placeholders. A callback registered for a table only restricts the entries of that
+     * table. All restrictions apply together. Any other return value, even an empty one such as
+     * false or array(), is an error, because the callback may have meant to hide something.
+     *
+     * @param User $user The user who reads the changelog
+     * @param User|null $subject The user whose history is shown, if any
      * @return array{0: string, 1: array} SQL condition and its bound parameters
+     * @throws Exception
+     * @throws UnexpectedValueException If a callback returns something else than a condition
      */
     public static function getVisibilityRestriction(User $user, ?User $subject = null): array
     {
-        global $gDb, $gProfileFields, $gCurrentOrgId;
+        global $gDb, $gProfileFields;
 
         $fieldIds = array();
         $restrictedUuid = self::getUserTableRestriction($user, $subject);
@@ -1947,46 +1969,40 @@ class ChangelogService {
             }
         }
 
-        // Participation comments of events with comment privacy must stay hidden from users who
-        // may not manage that event, because the members changelog would otherwise reveal them.
-        // Admins, event admins and the leaders of the event role are covered by canManageEvent().
-        // It is checked for the given user, not for the current one, so that this method stays
-        // consistent with the rest of the permission checks above.
-        // Roles are not scoped by organization, so the category has to be joined; otherwise an
-        // event of another organization is read here and Event::readData() throws SYS_NO_RIGHTS.
-        $privateCommentRoleReferences = array();
-        $eventRoles = $gDb->queryPrepared(
-            'SELECT rol_id, rol_uuid FROM ' . TBL_ROLES . '
-         INNER JOIN ' . TBL_CATEGORIES . ' ON cat_id = rol_cat_id
-              WHERE rol_id IN (SELECT dat_rol_id FROM ' . TBL_EVENTS . ' WHERE dat_comment_privacy = true)
-                AND (cat_org_id = ? OR cat_org_id IS NULL)',
-            array($gCurrentOrgId)
-        );
-        while ($eventRole = $eventRoles->fetch()) {
-            $event = new Event($gDb);
-            $event->readDataByRoleId((int) $eventRole['rol_id']);
-            if (!$event->canManageEvent($user)) {
-                // Current entries use UUIDs; older entries may reference the numeric ID.
-                $privateCommentRoleReferences[] = (string) $eventRole['rol_id'];
-                $privateCommentRoleReferences[] = $eventRole['rol_uuid'];
-            }
-        }
-
         $fieldCondition = count($fieldIds) > 0
             ? 'log_field IN (' . Database::getQmForValues($fieldIds) . ')' : '1 = 0';
         $roleCondition = count($roleReferences) > 0
             ? 'log_related_id IN (' . Database::getQmForValues($roleReferences) . ')' : '1 = 0';
-        $privateCommentCondition = count($privateCommentRoleReferences) > 0
-            ? " AND (log_table <> 'members' OR log_field <> 'mem_comment' OR log_related_id NOT IN ("
-            . Database::getQmForValues($privateCommentRoleReferences) . '))'
-            : '';
 
-        return array(
-            " AND (log_table <> 'user_data' OR (" . $fieldCondition . "))"
-            . " AND (log_table <> 'members' OR (" . $roleCondition . "))"
-            . $privateCommentCondition,
-            array_merge($fieldIds, $roleReferences, $privateCommentRoleReferences)
-        );
+        $condition = " AND (log_table <> 'user_data' OR (" . $fieldCondition . "))"
+            . " AND (log_table <> 'members' OR (" . $roleCondition . "))";
+        $params = array_merge($fieldIds, $roleReferences);
+
+        foreach (self::$customCallbacks['getVisibilityRestriction'] as $table => $callbacks) {
+            foreach ($callbacks as $callback) {
+                $restriction = self::evaluateCallback($callback, $user, $subject);
+                // Only null means that there is nothing to restrict.
+                if ($restriction === null) {
+                    continue;
+                }
+                // A restriction that cannot be applied must not be skipped, as that would show
+                // the entries it should hide.
+                if (!is_array($restriction) || !is_string($restriction[0] ?? null) || trim($restriction[0]) === ''
+                    || !is_array($restriction[1] ?? array())) {
+                    throw new UnexpectedValueException('A changelog visibility restriction must be an array of an SQL condition and its parameters.');
+                }
+
+                if ($table === '') {
+                    $condition .= ' AND (' . $restriction[0] . ')';
+                } else {
+                    $condition .= ' AND (log_table <> ? OR (' . $restriction[0] . '))';
+                    $params[] = $table;
+                }
+                $params = array_merge($params, array_values($restriction[1] ?? array()));
+            }
+        }
+
+        return array($condition, $params);
     }
 
     /**
@@ -2310,5 +2326,13 @@ ChangelogService::registerCallback('getPermittedTables', '', function(User $user
 
 ## Let every user read the entries of the changes he/she made himself/herself, e.g. to the own posts
 ChangelogService::registerCallback('getOwnChangeTables', '', ['forum_topics', 'forum_posts']);
+
+## Hide individual entries of a table from some users, here the old and new text of a post from
+## users who may not administrate the forum, unless they made that change themselves
+## (a callback registered for a table only restricts the entries of that table)
+ChangelogService::registerCallback('getVisibilityRestriction', 'forum_posts', function(User $user, ?User $subject) {
+    if ($user->isAdministratorForum()) return null;
+    return array("log_field <> 'fop_text' OR log_usr_id_create = ?", array((int)$user->getValue('usr_id')));
+});
 
 */

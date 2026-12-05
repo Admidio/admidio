@@ -4,7 +4,11 @@ namespace Admidio\Tests\Integration\Changelog;
 
 use Admidio\Changelog\Entity\LogChanges;
 use Admidio\Changelog\Service\ChangelogService;
+use Admidio\Infrastructure\Cli\CliApplication;
+use Admidio\Infrastructure\Cli\CoreTasks;
+use Admidio\Infrastructure\Database;
 use Admidio\Events\Entity\Event;
+use Admidio\Events\Service\EventChangelog;
 use Admidio\Infrastructure\Exception;
 use Admidio\ProfileFields\Entity\ProfileField;
 use Admidio\ProfileFields\ValueObjects\ProfileFields;
@@ -31,12 +35,16 @@ class ChangelogVisibilityTest extends AdministratorTestCase
     private User $leader;
     private User $member;
     private ProfileFields $profileFields;
+    private ?array $savedCallbacks = null;
 
     protected function setUp(): void
     {
         parent::setUp();
 
         $this->previousProfileFields = $GLOBALS['gProfileFields'];
+        // as in every request (system/common.php), the events module adds its rule
+        $this->savedCallbacks = (new \ReflectionProperty(ChangelogService::class, 'customCallbacks'))->getValue();
+        EventChangelog::register();
         $db = $this->getDatabase();
         $fixture = new AdmidioTestFixture($db);
         $orgId = (int)$GLOBALS['gCurrentOrgId'];
@@ -85,6 +93,10 @@ class ChangelogVisibilityTest extends AdministratorTestCase
     protected function tearDown(): void
     {
         $GLOBALS['gProfileFields'] = $this->previousProfileFields;
+        if ($this->savedCallbacks !== null) {
+            (new \ReflectionProperty(ChangelogService::class, 'customCallbacks'))->setValue(null, $this->savedCallbacks);
+            ChangelogService::resetCache();
+        }
         parent::tearDown();
     }
 
@@ -98,6 +110,174 @@ class ChangelogVisibilityTest extends AdministratorTestCase
         $id = (int) $entry->getValue('log_id');
         $this->logIds[] = $id;
         return $id;
+    }
+
+    /**
+     * Register a visibility restriction for the duration of the test.
+     */
+    private function registerVisibilityRestriction(string $table, mixed $callback): void
+    {
+        $this->savedCallbacks ??= (new \ReflectionProperty(ChangelogService::class, 'customCallbacks'))->getValue();
+        ChangelogService::registerCallback('getVisibilityRestriction', $table, $callback);
+    }
+
+    /**
+     * Return the ids of the entries of this test that the leader may see in the history of the member.
+     * @return array<int,int>
+     */
+    private function visibleLogIdsForLeader(): array
+    {
+        [$condition, $params] = ChangelogService::getVisibilityRestriction($this->leader, $this->member);
+        $ids = $this->getDatabase()->queryPrepared(
+            'SELECT log_id FROM ' . TBL_LOG_CHANGES . ' WHERE log_id IN ('
+            . Database::getQmForValues($this->logIds) . ')' . $condition . ' ORDER BY log_id',
+            array_merge($this->logIds, $params)
+        )->fetchAll(\PDO::FETCH_COLUMN);
+        return array_map('intval', $ids);
+    }
+
+    /**
+     * A module hides single entries of a table through a callback, while the core restrictions and
+     * the entries of other tables stay as they are.
+     */
+    public function testRegisteredRestrictionHidesEntriesOnlyInItsTable(): void
+    {
+        // same field name in a table the callback is not registered for
+        $otherTableId = $this->addEntry('users', 'mem_comment');
+        $beginId = $this->addEntry('members', 'mem_begin', $this->team['rol_uuid']);
+        $this->addEntry('members', 'mem_comment', $this->team['rol_uuid']);
+        $this->addEntry('members', 'mem_begin', $this->hiddenRole['rol_uuid']);
+
+        $this->registerVisibilityRestriction('members', static fn (User $user, ?User $subject) => array('log_field <> ?', array('mem_comment')));
+
+        $this->withCurrentUser($this->leader, (int) $GLOBALS['gCurrentOrgId'], true, function () use ($otherTableId, $beginId) {
+            $this->assertSame(array($otherTableId, $beginId), $this->visibleLogIdsForLeader());
+        });
+    }
+
+    /**
+     * A restriction registered for all tables applies to every table, and a second callback for the
+     * same table is added to the first one instead of replacing it.
+     */
+    public function testRegisteredRestrictionsAllApply(): void
+    {
+        $publicId = $this->addEntry('user_data', (string) $this->profileFields->getProperty(self::PUBLIC_FIELD, 'usf_id'), '', 'Visible note');
+        $this->addEntry('user_data', (string) $this->profileFields->getProperty(self::PUBLIC_FIELD, 'usf_id'), '', 'Hidden everywhere');
+        $beginId = $this->addEntry('members', 'mem_begin', $this->team['rol_uuid'], 'Visible begin');
+        $this->addEntry('members', 'mem_end', $this->team['rol_uuid'], 'Visible end');
+        $this->addEntry('members', 'mem_comment', $this->team['rol_uuid'], 'Visible comment');
+        $this->addEntry('members', 'mem_leader', $this->team['rol_uuid'], 'Hidden everywhere');
+
+        $this->registerVisibilityRestriction('', static fn () => array('log_value_new <> ?', array('Hidden everywhere')));
+        $this->registerVisibilityRestriction('members', static fn () => array('log_field <> ?', array('mem_comment')));
+        $this->registerVisibilityRestriction('members', static fn () => array('log_field <> ?', array('mem_end')));
+        // nothing to restrict for this user
+        $this->registerVisibilityRestriction('members', static fn () => null);
+
+        $this->withCurrentUser($this->leader, (int) $GLOBALS['gCurrentOrgId'], true, function () use ($publicId, $beginId) {
+            $this->assertSame(array($publicId, $beginId), $this->visibleLogIdsForLeader());
+        });
+    }
+
+    /**
+     * The callback decides for the user and the subject passed to getVisibilityRestriction(), not
+     * for the current user.
+     */
+    public function testRegisteredRestrictionReceivesTheGivenUserAndSubject(): void
+    {
+        $commentId = $this->addEntry('members', 'mem_comment', $this->team['rol_uuid']);
+        $arguments = array();
+        $this->registerVisibilityRestriction('members', function (User $user, ?User $subject) use (&$arguments) {
+            $arguments = array((int) $user->getValue('usr_id'), (int) $subject?->getValue('usr_id'));
+            return $user->isAdministrator() ? null : array('log_field <> ?', array('mem_comment'));
+        });
+
+        // The current user is the administrator of the test case, who may see everything.
+        $this->assertTrue($GLOBALS['gCurrentUser']->isAdministrator());
+        $this->assertNotContains($commentId, $this->visibleLogIdsForLeader());
+        $this->assertSame(array((int) $this->leader->getValue('usr_id'), (int) $this->member->getValue('usr_id')), $arguments);
+    }
+
+    /**
+     * A restriction that cannot be applied stops the request instead of showing what it should hide.
+     * @dataProvider malformedRestrictions
+     * @param mixed $restriction What the callback returns instead of null or a condition.
+     */
+    public function testMalformedRegisteredRestrictionIsRejected(mixed $restriction): void
+    {
+        $this->registerVisibilityRestriction('members', static fn () => $restriction);
+
+        $this->expectException(\UnexpectedValueException::class);
+        ChangelogService::getVisibilityRestriction($this->leader, $this->member);
+    }
+
+    /**
+     * changelog:list and changelog:show of the command line hide the entries that the changelog
+     * page hides: those of roles the user may not see, and those a module restriction hides.
+     */
+    public function testCommandLineHidesWhatThePageHides(): void
+    {
+        $memberUuid = (string) $this->member->getValue('usr_uuid');
+        $beginId = $this->addEntry('members', 'mem_begin', $this->team['rol_uuid']);
+        $commentId = $this->addEntry('members', 'mem_comment', $this->team['rol_uuid']);
+        $hiddenRoleId = $this->addEntry('members', 'mem_begin', $this->hiddenRole['rol_uuid']);
+        $this->registerVisibilityRestriction('members', static fn () => array('log_field <> ?', array('mem_comment')));
+
+        $this->withCurrentUser($this->leader, (int) $GLOBALS['gCurrentOrgId'], true, function () use ($memberUuid, $beginId, $commentId, $hiddenRoleId) {
+            $rows = json_decode($this->runCommand(static fn () => CoreTasks::changelogList(
+                array(),
+                array('table' => 'members', 'object' => $memberUuid, 'format' => 'json')
+            )), true);
+            $ids = array_map('intval', array_column($rows, 'id'));
+            $this->assertContains($beginId, $ids);
+            $this->assertNotContains($commentId, $ids);
+            $this->assertNotContains($hiddenRoleId, $ids);
+
+            $row = json_decode($this->runCommand(static fn () => CoreTasks::changelogShow(array((string) $beginId), array('format' => 'json'))), true);
+            $this->assertSame($beginId, (int) $row['id']);
+
+            foreach (array($commentId, $hiddenRoleId) as $id) {
+                try {
+                    $this->runCommand(static fn () => CoreTasks::changelogShow(array((string) $id), array('format' => 'json')));
+                    $this->fail('changelog:show revealed the hidden entry ' . $id . '.');
+                } catch (Exception $exception) {
+                    $this->assertSame('SYS_NO_RIGHTS', $exception->getTranslationId());
+                }
+            }
+        });
+    }
+
+    /**
+     * Run a command of the command line and return what it printed.
+     * @param callable $command The command to run, e.g. a static method of CoreTasks with its arguments.
+     * @return string The output of the command.
+     */
+    private function runCommand(callable $command): string
+    {
+        ob_start();
+        try {
+            $command();
+        } finally {
+            $output = (string) ob_get_clean();
+        }
+        return $output;
+    }
+
+    /**
+     * Return values of a restriction callback that are neither null nor a condition. An empty one
+     * is rejected as well: only null says that there is nothing to restrict.
+     * @return array<string,array{0:mixed}>
+     */
+    public static function malformedRestrictions(): array
+    {
+        return array(
+            'string' => array('log_field <> 1'),
+            'false' => array(false),
+            'empty string' => array(''),
+            'empty array' => array(array()),
+            'empty condition' => array(array('', array())),
+            'parameters not an array' => array(array('log_field <> ?', 'mem_comment'))
+        );
     }
 
     /**
@@ -344,6 +524,33 @@ class ChangelogVisibilityTest extends AdministratorTestCase
             $this->assertContains($beginId, $visible);
             $this->assertNotContains($commentId, $visible);
         });
+    }
+
+    /**
+     * The command line does not run system/common.php. Its bootstrap registers the rule of the
+     * events module itself, so that changelog:list and changelog:show hide the comments as well.
+     */
+    public function testCommandLineBootstrapRegistersTheEventRule(): void
+    {
+        // the callbacks as they were before setUp() registered the rule
+        (new \ReflectionProperty(ChangelogService::class, 'customCallbacks'))->setValue(null, $this->savedCallbacks);
+
+        $event = $this->createEventWithPrivateComments();
+        $commentId = $this->addEntry('members', 'mem_comment', $event['rol_uuid'], 'Private decline reason');
+        $role = new Role($this->getDatabase(), $event['rol_id']);
+        $role->saveChangesWithoutRights();
+        $role->setValue('rol_view_memberships', Role::VIEW_LOGIN_USERS);
+        $role->save();
+        $leader = new User($this->getDatabase(), $this->profileFields, (int)$this->leader->getValue('usr_id'));
+        $leader->checkRolesRight();
+
+        [$condition, $params] = ChangelogService::getVisibilityRestriction($leader, $this->member);
+        $this->assertContains($commentId, $this->visibleLogIds($condition, $params));
+
+        CliApplication::ensureAnonymousActor();
+
+        [$condition, $params] = ChangelogService::getVisibilityRestriction($leader, $this->member);
+        $this->assertNotContains($commentId, $this->visibleLogIds($condition, $params));
     }
 
     public function testPrivateEventCommentsStayVisibleToEventManagers(): void

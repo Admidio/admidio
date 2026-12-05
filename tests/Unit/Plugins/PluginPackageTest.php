@@ -584,6 +584,44 @@ final class PluginPackageTest extends PluginTestCase
     }
 
     /**
+     * @testdox Replacing a folder from before the plugin system is remembered apart from its settings, replacing a plugin folder is not
+     */
+    public function testReplacingAnOldPluginFolderIsRemembered(): void
+    {
+        mkdir($this->pluginsPath . '/hello-store');
+        file_put_contents($this->pluginsPath . '/hello-store/old.php', self::ENTRY);
+
+        PluginPackage::install($this->archive(array(
+            'hello-store/plugin.json' => '{"name": "Hello store", "version": "2.0.0"}',
+            'hello-store/plugin.php' => self::ENTRY
+        )), true);
+
+        $marker = $this->pluginsPath . '/hello-store/' . LegacyConfig::REPLACED_MARKER;
+        $this->assertFileExists($marker);
+        $this->assertNull(LegacyConfig::find('hello-store'), 'The marker is no configuration.');
+
+        // replaced again before it was installed, the folder still stands for the earlier version
+        PluginPackage::install($this->archive(array(
+            'hello-store/plugin.json' => '{"name": "Hello store", "version": "2.1.0"}',
+            'hello-store/plugin.php' => self::ENTRY
+        )), true);
+        $this->assertFileExists($marker);
+
+        // a plugin of the plugin system that is replaced is no earlier version
+        mkdir($this->pluginsPath . '/hello-other');
+        file_put_contents($this->pluginsPath . '/hello-other/plugin.json', '{"name": "Hello other", "version": "1.0.0"}');
+        file_put_contents($this->pluginsPath . '/hello-other/plugin.php', self::ENTRY);
+        PluginRegistry::reset();
+
+        PluginPackage::install($this->archive(array(
+            'hello-other/plugin.json' => '{"name": "Hello other", "version": "2.0.0"}',
+            'hello-other/plugin.php' => self::ENTRY
+        )), true);
+
+        $this->assertFileDoesNotExist($this->pluginsPath . '/hello-other/' . LegacyConfig::REPLACED_MARKER);
+    }
+
+    /**
      * @testdox A config.php the new version brings does not replace the settings of the old folder
      */
     public function testAConfigOfTheNewVersionDoesNotReplaceTheOldSettings(): void

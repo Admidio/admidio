@@ -13,6 +13,14 @@ final class UpdateStepsCode
     {
     }
 
+    /**
+     * Whether an installation takes over an earlier version, for what the manifest cannot declare.
+     */
+    public static function isTakeOver(): bool
+    {
+        return (bool)($GLOBALS['helloPluginIsTakeOver'] ?? false);
+    }
+
     public static function updateStep10Succeed(): void
     {
         $GLOBALS['helloPluginUpdateFirstStepRuns'] = ($GLOBALS['helloPluginUpdateFirstStepRuns'] ?? 0) + 1;

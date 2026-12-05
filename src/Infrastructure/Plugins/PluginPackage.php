@@ -532,6 +532,14 @@ final class PluginPackage
             throw new Exception('SYS_PLUGIN_PACKAGE_NOT_INSTALLED', array($id));
         }
 
+        // The folder of an earlier version is replaced, or a folder that replaced one and has not
+        // been installed yet: the installation has to take the earlier version over.
+        $replacesEarlierVersion = is_dir($target)
+            && (!is_file($target . '/' . Plugin::MANIFEST_FILE) || is_file($target . '/' . LegacyConfig::REPLACED_MARKER));
+        if ($replacesEarlierVersion && @file_put_contents($source . '/' . LegacyConfig::REPLACED_MARKER, '') === false) {
+            throw new Exception('SYS_PLUGIN_PACKAGE_NOT_INSTALLED', array($id));
+        }
+
         if (is_dir($target)) {
             self::deleteQuietly($target);
         }
@@ -546,6 +554,9 @@ final class PluginPackage
                 // back where the next attempt finds them.
                 if ($legacyConfig !== null) {
                     self::restoreLegacyConfig($target, $legacyConfig);
+                }
+                if ($replacesEarlierVersion) {
+                    self::restoreReplacedMarker($target);
                 }
                 throw new Exception('SYS_PLUGIN_PACKAGE_NOT_INSTALLED', array($id));
             }
@@ -601,6 +612,23 @@ final class PluginPackage
             && @file_put_contents($target . '/' . LegacyConfig::CARRIED_FILE, $contents) !== false;
         if (!$restored) {
             $gLogger->error('The old configuration of a plugin could not be put back.', array('file' => $target . '/' . LegacyConfig::CARRIED_FILE));
+        }
+    }
+
+    /**
+     * Put the marker of a replaced earlier version back into the folder of a plugin, after putting
+     * the new version in place failed, so that the next attempt still takes the earlier version over.
+     * @param string $target The folder of the plugin.
+     * @return void
+     */
+    private static function restoreReplacedMarker(string $target): void
+    {
+        global $gLogger;
+
+        $restored = (is_dir($target) || @mkdir($target, 0o755, true))
+            && @file_put_contents($target . '/' . LegacyConfig::REPLACED_MARKER, '') !== false;
+        if (!$restored) {
+            $gLogger->error('The marker of a replaced earlier version could not be put back.', array('file' => $target . '/' . LegacyConfig::REPLACED_MARKER));
         }
     }
 
