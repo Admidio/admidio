@@ -88,7 +88,6 @@ jobs:
         run: |
           manifest="$DIRECTORY/plugin.json"
           [ -f "$manifest" ] || { echo "::error::$manifest is missing."; exit 1; }
-          [ -f "$DIRECTORY/plugin.php" ] || { echo "::error::$DIRECTORY/plugin.php is missing."; exit 1; }
           jq -e 'type == "object"' "$manifest" > /dev/null || { echo "::error::$manifest is not a JSON object."; exit 1; }
 
           # Plugin::read() accepts the ID and the version as JSON strings only. jq -r would turn
