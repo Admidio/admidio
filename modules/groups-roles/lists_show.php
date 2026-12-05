@@ -125,8 +125,7 @@ try {
             $eventOfRole = new Event($gDb);
             $eventOfRole->readDataByRoleId($roleId);
 
-            $canManageEvent = $eventOfRole->canManageEvent();
-            if ((bool)$eventOfRole->getValue('dat_comment_privacy') && !$canManageEvent) {
+            if ((bool)$eventOfRole->getValue('dat_comment_privacy') && !$eventOfRole->canManageEvent()) {
                 $showComment = false;
             }
         }
