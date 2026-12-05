@@ -15,8 +15,10 @@ live in the plugin's own directories and use its naming conventions.
 
 Only `plugin.json` is required. The optional `plugin.php` registers contributions once, returns
 nothing and guards against direct execution; it is not an HTTP entry point. The menu entry leads
-to `modules/index.php`; a plugin without that page gets none. `PluginRegistry` governs discovery
-and installed/enabled/built-in state.
+to `modules/index.php`; a plugin without that page gets none. Further entries are created in
+`db_scripts/install.php` with `men_name_intern` `<plugin-id>-...`; the installer links them to the
+plugin's component. Per-organization setup reacts to the actions `plugin_enabled`/`plugin_disabled`.
+`PluginRegistry` governs discovery and installed/enabled/built-in state.
 Do not independently scan folders or instantiate unavailable plugin classes in web, CLI or tests.
 Use existing loader/installer/package/store/pages abstractions where appropriate.
 
