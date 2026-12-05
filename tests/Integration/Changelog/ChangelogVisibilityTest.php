@@ -4,7 +4,9 @@ namespace Admidio\Tests\Integration\Changelog;
 
 use Admidio\Changelog\Entity\LogChanges;
 use Admidio\Changelog\Service\ChangelogService;
+use Admidio\Infrastructure\Cli\CoreTasks;
 use Admidio\Infrastructure\Database;
+use Admidio\Infrastructure\Exception;
 use Admidio\ProfileFields\Entity\ProfileField;
 use Admidio\ProfileFields\ValueObjects\ProfileFields;
 use Admidio\Roles\Entity\Role;
@@ -191,13 +193,84 @@ class ChangelogVisibilityTest extends AdministratorTestCase
 
     /**
      * A restriction that cannot be applied stops the request instead of showing what it should hide.
+     * @dataProvider malformedRestrictions
+     * @param mixed $restriction What the callback returns instead of null or a condition.
      */
-    public function testMalformedRegisteredRestrictionIsRejected(): void
+    public function testMalformedRegisteredRestrictionIsRejected(mixed $restriction): void
     {
-        $this->registerVisibilityRestriction('members', static fn () => 'log_field <> 1');
+        $this->registerVisibilityRestriction('members', static fn () => $restriction);
 
         $this->expectException(\UnexpectedValueException::class);
         ChangelogService::getVisibilityRestriction($this->leader, $this->member);
+    }
+
+    /**
+     * changelog:list and changelog:show of the command line hide the entries that the changelog
+     * page hides: those of roles the user may not see, and those a module restriction hides.
+     */
+    public function testCommandLineHidesWhatThePageHides(): void
+    {
+        $memberUuid = (string) $this->member->getValue('usr_uuid');
+        $beginId = $this->addEntry('members', 'mem_begin', $this->team['rol_uuid']);
+        $commentId = $this->addEntry('members', 'mem_comment', $this->team['rol_uuid']);
+        $hiddenRoleId = $this->addEntry('members', 'mem_begin', $this->hiddenRole['rol_uuid']);
+        $this->registerVisibilityRestriction('members', static fn () => array('log_field <> ?', array('mem_comment')));
+
+        $this->withCurrentUser($this->leader, (int) $GLOBALS['gCurrentOrgId'], true, function () use ($memberUuid, $beginId, $commentId, $hiddenRoleId) {
+            $rows = json_decode($this->runCommand(static fn () => CoreTasks::changelogList(
+                array(),
+                array('table' => 'members', 'object' => $memberUuid, 'format' => 'json')
+            )), true);
+            $ids = array_map('intval', array_column($rows, 'id'));
+            $this->assertContains($beginId, $ids);
+            $this->assertNotContains($commentId, $ids);
+            $this->assertNotContains($hiddenRoleId, $ids);
+
+            $row = json_decode($this->runCommand(static fn () => CoreTasks::changelogShow(array((string) $beginId), array('format' => 'json'))), true);
+            $this->assertSame($beginId, (int) $row['id']);
+
+            foreach (array($commentId, $hiddenRoleId) as $id) {
+                try {
+                    $this->runCommand(static fn () => CoreTasks::changelogShow(array((string) $id), array('format' => 'json')));
+                    $this->fail('changelog:show revealed the hidden entry ' . $id . '.');
+                } catch (Exception $exception) {
+                    $this->assertSame('SYS_NO_RIGHTS', $exception->getTranslationId());
+                }
+            }
+        });
+    }
+
+    /**
+     * Run a command of the command line and return what it printed.
+     * @param callable $command The command to run, e.g. a static method of CoreTasks with its arguments.
+     * @return string The output of the command.
+     */
+    private function runCommand(callable $command): string
+    {
+        ob_start();
+        try {
+            $command();
+        } finally {
+            $output = (string) ob_get_clean();
+        }
+        return $output;
+    }
+
+    /**
+     * Return values of a restriction callback that are neither null nor a condition. An empty one
+     * is rejected as well: only null says that there is nothing to restrict.
+     * @return array<string,array{0:mixed}>
+     */
+    public static function malformedRestrictions(): array
+    {
+        return array(
+            'string' => array('log_field <> 1'),
+            'false' => array(false),
+            'empty string' => array(''),
+            'empty array' => array(array()),
+            'empty condition' => array(array('', array())),
+            'parameters not an array' => array(array('log_field <> ?', 'mem_comment'))
+        );
     }
 
     public function testLeaderHistoryFiltersFieldsAndRolesBeforeSearchAndGrouping(): void
