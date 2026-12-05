@@ -239,7 +239,11 @@ final class PluginRegistryTest extends PluginTestCase
             'no-entry' => array('comId' => 9, 'version' => '1.0.0')
         ));
 
-        $this->assertSame(array('hello'), array_map(static fn($plugin) => $plugin->id, PluginRegistry::getLoadable()));
+        $this->assertSame(
+            array('hello', 'no-entry'),
+            array_map(static fn($plugin) => $plugin->id, PluginRegistry::getLoadable()),
+            'a broken manifest keeps a plugin out, a missing entry file does not'
+        );
     }
 
     /**

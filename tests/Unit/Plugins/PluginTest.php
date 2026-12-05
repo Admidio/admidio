@@ -253,7 +253,6 @@ final class PluginTest extends PluginTestCase
     {
         return array(
             'invalid JSON' => array('broken-json', 'not a valid JSON object', Plugin::ERROR_INVALID_MANIFEST),
-            'no entry file' => array('no-entry', 'entry file plugin.php is missing', Plugin::ERROR_BROKEN_MANIFEST),
             'autoload leaves the plugin' => array('escaping', 'is not a directory inside the plugin', Plugin::ERROR_BROKEN_MANIFEST),
             'autoload claims the core namespace' => array('core-namespace', 'belongs to the Admidio core', Plugin::ERROR_BROKEN_MANIFEST)
         );
@@ -399,11 +398,55 @@ final class PluginTest extends PluginTestCase
             $plugin->getAssetUrl('css/hello.css'),
             'an existing asset carries its modification time, so browsers do not keep an outdated copy'
         );
-        $this->assertSame(
-            ADMIDIO_URL . '/plugins/dependent/plugin.php',
-            Plugin::read(self::fixturePath('dependent'))->getUrl(),
-            'a plugin without pages keeps the entry file as its menu URL'
-        );
+        $this->assertSame(ADMIDIO_URL . '/plugins/hello/modules/index.php', $plugin->getUrl(),
+            'the menu URL is the start page modules/index.php');
+        $this->assertSame('', Plugin::read(self::fixturePath('dependent'))->getUrl(),
+            'a plugin without modules/index.php has no menu URL');
+    }
+
+    /**
+     * @testdox A plugin without an entry file is valid
+     */
+    public function testEntryFileIsOptional(): void
+    {
+        $plugin = Plugin::read(self::fixturePath('no-entry'));
+
+        $this->assertNull($plugin->error);
+        $this->assertFalse($plugin->hasEntryFile());
+        $this->assertTrue(Plugin::read(self::fixturePath('hello'))->hasEntryFile());
+    }
+
+    /**
+     * @testdox Only a plugin with the start page modules/index.php gets a menu entry
+     */
+    public function testMenuEntryNeedsTheIndexPage(): void
+    {
+        $directory = sys_get_temp_dir() . '/adm_menu_entry_' . uniqid() . '/listplugin';
+        mkdir($directory . '/modules', 0777, true);
+        file_put_contents($directory . '/plugin.json', '{"name": "List plugin", "version": "1.0.0"}');
+        file_put_contents($directory . '/modules/list.php', "<?php\n");
+
+        try {
+            $plugin = Plugin::read($directory);
+            $this->assertTrue($plugin->hasPages());
+            $this->assertFalse($plugin->hasIndexPage());
+            $this->assertFalse($plugin->wantsMenuEntry(), 'a page that is not the start page gets no menu entry');
+            $this->assertSame('', $plugin->getUrl());
+
+            file_put_contents($directory . '/modules/index.php', "<?php\n");
+            $plugin = Plugin::read($directory);
+            $this->assertTrue($plugin->hasIndexPage());
+            $this->assertTrue($plugin->wantsMenuEntry());
+        } finally {
+            foreach (array('/modules/list.php', '/modules/index.php', '/plugin.json') as $file) {
+                if (is_file($directory . $file)) {
+                    unlink($directory . $file);
+                }
+            }
+            rmdir($directory . '/modules');
+            rmdir($directory);
+            rmdir(dirname($directory));
+        }
     }
 
     /**
