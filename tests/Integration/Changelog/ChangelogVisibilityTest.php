@@ -9,6 +9,8 @@ use Admidio\Infrastructure\Cli\CoreTasks;
 use Admidio\Infrastructure\Database;
 use Admidio\Events\Entity\Event;
 use Admidio\Events\Service\EventChangelog;
+use Admidio\Hooks\Hooks;
+use Admidio\Infrastructure\ChangeNotification;
 use Admidio\Infrastructure\Exception;
 use Admidio\ProfileFields\Entity\ProfileField;
 use Admidio\ProfileFields\ValueObjects\ProfileFields;
@@ -36,6 +38,9 @@ class ChangelogVisibilityTest extends AdministratorTestCase
     private User $member;
     private ProfileFields $profileFields;
     private ?array $savedCallbacks = null;
+    private ?array $savedHooks = null;
+    private bool $hadChangeNotification = false;
+    private ?ChangeNotification $previousChangeNotification = null;
 
     protected function setUp(): void
     {
@@ -44,6 +49,15 @@ class ChangelogVisibilityTest extends AdministratorTestCase
         $this->previousProfileFields = $GLOBALS['gProfileFields'];
         // as in every request (system/common.php), the events module adds its rule
         $this->savedCallbacks = (new \ReflectionProperty(ChangelogService::class, 'customCallbacks'))->getValue();
+        // testCommandLineBootstrapRegistersTheEventRule() runs the bootstrap of the command line.
+        // It registers the listeners of the change notification and of the single sign-on module
+        // in the static hook registry. The test environment has none of them, and a listener that
+        // stays changes how EntityHookQueue merges the operations of one transaction, which breaks
+        // the following tests of the suite. The registrations and the change notification object
+        // are therefore put back in tearDown().
+        $this->savedHooks = (new \ReflectionProperty(Hooks::class, 'registrations'))->getValue();
+        $this->hadChangeNotification = array_key_exists('gChangeNotification', $GLOBALS);
+        $this->previousChangeNotification = $this->hadChangeNotification ? $GLOBALS['gChangeNotification'] : null;
         EventChangelog::register();
         $db = $this->getDatabase();
         $fixture = new AdmidioTestFixture($db);
@@ -96,6 +110,14 @@ class ChangelogVisibilityTest extends AdministratorTestCase
         if ($this->savedCallbacks !== null) {
             (new \ReflectionProperty(ChangelogService::class, 'customCallbacks'))->setValue(null, $this->savedCallbacks);
             ChangelogService::resetCache();
+        }
+        if ($this->savedHooks !== null) {
+            (new \ReflectionProperty(Hooks::class, 'registrations'))->setValue(null, $this->savedHooks);
+        }
+        if ($this->hadChangeNotification) {
+            $GLOBALS['gChangeNotification'] = $this->previousChangeNotification;
+        } else {
+            unset($GLOBALS['gChangeNotification']);
         }
         parent::tearDown();
     }
