@@ -3,6 +3,7 @@ namespace Admidio\Infrastructure\Cli;
 
 use Admidio\Changelog\Entity\LogChanges;
 use Admidio\Components\Entity\Component;
+use Admidio\Events\Service\EventChangelog;
 use Admidio\Infrastructure\ChangeNotification;
 use Admidio\SSO\Service\SSOHooks;
 use Admidio\Infrastructure\Exception;
@@ -1382,6 +1383,8 @@ final class CliApplication
 
         // the single sign-on module reacts to memberships that end
         SSOHooks::register();
+        // the events module hides the participation comments of private events in the change history
+        EventChangelog::register();
 
         $user = self::resolveUser($reference);
 
@@ -1459,6 +1462,8 @@ final class CliApplication
 
         // the single sign-on module reacts to memberships that end
         SSOHooks::register();
+        // the events module hides the participation comments of private events in the change history
+        EventChangelog::register();
 
         if (!isset($gCurrentUser) || !$gCurrentUser instanceof User) {
             // An empty user object, exactly as a visitor without a login has.
