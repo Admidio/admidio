@@ -740,8 +740,13 @@ final class PluginInstaller
      * Whether the pages of a plugin are published below modules/ is an installation decision that
      * can change, so the stored URL is refreshed whenever the pages are written again. An entry an
      * administrator pointed somewhere else on purpose is left alone.
-     * @param Plugin $plugin
-     * @param int $componentId
+     *
+     * A plugin without modules/index.php has no page a menu entry could lead to. Its entries that
+     * still point at one of its own URLs - the entry file older versions stored, or an index.php a
+     * later version dropped - are removed instead, because they would only lead to an error.
+     * @param Plugin $plugin The plugin whose menu entries are brought in line with its current pages.
+     * @param int $componentId ID of the component of the plugin, which identifies its menu entries.
+     *                         Nothing is done for 0, i.e. a plugin that is not installed.
      * @return void
      * @throws Exception
      */
@@ -753,12 +758,8 @@ final class PluginInstaller
             return;
         }
 
-        // Without modules/index.php there is no page a menu entry could lead to.
-        if (!$plugin->hasIndexPage()) {
-            return;
-        }
-
-        $url = self::getMenuUrl($plugin);
+        $hasIndexPage = $plugin->hasIndexPage();
+        $url = $hasIndexPage ? self::getMenuUrl($plugin) : '';
         $ownUrls = array(
             // The menu URL older versions stored for a plugin without modules/index.php.
             FOLDER_PLUGINS . '/' . $plugin->id . '/' . Plugin::ENTRY_FILE,
@@ -770,9 +771,16 @@ final class PluginInstaller
 
         while ($menuId = $statement->fetchColumn()) {
             $menuEntry = new MenuEntry($gDb, (int)$menuId);
-            if (in_array((string)$menuEntry->getValue('men_url'), $ownUrls, true)) {
+            if (!in_array((string)$menuEntry->getValue('men_url'), $ownUrls, true)) {
+                continue;
+            }
+
+            if ($hasIndexPage) {
                 $menuEntry->setValue('men_url', $url);
                 $menuEntry->save();
+            } else {
+                // deleted through the entity, so that the deletion reaches the changelog
+                $menuEntry->delete();
             }
         }
     }
