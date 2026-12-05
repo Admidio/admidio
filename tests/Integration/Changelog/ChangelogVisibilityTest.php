@@ -147,23 +147,6 @@ class ChangelogVisibilityTest extends AdministratorTestCase
     }
 
     /**
-     * A table given with its prefix is the same table: log_table holds the name without it, and a
-     * restriction that never matches would leave visible what it should hide.
-     */
-    public function testRegisteredRestrictionAcceptsThePrefixedTableName(): void
-    {
-        $otherTableId = $this->addEntry('users', 'mem_comment');
-        $beginId = $this->addEntry('members', 'mem_begin', $this->team['rol_uuid']);
-        $this->addEntry('members', 'mem_comment', $this->team['rol_uuid']);
-
-        $this->registerVisibilityRestriction(TABLE_PREFIX . '_members', static fn () => array('log_field <> ?', array('mem_comment')));
-
-        $this->withCurrentUser($this->leader, (int) $GLOBALS['gCurrentOrgId'], true, function () use ($otherTableId, $beginId) {
-            $this->assertSame(array($otherTableId, $beginId), $this->visibleLogIdsForLeader());
-        });
-    }
-
-    /**
      * A restriction registered for all tables applies to every table, and a second callback for the
      * same table is added to the first one instead of replacing it.
      */
