@@ -129,7 +129,9 @@ one is live.
 
 `modules/index.php` is the start page of the plugin: the menu entry Admidio creates when the plugin
 is installed leads there. A plugin without it gets no menu entry, and so does one whose manifest
-says `"menu": false`.
+says `"menu": false`. Entries for other pages are created in `db_scripts/install.php`, with an
+internal name that starts with the plugin ID and a hyphen (e.g. `hello-world-list`): Admidio links
+them to the plugin, so they are shown only where it is enabled and are removed together with it.
 
 Only the files directly below `modules/` are entry points. Everything else in the plugin — the entry
 file, the classes below `src/` — is refused if it is requested directly.
