@@ -584,9 +584,9 @@ final class PluginPackageTest extends PluginTestCase
     }
 
     /**
-     * @testdox Replacing a folder from before the plugin system without a config.php is remembered, replacing a plugin folder is not
+     * @testdox Replacing a folder from before the plugin system is remembered apart from its settings, replacing a plugin folder is not
      */
-    public function testReplacingAnOldPluginFolderWithoutConfigIsRemembered(): void
+    public function testReplacingAnOldPluginFolderIsRemembered(): void
     {
         mkdir($this->pluginsPath . '/hello-store');
         file_put_contents($this->pluginsPath . '/hello-store/old.php', self::ENTRY);
@@ -596,9 +596,16 @@ final class PluginPackageTest extends PluginTestCase
             'hello-store/plugin.php' => self::ENTRY
         )), true);
 
-        $carried = $this->pluginsPath . '/hello-store/' . LegacyConfig::CARRIED_FILE;
-        $this->assertSame($carried, LegacyConfig::find('hello-store'));
-        $this->assertSame(array(), LegacyConfig::read('hello-store'), 'The remembered replacement sets nothing.');
+        $marker = $this->pluginsPath . '/hello-store/' . LegacyConfig::REPLACED_MARKER;
+        $this->assertFileExists($marker);
+        $this->assertNull(LegacyConfig::find('hello-store'), 'The marker is no configuration.');
+
+        // replaced again before it was installed, the folder still stands for the earlier version
+        PluginPackage::install($this->archive(array(
+            'hello-store/plugin.json' => '{"name": "Hello store", "version": "2.1.0"}',
+            'hello-store/plugin.php' => self::ENTRY
+        )), true);
+        $this->assertFileExists($marker);
 
         // a plugin of the plugin system that is replaced is no earlier version
         mkdir($this->pluginsPath . '/hello-other');
@@ -611,7 +618,7 @@ final class PluginPackageTest extends PluginTestCase
             'hello-other/plugin.php' => self::ENTRY
         )), true);
 
-        $this->assertNull(LegacyConfig::find('hello-other'));
+        $this->assertFileDoesNotExist($this->pluginsPath . '/hello-other/' . LegacyConfig::REPLACED_MARKER);
     }
 
     /**

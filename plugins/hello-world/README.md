@@ -196,11 +196,16 @@ Admidio treats an installation as such a takeover when
   ```
 
 A `config.php` beside the `plugin.json` is an ordinary file of the plugin and is never taken over.
+An administrator who copies the files of the new version over the old folder by hand therefore
+renames the old `config.php` to `config.legacy.php` first; Admidio then takes the earlier version and
+its settings over as if the plugin manager had replaced the folder. Installing the new version
+through the plugin manager or `plugin:install --replace` does that by itself.
 
 **Removing.** Removing a plugin takes it away from every organization and destroys its data:
-`uninstall.sql` always runs, and the preferences, the menu entry and the files of the plugin are
-removed with it. An administrator who only wants to stop using a plugin disables it instead, which
-keeps everything.
+`uninstall.sql` runs, and the preferences, the menu entry and the files of the plugin are removed
+with it. That needs the files of the plugin: a plugin whose folder is already gone is removed without
+`uninstall.sql`, so its tables stay and have to be dropped by hand. An administrator who only wants
+to stop using a plugin disables it instead, which keeps everything.
 
 ## Trying it out
 

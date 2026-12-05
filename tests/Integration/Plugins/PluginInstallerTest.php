@@ -889,6 +889,62 @@ class PluginInstallerTest extends FilesystemTestCase
 
         $this->assertSame(1, $GLOBALS['helloPluginUpdateFirstStepRuns'] ?? 0, 'The update scripts take the earlier version over.');
         $this->assertSame(PluginRegistry::STATE_ENABLED, PluginRegistry::getState(self::PLUGIN_ID));
+        $this->assertFileDoesNotExist($this->pluginsPath . '/' . self::PLUGIN_ID . '/' . LegacyConfig::REPLACED_MARKER);
+    }
+
+    /**
+     * Test that the remembered replacement does not hide the settings an earlier version left in adm_plugins
+     *
+     * @testdox A replaced folder without config.php still takes over the config.php that is left in adm_plugins
+     */
+    public function testAReplacedFolderKeepsTheOldConfigInAdmPlugins(): void
+    {
+        global $gCurrentOrgId;
+
+        $oldPlugins = ADMIDIO_PATH . '/adm_plugins';
+        if (file_exists($oldPlugins)) {
+            $this->markTestSkipped('The checkout has an adm_plugins folder of its own, which this test must not touch.');
+        }
+
+        $this->writeUpdateScript('1_2', array(30 => 'updateStep30ImportLegacyConfig'));
+        $archive = $this->packAndRemove(self::PLUGIN_ID);
+        $this->writeLegacyFolder(false);
+        FileSystemUtils::createDirectoryIfNotExists($oldPlugins . '/' . self::PLUGIN_ID);
+        file_put_contents($oldPlugins . '/' . self::PLUGIN_ID . '/' . LegacyConfig::FILE, "<?php\n\$plg_greeting = 'Servus';\n");
+
+        try {
+            CoreTasks::pluginInstall(array($archive), array_merge(self::CLI_OPTIONS, array('replace' => true)));
+        } finally {
+            FileSystemUtils::deleteDirectoryIfExists($oldPlugins, true);
+        }
+
+        $this->assertSame('Servus', $this->preferences((int)$gCurrentOrgId, $this->plugin())['hello_greeting']);
+    }
+
+    /**
+     * Test the documented way to copy a new version over an old folder by hand
+     *
+     * A config.php beside plugin.json belongs to the new version, so the administrator renames the
+     * old one before copying the new files over the folder.
+     *
+     * @testdox Copying the new files over an old folder by hand takes it over once the old config.php was renamed to config.legacy.php
+     */
+    public function testCopyingANewVersionOverAnOldFolderByHand(): void
+    {
+        global $gCurrentOrgId;
+
+        $folder = $this->pluginsPath . '/' . self::PLUGIN_ID;
+        // what is left of the old version next to the new files
+        $this->createFixtureFile($folder, 'index.php', "<?php\n");
+        $this->createFixtureFile($folder, LegacyConfig::CARRIED_FILE, "<?php\n\$plg_greeting = 'Servus';\n");
+        $this->writeUpdateScript('1_2', array(10 => 'updateStep10Succeed', 30 => 'updateStep30ImportLegacyConfig'));
+
+        $plugin = $this->plugin();
+        PluginInstaller::enable($plugin);
+
+        $this->assertSame(1, $GLOBALS['helloPluginUpdateFirstStepRuns'] ?? 0, 'The update scripts take the earlier version over.');
+        $this->assertSame('Servus', $this->preferences((int)$gCurrentOrgId, $plugin)['hello_greeting']);
+        $this->assertFileDoesNotExist($folder . '/' . LegacyConfig::CARRIED_FILE);
     }
 
     /**
