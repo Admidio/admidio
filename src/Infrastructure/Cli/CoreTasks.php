@@ -8710,6 +8710,16 @@ final class CoreTasks
         return $user->isNewRecord() ? null : $user;
     }
 
+    /**
+     * List the entries of the change history that the current user may see, newest first. The
+     * permissions are those of the changelog page, applied as conditions of the query.
+     * @param array<int,string> $arguments The positional arguments of the command; none are used.
+     * @param array<string,mixed> $options The options of the command: the filters --table, --object,
+     *                                     --user, --date-from, --date-to and --action, the paging
+     *                                     options --limit and --offset, and the output options.
+     * @return int The exit code of the command.
+     * @throws Exception If the module is disabled or the user may read none of the tables.
+     */
     public static function changelogList(array $arguments, array $options): int
     {
         global $gDb, $gCurrentUser, $gSettingsManager, $gCurrentOrgId;
@@ -8759,6 +8769,12 @@ final class CoreTasks
             array_push($params, ...$ownChangeTables);
             $params[] = (int)$gCurrentUser->getValue('usr_id');
         }
+
+        // Profile fields, roles and the rules of other modules hide single entries. The restriction
+        // is a chain of ' AND ...' conditions.
+        [$visibilityCondition, $visibilityParams] = ChangelogService::getVisibilityRestriction($gCurrentUser, $subject);
+        $conditions[] = '1 = 1' . $visibilityCondition;
+        array_push($params, ...$visibilityParams);
 
         if ($objectUuid !== '') {
             $conditions[] = 'log_record_uuid = ?';
@@ -8826,6 +8842,13 @@ final class CoreTasks
         return 0;
     }
 
+    /**
+     * Show one entry of the change history, if the current user may see it on the changelog page.
+     * @param array<int,string> $arguments The positional arguments of the command: the ID of the entry.
+     * @param array<string,mixed> $options The options of the command, i.e. the output options.
+     * @return int The exit code of the command.
+     * @throws Exception If the module is disabled or the user may not see the entry.
+     */
     public static function changelogShow(array $arguments, array $options): int
     {
         global $gDb, $gCurrentUser, $gSettingsManager, $gCurrentOrgId;
@@ -8872,6 +8895,16 @@ final class CoreTasks
         // In a table readable for one's own changes only, a change by somebody else is not.
         if (in_array($table, ChangelogService::getOwnChangeRestriction($gCurrentUser), true)
             && (int)$row['user_id'] !== (int)$gCurrentUser->getValue('usr_id')) {
+            throw new Exception('SYS_NO_RIGHTS');
+        }
+
+        // Profile fields, roles and the rules of other modules hide single entries.
+        [$visibilityCondition, $visibilityParams] = ChangelogService::getVisibilityRestriction($gCurrentUser, $subject);
+        $visible = $gDb->queryPrepared(
+            'SELECT log_id FROM ' . TBL_LOG_CHANGES . ' WHERE log_id = ?' . $visibilityCondition,
+            array_merge(array($id), $visibilityParams)
+        )->fetch();
+        if ($visible === false) {
             throw new Exception('SYS_NO_RIGHTS');
         }
 

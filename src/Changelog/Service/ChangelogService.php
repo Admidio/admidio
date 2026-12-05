@@ -160,8 +160,9 @@ class ChangelogService {
      * @param string $moduleOrKey The module or type that should be customized. If
      *     empty, the callback will be executed for all values, and it will be used
      *     if it evaluates to a non-empty value. For 'getVisibilityRestriction' this is the
-     *     database table (without prefix) whose entries the callback restricts, or empty for
-     *     all tables; such callbacks are always added and never replace an earlier one.
+     *     database table whose entries the callback restricts, as log_table stores it: without
+     *     the table prefix, e.g. 'members', not TABLE_PREFIX . '_members'. Empty for all tables.
+     *     Such callbacks are always added and never replace an earlier one.
      * @param mixed $callback The callback function or value. A value will be returned
      *      unchanged, a function will be executed (arguments should be identical to
      *      the methods of the ChangelogService class)
@@ -1924,11 +1925,12 @@ class ChangelogService {
      * Table access alone does not grant visibility of individual profile fields or roles.
      *
      * Modules add their own restrictions through the callback 'getVisibilityRestriction'. A
-     * callback receives the user and the subject of this method and returns null or an empty
-     * value if it has nothing to restrict, otherwise array(condition, parameters): an SQL condition
+     * callback receives the user and the subject of this method and returns null if it has
+     * nothing to restrict, otherwise array(condition, parameters): an SQL condition
      * on the columns of the log table that is true for every entry the user may see, and the values
      * of its placeholders. A callback registered for a table only restricts the entries of that
-     * table. All restrictions apply together.
+     * table. All restrictions apply together. Any other return value, even an empty one such as
+     * false or array(), is an error, because the callback may have meant to hide something.
      *
      * @param User $user The user who reads the changelog
      * @param User|null $subject The user whose history is shown, if any
@@ -1978,7 +1980,8 @@ class ChangelogService {
         foreach (self::$customCallbacks['getVisibilityRestriction'] as $table => $callbacks) {
             foreach ($callbacks as $callback) {
                 $restriction = self::evaluateCallback($callback, $user, $subject);
-                if (empty($restriction)) {
+                // Only null means that there is nothing to restrict.
+                if ($restriction === null) {
                     continue;
                 }
                 // A restriction that cannot be applied must not be skipped, as that would show
