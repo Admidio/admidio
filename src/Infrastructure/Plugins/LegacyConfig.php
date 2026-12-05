@@ -38,12 +38,20 @@ final class LegacyConfig
     /**
      * The name the old file gets when the plugin manager replaces the old folder with a new
      * version. It is a name of its own, so that a config.php the new version brings cannot take its
-     * place. An old folder without a config.php gets one that sets nothing, so that the replacement
-     * is remembered. The file is removed once an update step of the plugin took it over with
-     * import() and the installation or update has completed. A version without such a step leaves
-     * it alone, so that a later version can still take the settings over.
+     * place. The file is removed once an update step of the plugin took it over with import() and
+     * the installation or update has completed. A version without such a step leaves it alone, so
+     * that a later version can still take the settings over.
      */
     public const CARRIED_FILE = 'config.legacy.php';
+
+    /**
+     * The file the plugin manager leaves in the folder of a plugin when it replaced the folder of an
+     * earlier version without a manifest, whether that folder had a config.php or not. The
+     * installation that follows, in the same request or a later one, then takes the earlier version
+     * over (see PluginInstaller::install()) and removes the file. It holds nothing: it is kept apart
+     * from CARRIED_FILE, so that it never stands in for settings that are somewhere else.
+     */
+    public const REPLACED_MARKER = '.legacy-replaced';
 
     /**
      * The plugins whose carried file import() took over in this request, as ID => true.

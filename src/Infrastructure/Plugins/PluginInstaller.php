@@ -111,6 +111,11 @@ final class PluginInstaller
         $component->save();
         $componentId = (int)$component->getValue('com_id');
 
+        // The component record holds the decision about the takeover now.
+        if (is_file($plugin->path . '/' . LegacyConfig::REPLACED_MARKER)) {
+            @unlink($plugin->path . '/' . LegacyConfig::REPLACED_MARKER);
+        }
+
         PluginRegistry::reset();
 
         /*
@@ -266,7 +271,7 @@ final class PluginInstaller
      * This is the destructive operation of the plugin lifecycle and the only one there is. Disabling
      * a plugin preserves everything; removing it keeps nothing, so db_scripts/uninstall.sql always
      * runs - the files are gone afterwards, and data no code can ever read again is worse than no
-     * data at all.
+     * data at all. A plugin whose files are already gone has no uninstall.sql left: its tables stay.
      *
      * db_scripts/uninstall.php runs first, while everything of the plugin is still there, for what
      * SQL cannot clean up, such as files in adm_my_files or accounts on another system. If it fails,
@@ -523,14 +528,15 @@ final class PluginInstaller
     /**
      * Whether the installation of a plugin takes over an earlier version from before the plugin
      * system. That is the case when
-     * - LegacyConfig finds the file of an earlier version, which includes the one the plugin
-     *   manager carried over when it replaced a folder without a manifest,
+     * - the plugin manager replaced a folder without a manifest (LegacyConfig::REPLACED_MARKER),
+     * - LegacyConfig finds the config.php of an earlier version,
      * - the folder of an earlier version is still in adm_plugins/, because the update to Admidio 6.0
      *   could not move it, or
      * - the plugin's **UpdateStepsCode::isTakeOver()** returns true. That is for what the earlier
      *   version leaves behind when its folder is gone or was named differently, such as its tables.
      * It has to be asked before install.sql runs, which creates the tables of the plugin.
-     * @param Plugin $plugin
+     * @param Plugin $plugin The plugin that is being installed; its folder and ID are checked for
+     *                       what an earlier version left behind.
      * @return bool
      * @throws Exception
      */
@@ -538,7 +544,9 @@ final class PluginInstaller
     {
         global $gDb;
 
-        if (LegacyConfig::find($plugin->id) !== null || is_dir(ADMIDIO_PATH . '/adm_plugins/' . $plugin->id)) {
+        if (is_file($plugin->path . '/' . LegacyConfig::REPLACED_MARKER)
+            || LegacyConfig::find($plugin->id) !== null
+            || is_dir(ADMIDIO_PATH . '/adm_plugins/' . $plugin->id)) {
             return true;
         }
 
