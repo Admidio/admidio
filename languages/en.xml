@@ -1591,6 +1591,7 @@
   <string name="SYS_PLUGIN_REMOVE">Remove plugin</string>
   <string name="SYS_PLUGIN_REMOVED">Plugin successfully removed.</string>
   <string name="SYS_PLUGIN_REMOVED_FILES_KEPT">The plugin was removed, but its folder could not be deleted, because Admidio is not allowed to write into the plugins folder. The plugin is listed as available again. Delete its folder on the server to remove it completely.</string>
+  <string name="SYS_PLUGIN_REMOVE_ANYWAY">Remove anyway</string>
   <string name="SYS_PLUGIN_REMOVE_BUILT_IN">The plugin #VAR1# is part of Admidio and cannot be removed. Disable it instead.</string>
   <string name="SYS_PLUGIN_STORE">Plugins for Admidio</string>
   <string name="SYS_PLUGIN_STORE_CHECKSUM_MISMATCH">The downloaded plugin does not match the checksum provided by the catalog. The download was rejected.</string>
@@ -1607,6 +1608,7 @@
   <string name="SYS_PLUGIN_STORE_UNAVAILABLE">The list of plugins published for Admidio could not be read. Uploading a plugin from a file still works.</string>
   <string name="SYS_PLUGIN_STORE_UPDATING">The plugin is being downloaded and updated. Please wait...</string>
   <string name="SYS_PLUGIN_STORE_VERSION_MISMATCH">The catalog listed version #VAR2# of the plugin #VAR1#, but the downloaded archive contains version #VAR3#. The download was rejected.</string>
+  <string name="SYS_PLUGIN_UNINSTALL_SCRIPT_FAILED">The cleanup script of the plugin #VAR1_BOLD# failed: #VAR2#\n\nNothing has been removed yet. You can remove the plugin without its cleanup script. Its data will then be permanently deleted, but what the script should have cleaned up, such as files or accounts on other systems, may stay behind, and the plugin can no longer clean it up.</string>
   <string name="SYS_PLUGIN_UPDATE">Update plugin</string>
   <string name="SYS_PLUGIN_UPDATED_TO">Plugin successfully updated to version #VAR1#.</string>
   <string name="SYS_PLUGIN_UPDATE_REQUIRED">The plugin #VAR1_BOLD# must be updated before it can be used. #VAR2#Open Plugin Manager#VAR3#.</string>

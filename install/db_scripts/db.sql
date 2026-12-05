@@ -792,6 +792,7 @@ CREATE TABLE %PREFIX%_saml_session_participants (
     PRIMARY KEY (ssp_id)
 )
 ENGINE = InnoDB
+ROW_FORMAT = DYNAMIC
 DEFAULT CHARSET = utf8mb4
 COLLATE = utf8mb4_unicode_ci;
 

@@ -129,6 +129,84 @@ one is live.
 Only the files directly below `modules/` are entry points. Everything else in the plugin — the entry
 file, the classes below `src/` — is refused if it is requested directly.
 
+## Database and lifecycle scripts
+
+This plugin keeps no data of its own, so it has no `db_scripts/` directory. A plugin with tables puts
+its scripts there:
+
+```text
+db_scripts/
+├── install.sql        creates the newest schema when the plugin is installed
+├── update_1_1.xml     the changes of version 1.1, and one file for every later minor version
+├── update_1_2.xml
+└── uninstall.sql      drops the tables when the plugin is removed
+```
+
+All of them are optional. The SQL files hold statements that each end with `;` at the end of a line,
+and write `%PREFIX%` in front of every table name, e.g. `%PREFIX%_hello_world_greetings`.
+
+**Installing.** A new installation runs `install.sql`, which creates the schema as the installed
+version needs it — as `db.sql` does for Admidio itself. The update scripts do **not** run: Admidio
+records the last step of the installed version's update file, so that a later update starts after it.
+`install.sql` therefore has to be kept up to date with every update script.
+
+**Updating.** When the version in `plugin.json` is raised, Admidio runs the update scripts from the
+installed version up to the new one, each step once. A patch release may add steps to the update file
+of its minor version; only the new ones run. A step is an SQL statement or a static method of the
+class `UpdateStepsCode` in the namespace `Service\` below the first prefix of `autoload`:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<update>
+    <step id="10">ALTER TABLE %PREFIX%_hello_world_greetings ADD COLUMN hwg_language varchar(10)</step>
+    <step id="20" database="pgsql">CREATE INDEX %PREFIX%_idx_hwg_language ON %PREFIX%_hello_world_greetings (hwg_language)</step>
+    <step id="30">UpdateStepsCode::updateStep30FillTheLanguage</step>
+    <step>stop</step>
+</update>
+```
+
+`database="mysql"` or `database="pgsql"` limits a step to one database, `error="ignore"` keeps a
+failing SQL statement from stopping the update. A failing step stops the update; the plugin then waits
+for its update, and the next attempt resumes at that step.
+
+**Taking over an earlier version.** A plugin may replace one from before the plugin system: a folder
+without a `plugin.json`, with its settings in a `config.php`, maybe with tables of its own and with a
+menu entry it inserted itself. Then the update scripts run from the first one on, after `install.sql`,
+and convert what the old version left behind; `LegacyConfig::import()` takes the settings of the old
+`config.php` over. Because `install.sql` has run before them, these steps meet a database that may
+already be in the newest shape, so a step that changes a table is written with `error="ignore"`.
+Admidio treats an installation as such a takeover when
+
+* the plugin manager, the plugin directory or `plugin:install --replace` replaced a folder without a
+  `plugin.json` — Admidio remembers that until the plugin is installed, even in a later request,
+* the update of Admidio to 6.0 converts one of its own plugins,
+* the folder of the earlier version is still in `adm_plugins/`, because the update to 6.0 could not
+  move it, or
+* `UpdateStepsCode::isTakeOver()` of the plugin returns `true`. That is for an earlier version whose
+  folder is gone or had another name, but whose tables are still there. The method is optional and
+  static, and it runs before `install.sql`, so it sees the database as the earlier version left it:
+
+  ```php
+  public static function isTakeOver(): bool
+  {
+      global $gDb;
+
+      return $gDb->tableExists(TABLE_PREFIX . '_hello_world_greetings');
+  }
+  ```
+
+A `config.php` beside the `plugin.json` is an ordinary file of the plugin and is never taken over.
+An administrator who copies the files of the new version over the old folder by hand therefore
+renames the old `config.php` to `config.legacy.php` first; Admidio then takes the earlier version and
+its settings over as if the plugin manager had replaced the folder. Installing the new version
+through the plugin manager or `plugin:install --replace` does that by itself.
+
+**Removing.** Removing a plugin takes it away from every organization and destroys its data:
+`uninstall.sql` runs, and the preferences, the menu entry and the files of the plugin are removed
+with it. That needs the files of the plugin: a plugin whose folder is already gone is removed without
+`uninstall.sql`, so its tables stay and have to be dropped by hand. An administrator who only wants
+to stop using a plugin disables it instead, which keeps everything.
+
 ## Trying it out
 
 1. Install the plugin in *Administration → Extensions*.

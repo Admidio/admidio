@@ -18,6 +18,9 @@ name: Plugin release
 # EXCLUDED). Its address and SHA-256 are what the release form of the plugin directory on
 # admidio.org asks for. Unlike the source archive GitHub generates for a tag, an attached file never
 # changes, so its checksum stays valid.
+#
+# If the plugin directory contains composer.json, the workflow installs production dependencies
+# from composer.lock in the staging directory and includes that generated vendor/ in the ZIP.
 
 on:
   workflow_call:
@@ -34,8 +37,12 @@ on:
         description: The tag to release. Defaults to the tag the calling workflow runs for.
         type: string
         default: ''
+      composer-php-version:
+        description: PHP version for plugins with Composer dependencies.
+        type: string
+        default: '8.2'
       draft:
-        description: Create a missing release as a draft, to be published by hand.
+        description: Attach new archives to a draft release for manual publication.
         type: boolean
         default: false
     outputs:
@@ -47,7 +54,7 @@ on:
         value: ${{ jobs.package.outputs.sha256 }}
       url:
         description: Download address of the archive attached to the release.
-        value: ${{ jobs.package.outputs.url }}
+        value: ${{ jobs.release.outputs.url }}
 
 defaults:
   run:
@@ -58,16 +65,19 @@ jobs:
     name: Package the plugin
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
     outputs:
       archive: ${{ steps.build.outputs.archive }}
       sha256: ${{ steps.build.outputs.sha256 }}
-      url: ${{ steps.upload.outputs.url }}
+      tag: ${{ steps.manifest.outputs.tag }}
+      plugin-id: ${{ steps.manifest.outputs.id }}
+      version: ${{ steps.manifest.outputs.version }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag || github.ref }}
+          persist-credentials: false
 
       - name: Read and check the manifest
         id: manifest
@@ -122,11 +132,31 @@ jobs:
             tag=""
           fi
 
+          has_composer=false
+          if [ -f "$DIRECTORY/composer.json" ]; then
+            if [ ! -f "$DIRECTORY/composer.lock" ]; then
+              echo "::error::Commit composer.lock to build a reproducible plugin release."
+              exit 1
+            fi
+            has_composer=true
+          fi
+
           {
             echo "id=$id"
             echo "version=$version"
             echo "tag=$tag"
+            echo "has-composer=$has_composer"
           } >> "$GITHUB_OUTPUT"
+
+      - name: Set up PHP and Composer
+        if: steps.manifest.outputs.has-composer == 'true'
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ inputs.composer-php-version }}
+          extensions: dom, gd, xml, xmlwriter, zip
+          # Composer-generated vendor files are included in the release checksum.
+          tools: composer:2.11.3
+          coverage: none
 
       - name: Build the archive
         id: build
@@ -134,17 +164,18 @@ jobs:
           DIRECTORY: ${{ inputs.plugin-directory }}
           ID: ${{ steps.manifest.outputs.id }}
           VERSION: ${{ steps.manifest.outputs.version }}
+          HAS_COMPOSER: ${{ steps.manifest.outputs.has-composer }}
         run: |
-          # Keep in step with PluginPackage::EXCLUDED: a name that matches is left out at any depth.
-          excluded=(.git .github .svn .hg node_modules vendor tests phpunit.xml phpunit.xml.dist
-                    .phpunit.result.cache .DS_Store Thumbs.db .gitignore .gitattributes)
+          # Keep the checkout filter in step with PluginPackage::EXCLUDED.
+          skipped=(.git .github .svn .hg tests phpunit.xml phpunit.xml.dist
+                   .phpunit.result.cache .DS_Store Thumbs.db .gitignore .gitattributes)
 
           staging="$RUNNER_TEMP/package"
           archive="$ID-$VERSION.zip"
           mkdir -p "$staging/$ID"
 
           prune=()
-          for name in "${excluded[@]}"; do
+          for name in "${skipped[@]}" node_modules vendor; do
             prune+=(-name "$name" -o)
           done
           unset 'prune[${#prune[@]}-1]'
@@ -167,12 +198,49 @@ jobs:
           (cd "$DIRECTORY" && find . -mindepth 1 \( "${prune[@]}" \) -prune -o \( -type f -o -type l \) -print0 \
             | xargs -0 --no-run-if-empty cp --parents -L -p -t "$staging/$ID")
 
+          if [ "$HAS_COMPOSER" = true ]; then
+            # Build from the staged copy so checkout-only files and an existing vendor/ stay out.
+            export COMPOSER_ROOT_VERSION="$VERSION"
+            export COMPOSER_MIRROR_PATH_REPOS=1
+            composer --working-dir="$staging/$ID" install --no-dev --prefer-dist --optimize-autoloader \
+              --no-interaction --no-scripts --no-plugins
+            composer --working-dir="$staging/$ID" check-platform-reqs --no-dev --no-plugins
+
+            # Remove only paths that PluginPackage::SKIPPED would omit during extraction.
+            package_prune=()
+            for name in __MACOSX "${skipped[@]}"; do
+              package_prune+=(-name "$name" -o)
+            done
+            unset 'package_prune[${#package_prune[@]}-1]'
+            find "$staging/$ID" -mindepth 1 \( "${package_prune[@]}" \) -prune -exec rm -rf -- {} +
+          fi
+
           # The checkout gives every file the time it ran, and zip stores that time. Use the time of
           # the commit instead, so that building the same commit again gives the same bytes.
           epoch=$(git log -1 --format=%ct)
           find "$staging/$ID" -exec touch -h -d "@$epoch" {} +
 
           (cd "$staging" && find "$ID" -type f | LC_ALL=C sort | TZ=UTC zip -X -q "$GITHUB_WORKSPACE/$archive" -@)
+
+          # Match PluginPackage's size limits before publishing the archive.
+          python3 - "$archive" <<'PY'
+          import sys
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          archive = Path(sys.argv[1])
+          with ZipFile(archive) as package:
+              entries = package.infolist()
+
+          limits = (
+              ("compressed bytes", archive.stat().st_size, 32 * 1024 * 1024),
+              ("ZIP entries", len(entries), 5000),
+              ("uncompressed bytes", sum(entry.file_size for entry in entries), 128 * 1024 * 1024),
+          )
+          for unit, actual, maximum in limits:
+              if actual > maximum:
+                  sys.exit(f"::error::{archive} has {actual} {unit}, exceeding the Admidio installer limit of {maximum}.")
+          PY
 
           sha256=$(sha256sum "$archive" | cut -d' ' -f1)
           {
@@ -199,22 +267,48 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the archive with the run
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.build.outputs.archive }}
           path: ${{ steps.build.outputs.archive }}
           if-no-files-found: error
 
+  release:
+    name: Attach the archive to the release
+    needs: package
+    if: needs.package.outputs.tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      url: ${{ steps.upload.outputs.url }}
+    steps:
+      - name: Download the built archive
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.package.outputs.archive }}
+
+      - name: Verify the downloaded archive
+        env:
+          ARCHIVE: ${{ needs.package.outputs.archive }}
+          SHA256: ${{ needs.package.outputs.sha256 }}
+        run: |
+          downloaded=$(sha256sum -- "$ARCHIVE" | cut -d' ' -f1)
+          if [ "$downloaded" != "$SHA256" ]; then
+            echo "::error::Downloaded archive $ARCHIVE has SHA-256 $downloaded, expected $SHA256."
+            exit 1
+          fi
+
       - name: Attach the archive to the release
         id: upload
-        if: steps.manifest.outputs.tag != ''
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.manifest.outputs.tag }}
-          ARCHIVE: ${{ steps.build.outputs.archive }}
-          SHA256: ${{ steps.build.outputs.sha256 }}
-          ID: ${{ steps.manifest.outputs.id }}
-          VERSION: ${{ steps.manifest.outputs.version }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.package.outputs.tag }}
+          ARCHIVE: ${{ needs.package.outputs.archive }}
+          SHA256: ${{ needs.package.outputs.sha256 }}
+          ID: ${{ needs.package.outputs.plugin-id }}
+          VERSION: ${{ needs.package.outputs.version }}
           DRAFT: ${{ inputs.draft }}
         run: |
           if gh release view "$TAG" > /dev/null 2>&1; then
@@ -229,6 +323,10 @@ jobs:
               fi
               echo "::notice::The release $TAG already holds this $ARCHIVE."
             else
+              if [ "$DRAFT" = "true" ] && [ "$(gh release view "$TAG" --json isDraft --jq '.isDraft')" != true ]; then
+                echo "::error::The existing release must be a draft before attaching a new archive."
+                exit 1
+              fi
               gh release upload "$TAG" "$ARCHIVE"
             fi
           else

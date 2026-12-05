@@ -21,7 +21,7 @@ use Admidio\UI\Presenter\PagePresenter;
  * ├── languages/      optional language files, added to the language search path
  * ├── templates/      optional Smarty templates, added to the template search path
  * ├── assets/         optional css/js/images, reachable through assetUrl()
- * └── db_scripts/     optional install.sql, uninstall.sql and update_x_y.xml
+ * └── db_scripts/     optional install.sql/.php, uninstall.sql/.php and update_x_y.xml
  * ```
  *
  * Reading a plugin never executes plugin code and never throws. An unreadable, malformed or

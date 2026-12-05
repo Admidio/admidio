@@ -5,6 +5,9 @@ instructions take precedence.
 
 - Use PHP 8.2 compatible code and the existing Admidio style. Reuse branch-local classes, helpers,
   and architecture; do not introduce dependencies or framework patterns without a concrete need.
+- Document every new or modified PHP class, function, and method in PHPDoc, including private and
+  protected methods. Describe its purpose and document each parameter with an `@param` tag that
+  includes a meaningful description of what the parameter represents or how it is used.
 - Inspect the closest implementation and affected callers before changing behavior or contracts.
   The checked-out branch is authoritative; verify APIs instead of inventing them.
 - Keep changes focused on the task. Preserve unrelated working-tree changes, public compatibility,

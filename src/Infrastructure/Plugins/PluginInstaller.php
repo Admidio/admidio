@@ -42,15 +42,24 @@ final class PluginInstaller
     }
 
     /**
-     * Install a plugin: run its installation SQL and its update scripts, create its component
-     * record, give its preferences a row in every organization and add its menu entry.
+     * Install a plugin: run its installation SQL, create its component record, give its preferences
+     * a row in every organization and add its menu entry.
      *
-     * The update scripts run from the first one on, whatever the plugin is installed over. That
-     * makes them the one place where a plugin changes its schema and takes over what an earlier
-     * version left behind - tables in an old shape, a config.php from before the plugin system (see
-     * LegacyConfig), menu entries it once inserted itself. A step therefore has to cope with a
-     * database that is already in the newest shape, which is what install.sql creates: a step that
-     * changes a table is written with error="ignore".
+     * A new installation is like the installation of Admidio itself: install.sql creates the newest
+     * shape, and the update scripts do not run. The component record starts at the version of the
+     * plugin and at the last step of its update file, so that an update only runs the steps a later
+     * version adds.
+     *
+     * Taking over what an earlier version left behind is different: tables in an old shape, a
+     * config.php from before the plugin system (see LegacyConfig), menu entries it once inserted
+     * itself. Then the update scripts run from the first one on, after install.sql, and a step has
+     * to cope with a database that is already in the newest shape. Whether a plugin is taken over
+     * is decided before install.sql runs, see isTakeOver().
+     *
+     * db_scripts/install.php runs directly after install.sql, for what SQL cannot do, such as
+     * copying files into adm_my_files. See runPhpFile() for what it can use. Until both succeeded
+     * the plugin has no component record, so a failed installation is started over from
+     * install.sql: what an earlier attempt left behind has to be expected by both of them.
      *
      * An installation whose update scripts fail keeps its component record at the last step that
      * ran: the plugin then waits for its update, and update() resumes from that step and completes
@@ -61,10 +70,12 @@ final class PluginInstaller
      *                           never gets one - see Plugin::wantsMenuEntry(). Neither does a plugin
      *                           whose update scripts took over an entry of an earlier version by
      *                           giving it the component of the plugin.
+     * @param bool $takeOver Whether the plugin takes over the data of a version from before the
+     *                       plugin system, which only its update scripts know how to convert.
      * @return void
      * @throws Exception
      */
-    public static function install(Plugin $plugin, bool $addMenuEntry = true): void
+    public static function install(Plugin $plugin, bool $addMenuEntry = true, bool $takeOver = false): void
     {
         global $gDb;
 
@@ -80,18 +91,30 @@ final class PluginInstaller
         // Reading the update files fails on a malformed one. That has to happen before install.sql
         // created any table, or the failed attempt leaves them behind and every retry fails on them.
         $firstUpdateVersion = self::getFirstUpdateVersion($plugin);
+        $runUpdateScripts = $firstUpdateVersion !== null && ($takeOver || self::isTakeOver($plugin));
 
         self::executeSqlFile($plugin, 'install.sql');
+        self::runPhpFile($plugin, 'install.php');
 
-        $component = new Component($gDb);
+        $component = new ComponentUpdate($gDb);
         $component->setValue('com_type', PluginRegistry::COMPONENT_TYPE);
         $component->setValue('com_name', $plugin->name);
         // The update mechanism resolves db_scripts/update_x_y.xml through com_name_intern, so it
         // has to be the directory name and nothing else.
         $component->setValue('com_name_intern', $plugin->id);
-        $component->setValue('com_version', $firstUpdateVersion ?? $plugin->version);
+        if ($runUpdateScripts) {
+            $component->setValue('com_version', $firstUpdateVersion);
+        } else {
+            $component->setValue('com_version', $plugin->version);
+            $component->setValue('com_update_step', $component->getMaxUpdateStep());
+        }
         $component->save();
         $componentId = (int)$component->getValue('com_id');
+
+        // The component record holds the decision about the takeover now.
+        if (is_file($plugin->path . '/' . LegacyConfig::REPLACED_MARKER)) {
+            @unlink($plugin->path . '/' . LegacyConfig::REPLACED_MARKER);
+        }
 
         PluginRegistry::reset();
 
@@ -102,7 +125,7 @@ final class PluginInstaller
         PluginLoader::load($plugin);
         PreferencesService::seedDefaults(self::getPreferenceNames($plugin));
 
-        if ($firstUpdateVersion !== null) {
+        if ($runUpdateScripts) {
             try {
                 self::runUpdateScripts($plugin);
             } finally {
@@ -248,7 +271,18 @@ final class PluginInstaller
      * This is the destructive operation of the plugin lifecycle and the only one there is. Disabling
      * a plugin preserves everything; removing it keeps nothing, so db_scripts/uninstall.sql always
      * runs - the files are gone afterwards, and data no code can ever read again is worse than no
-     * data at all.
+     * data at all. A plugin whose files are already gone has no uninstall.sql left: its tables stay.
+     *
+     * db_scripts/uninstall.php runs first, while everything of the plugin is still there, for what
+     * SQL cannot clean up, such as files in adm_my_files or accounts on another system. If it fails,
+     * the removal stops before anything was taken away, and removing the plugin again runs the
+     * script again; it therefore has to cope with what an earlier attempt already cleaned up. A
+     * plugin whose files are gone has no script to run: its removal only takes the records away.
+     *
+     * A script that keeps failing must not keep the plugin for good, so the administrator is asked
+     * whether to remove it without the script. That is a decision of its own: what the script
+     * should have cleaned up stays behind, and once the data of the plugin is gone, nothing can
+     * clean it up any more.
      *
      * Removing is an operation on the installation, not on one organization: the schema and the
      * files are shared, so it takes the plugin away from every organization at once. The caller has
@@ -257,14 +291,17 @@ final class PluginInstaller
      * A plugin of the Admidio distribution is refused, because the next core update would put its
      * files back and quietly undo the decision.
      * @param Plugin|string $plugin The plugin, or the ID of a plugin whose files are already gone.
+     * @param bool $skipUninstallScript Remove the plugin without running db_scripts/uninstall.php,
+     *                                  after the administrator was told that it failed.
      * @return bool Whether the directory of the plugin could be deleted. A deployment that keeps
      *              plugins/ read-only still gets everything else removed, so the plugin comes back
      *              as available rather than staying half-removed.
      * @throws Exception
+     * @throws PluginUninstallScriptException If db_scripts/uninstall.php failed. Nothing was removed.
      */
-    public static function remove(Plugin|string $plugin): bool
+    public static function remove(Plugin|string $plugin, bool $skipUninstallScript = false): bool
     {
-        global $gDb;
+        global $gDb, $gLogger;
 
         $id = $plugin instanceof Plugin ? $plugin->id : $plugin;
 
@@ -273,6 +310,22 @@ final class PluginInstaller
         }
 
         $componentId = PluginRegistry::getComponentId($id);
+
+        // A plugin that was never installed has nothing its uninstall script could clean up.
+        if ($plugin instanceof Plugin && $componentId > 0) {
+            if (!$skipUninstallScript) {
+                try {
+                    self::runPhpFile($plugin, 'uninstall.php');
+                } catch (\Throwable $exception) {
+                    throw new PluginUninstallScriptException($id, $exception);
+                }
+            } elseif (self::hasScript($plugin, 'uninstall.php')) {
+                $gLogger->warning(
+                    'The plugin "' . $id . '" is removed without its uninstall script, as the administrator decided.',
+                    array('plugin' => $id)
+                );
+            }
+        }
 
         PluginPages::unpublish($plugin);
 
@@ -473,6 +526,47 @@ final class PluginInstaller
     }
 
     /**
+     * Whether the installation of a plugin takes over an earlier version from before the plugin
+     * system. That is the case when
+     * - the plugin manager replaced a folder without a manifest (LegacyConfig::REPLACED_MARKER),
+     * - LegacyConfig finds the config.php of an earlier version,
+     * - the folder of an earlier version is still in adm_plugins/, because the update to Admidio 6.0
+     *   could not move it, or
+     * - the plugin's **UpdateStepsCode::isTakeOver()** returns true. That is for what the earlier
+     *   version leaves behind when its folder is gone or was named differently, such as its tables.
+     * It has to be asked before install.sql runs, which creates the tables of the plugin.
+     * @param Plugin $plugin The plugin that is being installed; its folder and ID are checked for
+     *                       what an earlier version left behind.
+     * @return bool
+     * @throws Exception
+     */
+    private static function isTakeOver(Plugin $plugin): bool
+    {
+        global $gDb;
+
+        if (is_file($plugin->path . '/' . LegacyConfig::REPLACED_MARKER)
+            || LegacyConfig::find($plugin->id) !== null
+            || is_dir(ADMIDIO_PATH . '/adm_plugins/' . $plugin->id)) {
+            return true;
+        }
+
+        $class = self::getUpdateNamespace($plugin) . 'UpdateStepsCode';
+        if ($class === 'UpdateStepsCode') {
+            return false;
+        }
+
+        PluginLoader::prepareForUpdate($plugin);
+        if (!class_exists($class) || !method_exists($class, 'isTakeOver')) {
+            return false;
+        }
+        if (method_exists($class, 'setDatabase')) {
+            $class::setDatabase($gDb);
+        }
+
+        return (bool)$class::isTakeOver();
+    }
+
+    /**
      * The lowest version a plugin has an update script for, which is where an installation starts.
      * Every update script is read on the way, so that a malformed one fails the installation before
      * anything was changed.
@@ -545,6 +639,55 @@ final class PluginInstaller
         foreach ($statements as $statement) {
             $gDb->queryPrepared($statement);
         }
+    }
+
+    /**
+     * Run one PHP script of the plugin, if it has one.
+     *
+     * The script runs whether the plugin is enabled in any organization or not, so it cannot rely
+     * on anything plugin.php registers: the entry file is not included for it. The classes of the
+     * plugin (through its autoload mapping) and its language files are available, as for its update
+     * steps. The script sees the plugin as **$plugin**; the global objects of Admidio such as
+     * **$gDb** are reached with **global**, as in any function. It reports a failure by throwing,
+     * which stops the operation; its return value is ignored.
+     *
+     * Like plugin.php, the script lies in a directory the web server may deliver, so it has to
+     * refuse to run when it is requested directly:
+     * ```
+     * if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
+     *     exit('This page may not be called directly!');
+     * }
+     * ```
+     * @param Plugin $plugin
+     * @param string $fileName **install.php** or **uninstall.php**.
+     * @return void
+     * @throws Exception
+     */
+    private static function runPhpFile(Plugin $plugin, string $fileName): void
+    {
+        if (!self::hasScript($plugin, $fileName)) {
+            return;
+        }
+
+        PluginLoader::prepareForUpdate($plugin);
+
+        // A scope of its own, so that the script sees $plugin and nothing of the installer.
+        (static function (Plugin $plugin): void {
+            require func_get_arg(1);
+        })($plugin, $plugin->getDirectory(Plugin::DIR_DB_SCRIPTS) . '/' . $fileName);
+    }
+
+    /**
+     * Whether the plugin has the given file in db_scripts/.
+     * @param Plugin $plugin
+     * @param string $fileName
+     * @return bool
+     */
+    private static function hasScript(Plugin $plugin, string $fileName): bool
+    {
+        $directory = $plugin->getDirectory(Plugin::DIR_DB_SCRIPTS);
+
+        return $directory !== null && is_file($directory . '/' . $fileName);
     }
 
     /**

@@ -1575,6 +1575,7 @@
   <string name="SYS_PLUGIN_REMOVE">Plugin entfernen</string>
   <string name="SYS_PLUGIN_REMOVED">Das Plugin wurde erfolgreich entfernt.</string>
   <string name="SYS_PLUGIN_REMOVED_FILES_KEPT">Das Plugin wurde entfernt, sein Ordner konnte jedoch nicht gelöscht werden, weil Admidio nicht in den Plugin-Ordner schreiben darf. Das Plugin wird wieder als verfügbar aufgeführt. Lösche seinen Ordner auf dem Server, um es vollständig zu entfernen.</string>
+  <string name="SYS_PLUGIN_REMOVE_ANYWAY">Trotzdem entfernen</string>
   <string name="SYS_PLUGIN_REMOVE_BUILT_IN">Das Plugin #VAR1# ist Bestandteil von Admidio und kann nicht entfernt werden. Deaktiviere es stattdessen.</string>
   <string name="SYS_PLUGIN_STORE">Plugins für Admidio</string>
   <string name="SYS_PLUGIN_STORE_CHECKSUM_MISMATCH">Das heruntergeladene Plugin stimmt nicht mit der im Katalog angegebenen Prüfsumme überein. Der Download wurde abgelehnt.</string>
@@ -1591,6 +1592,7 @@
   <string name="SYS_PLUGIN_STORE_UNAVAILABLE">Die Liste der für Admidio veröffentlichten Plugins konnte nicht gelesen werden. Das Hochladen eines Plugins aus einer Datei ist weiterhin möglich.</string>
   <string name="SYS_PLUGIN_STORE_UPDATING">Das Plugin wird heruntergeladen und aktualisiert. Bitte warte einen Moment...</string>
   <string name="SYS_PLUGIN_STORE_VERSION_MISMATCH">Der Katalog hat für das Plugin #VAR1# die Version #VAR2# angekündigt, aber das heruntergeladene Archiv enthält die Version #VAR3#. Der Download wurde abgelehnt.</string>
+  <string name="SYS_PLUGIN_UNINSTALL_SCRIPT_FAILED">Das Aufräumskript des Plugins #VAR1_BOLD# ist fehlgeschlagen: #VAR2#\n\nBisher wurde nichts entfernt. Du kannst das Plugin ohne sein Aufräumskript entfernen. Seine Daten werden dann endgültig gelöscht, aber was das Skript hätte aufräumen sollen, etwa Dateien oder Konten auf anderen Systemen, bleibt möglicherweise zurück und kann vom Plugin nicht mehr aufgeräumt werden.</string>
   <string name="SYS_PLUGIN_UPDATE">Plugin aktualisieren</string>
   <string name="SYS_PLUGIN_UPDATE_REQUIRED">Das Plugin #VAR1_BOLD# muss vor der Verwendung aktualisiert werden. #VAR2#Plugin-Manager öffnen#VAR3#.</string>
   <string name="SYS_PLUGIN_UPDATE_REQUIRED_NO_ACCESS">Das Plugin #VAR1_BOLD# muss vor der Verwendung aktualisiert werden. Bitte wende dich an eine administrierende Person.</string>
