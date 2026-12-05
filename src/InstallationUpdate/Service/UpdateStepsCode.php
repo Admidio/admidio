@@ -40,6 +40,25 @@ const TBL_DATES = TABLE_PREFIX . '_dates';
  */
 final class UpdateStepsCode
 {
+    /**
+     * Enable the wider SAML session participant index on legacy InnoDB tables.
+     * Run immediately before index creation so a previously failed update can resume.
+     * @throws Exception
+     */
+    public static function updateStep60PrepareSamlSessionParticipantIndex(): void
+    {
+        $sql = 'SELECT 1
+                  FROM information_schema.tables
+                 WHERE table_schema = DATABASE()
+                   AND table_name = ?
+                   AND engine = \'InnoDB\'
+                   AND row_format IN (\'Compact\', \'Redundant\')';
+        if (self::$db->queryPrepared($sql, array(TBL_SAML_SESSION_PARTICIPANTS))->fetchColumn()) {
+            $tableName = '`' . str_replace('`', '``', TBL_SAML_SESSION_PARTICIPANTS) . '`';
+            self::$db->queryPrepared('ALTER TABLE ' . $tableName . ' ROW_FORMAT = DYNAMIC');
+        }
+    }
+
     /** Initialize the installation identity once when upgrading to 6.0, including headless updates. */
     public static function updateStep60CreateTenantId(): void
     {
