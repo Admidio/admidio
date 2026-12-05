@@ -85,6 +85,7 @@
     <!-- one session can sign in several times at the same SAML client, each with its own SessionIndex -->
     <step id="330" database="mysql">DROP INDEX %PREFIX%_idx_ssp_session_client ON %PREFIX%_saml_session_participants</step>
     <step id="340" database="pgsql">DROP INDEX %PREFIX%_idx_ssp_session_client</step>
+    <step id="349" database="mysql">UpdateStepsCode::updateStep60PrepareSamlSessionParticipantIndex</step>
     <step id="350">CREATE UNIQUE INDEX %PREFIX%_idx_ssp_session_client ON %PREFIX%_saml_session_participants (ssp_external_session_id, ssp_client_id, ssp_session_index)</step>
     <!-- failed client authentications at the OIDC endpoints, for the lockout with growing delay -->
     <step id="360">CREATE TABLE %PREFIX%_sso_auth_failures (
