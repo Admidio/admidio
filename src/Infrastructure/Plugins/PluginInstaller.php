@@ -66,10 +66,10 @@ final class PluginInstaller
      * the installation. Starting over would run install.sql on the tables it already created.
      * @param Plugin $plugin
      * @param bool $addMenuEntry Whether the plugin should get a menu entry below "Extensions". A
-     *                           plugin without a page, and one whose manifest says "menu": false,
-     *                           never gets one - see Plugin::wantsMenuEntry(). Neither does a plugin
-     *                           whose update scripts took over an entry of an earlier version by
-     *                           giving it the component of the plugin.
+     *                           plugin without modules/index.php, and one whose manifest says
+     *                           "menu": false, never gets one - see Plugin::wantsMenuEntry(). Neither
+     *                           does a plugin whose update scripts took over an entry of an earlier
+     *                           version by giving it the component of the plugin.
      * @param bool $takeOver Whether the plugin takes over the data of a version from before the
      *                       plugin system, which only its update scripts know how to convert.
      * @return void
@@ -753,8 +753,14 @@ final class PluginInstaller
             return;
         }
 
+        // Without modules/index.php there is no page a menu entry could lead to.
+        if (!$plugin->hasIndexPage()) {
+            return;
+        }
+
         $url = self::getMenuUrl($plugin);
         $ownUrls = array(
+            // The menu URL older versions stored for a plugin without modules/index.php.
             FOLDER_PLUGINS . '/' . $plugin->id . '/' . Plugin::ENTRY_FILE,
             FOLDER_PLUGINS . '/' . $plugin->id . '/' . Plugin::DIR_PAGES . '/index.php',
             FOLDER_MODULES . '/' . $plugin->id . '/index.php'

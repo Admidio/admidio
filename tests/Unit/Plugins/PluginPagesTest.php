@@ -173,13 +173,13 @@ final class PluginPagesTest extends PluginTestCase
     }
 
     /**
-     * @testdox A plugin without pages keeps the entry file as its menu URL
+     * @testdox A plugin without pages has no menu URL and nothing to publish
      */
     public function testPluginWithoutPages(): void
     {
         $plugin = PluginRegistry::get('dependent');
 
-        $this->assertSame(ADMIDIO_URL . '/plugins/dependent/plugin.php', $plugin->getUrl());
+        $this->assertSame('', $plugin->getUrl());
         $this->assertFalse(PluginPages::publish($plugin));
     }
 

@@ -7,15 +7,15 @@ use Admidio\UI\Presenter\PagePresenter;
 /**
  * One plugin as it exists on disk.
  *
- * A plugin is a directory below **plugins/** that contains a manifest **plugin.json** and an entry
- * file **plugin.php**. Everything else is optional and follows the directory conventions below.
- * The directory name is the plugin ID and the only identity a plugin ever has; the display name may
- * change, be translated or be duplicated by another plugin without any consequence.
+ * A plugin is a directory below **plugins/** that contains a manifest **plugin.json**. Everything
+ * else is optional and follows the directory conventions below. The directory name is the plugin ID
+ * and the only identity a plugin ever has; the display name may change, be translated or be
+ * duplicated by another plugin without any consequence.
  *
  * ```text
  * plugins/hello/
- * ├── plugin.json     manifest, the only required metadata
- * ├── plugin.php      entry file, included once when the plugin is loaded
+ * ├── plugin.json     manifest, the only required file
+ * ├── plugin.php      optional entry file, included once when the plugin is loaded
  * ├── modules/        optional pages, ordinary Admidio module files
  * ├── src/            optional classes, reached through the "autoload" mapping
  * ├── languages/      optional language files, added to the language search path
@@ -48,7 +48,7 @@ final class Plugin
     public const MANIFEST_FILE = 'plugin.json';
 
     /**
-     * Name of the entry file that is included once when the plugin is loaded.
+     * Name of the optional entry file that is included once when the plugin is loaded.
      */
     public const ENTRY_FILE = 'plugin.php';
 
@@ -275,11 +275,6 @@ final class Plugin
          */
         $typed = str_contains($raw, '"values"') ? json_decode($raw, false) : null;
 
-        if (!is_file($path . '/' . self::ENTRY_FILE)) {
-            return new self($id, $path, $manifest, array(), array(), $empty,
-                'The entry file ' . self::ENTRY_FILE . ' is missing.', self::ERROR_BROKEN_MANIFEST);
-        }
-
         if (!isset($manifest['version']) || !is_string($manifest['version']) || $manifest['version'] === '') {
             return new self($id, $path, $manifest, array(), array(), $empty,
                 'The manifest does not declare a version.', self::ERROR_BROKEN_MANIFEST);
@@ -361,12 +356,23 @@ final class Plugin
     }
 
     /**
-     * Absolute path of the entry file.
+     * Absolute path of the entry file. The file is optional, so use hasEntryFile() before relying
+     * on it.
      * @return string
      */
     public function getEntryFile(): string
     {
         return $this->path . '/' . self::ENTRY_FILE;
+    }
+
+    /**
+     * Whether the plugin has an entry file. A plugin without one only consists of what its manifest
+     * and its directories declare, e.g. pages, language files or settings.
+     * @return bool
+     */
+    public function hasEntryFile(): bool
+    {
+        return is_file($this->getEntryFile());
     }
 
     /**
@@ -414,16 +420,25 @@ final class Plugin
     }
 
     /**
+     * Whether the plugin has the page **modules/index.php**, the start page its menu entry leads to.
+     * @return bool
+     */
+    public function hasIndexPage(): bool
+    {
+        return in_array('index.php', $this->getPages(), true);
+    }
+
+    /**
      * Whether the plugin should get a menu entry below "Extensions" when it is installed.
      *
-     * A plugin with a page gets one, because that is where the entry would lead. A plugin whose
-     * pages are not destinations - the calendar answers one month of itself for its own buttons -
-     * says **"menu": false** in its manifest and is left out of the menu.
+     * A plugin with the start page **modules/index.php** gets one, because that is where the entry
+     * leads. A plugin whose pages are not destinations - the calendar answers one month of itself
+     * for its own buttons - says **"menu": false** in its manifest and is left out of the menu.
      * @return bool
      */
     public function wantsMenuEntry(): bool
     {
-        return $this->hasPages() && ($this->manifest['menu'] ?? true) !== false;
+        return $this->hasIndexPage() && ($this->manifest['menu'] ?? true) !== false;
     }
 
     /**
@@ -443,17 +458,18 @@ final class Plugin
     /**
      * URL of a page of this plugin, in whichever form is currently live - see PluginPages.
      *
-     * Without a page the URL a menu entry should use is returned: the **index.php** of the plugin if
-     * it has one, and the entry file otherwise.
+     * Without a page the URL a menu entry should use is returned: the **index.php** of the plugin,
+     * or an empty string if the plugin has no index.php.
      * @param string $page File name of the page, e.g. **list.php**.
      * @return string
      */
     public function getUrl(string $page = ''): string
     {
         if ($page === '') {
-            return in_array('index.php', $this->getPages(), true)
-                ? PluginPages::getUrl($this, 'index.php')
-                : ADMIDIO_URL . FOLDER_PLUGINS . '/' . $this->id . '/' . self::ENTRY_FILE;
+            if (!$this->hasIndexPage()) {
+                return '';
+            }
+            $page = 'index.php';
         }
 
         return PluginPages::getUrl($this, $page);

@@ -18,11 +18,11 @@ use Throwable;
  * 2. its **languages/** directory is added to the language search path;
  * 3. its **settings** and the preference that enables it are registered as ordinary Admidio
  *    preferences;
- * 4. its **plugin.php** is included once.
+ * 4. its **plugin.php** is included once, if the plugin has one.
  *
- * The entry file does not have to return anything, implement anything or extend anything. It runs
- * inside the fully initialized Admidio request, so it can call any public Admidio API - normally it
- * registers hooks:
+ * A plugin only needs the entry file if it has code to run on every request. The entry file does
+ * not have to return anything, implement anything or extend anything. It runs inside the fully
+ * initialized Admidio request, so it can call any public Admidio API - normally it registers hooks:
  *
  * ```
  * <?php
@@ -166,8 +166,8 @@ final class PluginLoader
      *
      * This can only protect a file that reaches the Admidio bootstrap. A file that does not - the
      * entry file, a class below src/ - never gets this far; it cannot do anything without the
-     * bootstrap either, but it should carry the one-line guard that plugin.php of the example plugin
-     * shows, so that a direct request ends with a message instead of a PHP error.
+     * bootstrap either, but an entry file should carry the one-line guard that plugin.php of the
+     * example plugin shows, so that a direct request ends with a message instead of a PHP error.
      * @return void
      * @throws Exception
      */
@@ -234,7 +234,9 @@ final class PluginLoader
              */
             CliTaskRegistry::setPluginContext($plugin->id);
             try {
-                self::includeEntryFile($plugin->getEntryFile());
+                if ($plugin->hasEntryFile()) {
+                    self::includeEntryFile($plugin->getEntryFile());
+                }
             } finally {
                 CliTaskRegistry::setPluginContext(null);
             }

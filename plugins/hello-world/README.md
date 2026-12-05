@@ -3,23 +3,23 @@
 Every convention in one place, so that each of them can be copied on its own. Copy this directory,
 rename it, and you have a working plugin.
 
-This is **not** the smallest useful plugin. That one is two files — a `plugin.json` naming the plugin
-and a `plugin.php` registering a hook — with no class, no settings, no page and no language file.
-Everything below the manifest and the entry file is here because it has to be shown somewhere, not
-because a plugin needs it.
+This is **not** the smallest useful plugin. That one is a `plugin.json` with its name and version,
+plus the one thing it contributes: a `plugin.php` that registers a hook, a page `modules/index.php`
+with its menu entry, or a `languages/` directory. Everything else here is shown because it has to be
+shown somewhere, not because a plugin needs it.
 
 ```text
 plugins/hello-world/
-├── plugin.json                        the manifest — the only required metadata
+├── plugin.json                        the manifest — the only required file
 ├── plugin.php                         the entry file — included once when the plugin is loaded
-├── modules/index.php                  a page, an ordinary Admidio module file
+├── modules/index.php                  the start page, an ordinary Admidio module file
 ├── src/Greeting.php                   a class, reached through the "autoload" mapping
 ├── src/ListActionExamples.php         the list_row_actions filter: add, hide, reorder, modify
 ├── languages/en.xml                   the language keys of the plugin
 └── templates/plugin.hello-world.tpl   a Smarty template of the plugin
 ```
 
-Only `plugin.json` and `plugin.php` are required. A plugin that just registers a hook needs nothing
+Only `plugin.json` is required. A plugin that just registers a hook needs `plugin.php` and nothing
 else.
 
 ## The manifest
@@ -80,7 +80,8 @@ may be language keys, which is what this plugin uses. Everything else is optiona
 
 ## The entry file
 
-`plugin.php` registers what the plugin contributes and returns nothing. There is no plugin class, no
+`plugin.php` is optional; a plugin needs it only if it has code to run on every request. It
+registers what the plugin contributes and returns nothing. There is no plugin class, no
 interface and no base class. It runs inside the fully initialized Admidio request, so it can call
 any public Admidio API — normally it registers hooks:
 
@@ -125,6 +126,10 @@ It is always reachable at `plugins/hello-world/modules/index.php`. When the admi
 the preference `plugin_module_pages`, Admidio additionally publishes it at
 `modules/hello-world/index.php`. Never hardcode either form — ask `Plugin::getUrl('index.php')` which
 one is live.
+
+`modules/index.php` is the start page of the plugin: the menu entry Admidio creates when the plugin
+is installed leads there. A plugin without it gets no menu entry, and so does one whose manifest
+says `"menu": false`.
 
 Only the files directly below `modules/` are entry points. Everything else in the plugin — the entry
 file, the classes below `src/` — is refused if it is requested directly.

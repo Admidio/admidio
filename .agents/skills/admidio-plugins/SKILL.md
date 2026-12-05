@@ -13,8 +13,10 @@ preferences and settings. Copy a verified manifest without assuming every possib
 Mappings stay inside the plugin directory and cannot claim other namespaces. Languages/templates
 live in the plugin's own directories and use its naming conventions.
 
-`plugin.php` registers contributions once, returns nothing and guards against direct execution;
-it is not an HTTP entry point. `PluginRegistry` governs discovery and installed/enabled/built-in state.
+Only `plugin.json` is required. The optional `plugin.php` registers contributions once, returns
+nothing and guards against direct execution; it is not an HTTP entry point. The menu entry leads
+to `modules/index.php`; a plugin without that page gets none. `PluginRegistry` governs discovery
+and installed/enabled/built-in state.
 Do not independently scan folders or instantiate unavailable plugin classes in web, CLI or tests.
 Use existing loader/installer/package/store/pages abstractions where appropriate.
 
