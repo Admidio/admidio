@@ -14,6 +14,7 @@ use Admidio\Events\Service\EventReminderService;
 use Admidio\Events\Service\EventSaveService;
 use Admidio\Events\ValueObject\Participants;
 use Admidio\Hooks\Hooks;
+use Admidio\Infrastructure\Email;
 use Admidio\Infrastructure\SystemMail;
 use Admidio\ProfileFields\Entity\ProfileField;
 use Admidio\Roles\Entity\Membership;
@@ -542,7 +543,11 @@ class EventReminderTest extends DatabaseTestCase
         $GLOBALS['gSettingsManager']->set('mail_send_to_all_addresses', 1);
         try {
             $mail = new SystemMail($this->getDatabase());
-            $this->assertSame(2, $mail->addRecipientsByUser((string) $alice['usr_uuid']));
+            $this->assertGreaterThan(0, $mail->addRecipientsByUser((string) $alice['usr_uuid']));
+
+            $recipientsProperty = new \ReflectionProperty(Email::class, 'emRecipientsArray');
+            $recipientsProperty->setAccessible(true);
+            $this->assertCount(2, $recipientsProperty->getValue($mail));
         } finally {
             $GLOBALS['gSettingsManager']->set('mail_send_to_all_addresses', $previousAllAddresses ? 1 : 0);
         }
