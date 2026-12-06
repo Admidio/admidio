@@ -10,6 +10,7 @@
 namespace Admidio\Tests\Integration\Events;
 
 use Admidio\Events\Entity\Event;
+use Admidio\Events\Service\EventChangelog;
 use Admidio\Roles\Entity\Role;
 use Admidio\Roles\Entity\RolesRights;
 use Admidio\Tests\Support\AdmidioTestFixture;
@@ -29,11 +30,21 @@ class EventManageRightsTest extends AdministratorTestCase
     private User $outsider;
     private Event $event;
 
+    /**
+     * Returns a fixture helper that works on the database of the test.
+     * @return AdmidioTestFixture The fixture helper.
+     */
     protected function getFixture(): AdmidioTestFixture
     {
         return new AdmidioTestFixture($this->getDatabase());
     }
 
+    /**
+     * Creates an event with comment privacy and the users whose rights to manage it are tested:
+     * an event administrator, the creator, a leader and a plain member of the participation role,
+     * and a user without any relation to the event.
+     * @return void
+     */
     protected function setUp(): void
     {
         parent::setUp();
@@ -209,5 +220,29 @@ class EventManageRightsTest extends AdministratorTestCase
         $this->assertFalse($this->event->canManageEvent($this->member));
         $this->assertFalse($this->event->canManageEvent($this->outsider));
         $this->assertTrue($this->event->canManageEvent($this->leader));
+    }
+
+    /**
+     * Test that the change history hides the comments of the event from exactly the users who may
+     * not manage it. EventChangelog decides this in one query instead of calling canManageEvent().
+     *
+     * @testdox The change history hides the comments from exactly the users who may not manage the event
+     */
+    public function testChangelogRuleAgreesWithCanManageEvent(): void
+    {
+        $roleUuid = (string)(new Role($this->getDatabase(), (int)$this->event->getValue('dat_rol_id')))->getValue('rol_uuid');
+
+        foreach (array(
+            'administrator' => $this->administrator,
+            'event administrator' => $this->eventAdministrator,
+            'creator' => $this->creator,
+            'leader' => $this->leader,
+            'member' => $this->member,
+            'outsider' => $this->outsider
+        ) as $name => $user) {
+            $restriction = EventChangelog::getCommentRestriction($user);
+            $hidden = $restriction !== null && in_array($roleUuid, $restriction[1], true);
+            $this->assertSame(!$this->event->canManageEvent($user), $hidden, $name);
+        }
     }
 }
