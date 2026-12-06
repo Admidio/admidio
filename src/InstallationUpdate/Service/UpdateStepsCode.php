@@ -3,6 +3,7 @@
 namespace Admidio\InstallationUpdate\Service;
 
 use Admidio\CategoryReport\Entity\CategoryReportColumn;
+use Admidio\Infrastructure\Plugins\Plugin;
 use Admidio\Infrastructure\Plugins\PluginInstaller;
 use Admidio\Infrastructure\Plugins\PluginLoader;
 use Admidio\Infrastructure\Plugins\PluginRegistry;
@@ -18,6 +19,7 @@ use Admidio\Roles\Entity\ListConfiguration;
 use Admidio\Roles\Entity\RolesRights;
 use Admidio\Infrastructure\Entity\Entity;
 use Admidio\Infrastructure\Database;
+use Admidio\Infrastructure\InstallationIdentifier;
 use Admidio\Infrastructure\Entity\Text;
 use Admidio\Infrastructure\Language;
 use Admidio\Infrastructure\Utils\StringUtils;
@@ -38,6 +40,47 @@ const TBL_DATES = TABLE_PREFIX . '_dates';
  */
 final class UpdateStepsCode
 {
+    /** Initialize the installation identity once when upgrading to 6.0, including headless updates. */
+    public static function updateStep60CreateTenantId(): void
+    {
+        InstallationIdentifier::ensure(self::$db, StatisticsConsent::tenantId());
+    }
+
+    /**
+     * Repair descendants of locked albums without changing independently locked albums.
+     * Works across organizations and does not require a current user or organization context.
+     */
+    public static function updateStep60LockPhotoDescendants(): void
+    {
+        $albums = self::$db->queryPrepared(
+            'SELECT pho_id, pho_pho_id_parent, pho_org_id, pho_locked FROM ' . TBL_PHOTOS
+        )->fetchAll();
+        $children = array();
+        $pending = array();
+        foreach ($albums as $album) {
+            $children[(int)$album['pho_org_id']][(int)$album['pho_pho_id_parent']][] = (int)$album['pho_id'];
+            if ($album['pho_locked']) {
+                $pending[] = array((int)$album['pho_id'], (int)$album['pho_org_id']);
+            }
+        }
+
+        $visited = array();
+        while ($pending !== array()) {
+            list($albumId, $orgId) = array_pop($pending);
+            if (isset($visited[$albumId])) {
+                continue;
+            }
+            $visited[$albumId] = true;
+            self::$db->queryPrepared(
+                'UPDATE ' . TBL_PHOTOS . ' SET pho_locked = true WHERE pho_id = ? AND pho_org_id = ?',
+                array($albumId, $orgId)
+            );
+            foreach ($children[$orgId][$albumId] ?? array() as $childId) {
+                $pending[] = array($childId, $orgId);
+            }
+        }
+    }
+
     /**
      * Move category report columns and their conditions to the normalized child table.
      * @throws Exception
@@ -365,6 +408,15 @@ final class UpdateStepsCode
                     continue;
                 }
             } else {
+                // The plugin was active in every organization. The version for the plugin system is
+                // enabled per organization, and an organization that already has the preference
+                // keeps it when the plugin is installed, so the plugin stays active everywhere.
+                if (Plugin::isValidId($folderName)) {
+                    PreferencesService::setForAllOrganizations(
+                        array('plugin_' . Plugin::getSettingKey($folderName) . '_enabled' => '1')
+                    );
+                }
+
                 // there is a 3rd party plugin installed, so we try to move it to the new plugin folder
                 $newPluginPath = ADMIDIO_PATH . FOLDER_PLUGINS . DIRECTORY_SEPARATOR . $folderName;
                 try {
@@ -451,7 +503,8 @@ final class UpdateStepsCode
      * else. The SQL step before this one lowercases the column, so a converted plugin is recognized
      * again with everything it already has - its version, its preferences and its data.
      *
-     * A built-in plugin that has no component row at all is installed here, and the menu entry of a
+     * A built-in plugin that has no component row at all is installed here, one whose installation
+     * failed in an earlier attempt is completed, and the menu entry of a
      * plugin that only contributes a widget is removed, because the file it pointed at is gone.
      * @return void
      * @throws Exception
@@ -470,6 +523,12 @@ final class UpdateStepsCode
             if (!PluginRegistry::isInstalled($id)) {
                 PluginInstaller::install($plugin);
                 continue;
+            }
+
+            // An installation of an earlier attempt of this step failed half way. It is completed
+            // now, while the config.php in the old folder that it imports is still there.
+            if (!PluginRegistry::isUpdateCompleted($id)) {
+                PluginInstaller::update($plugin);
             }
 
             // The plugin keeps its component row and every setting an administrator made. What it
@@ -509,6 +568,34 @@ final class UpdateStepsCode
                 $profileFieldLinkedIn->setValue('usf_icon', 'bluesky');
                 $profileFieldLinkedIn->setValue('usf_url', 'https://bsky.app/profile/#user_content#');
                 $profileFieldLinkedIn->save();
+            }
+        }
+    }
+
+    /**
+     * Default list configurations must be shared so that other users can view them.
+     * @throws Exception
+     */
+    public static function updateStep50ShareDefaultLists(): void
+    {
+        self::$db->queryPrepared('UPDATE ' . TBL_LISTS . ' SET lst_global = true
+            WHERE lst_global = false
+              AND lst_id IN (SELECT rol_lst_id FROM ' . TBL_ROLES . ' WHERE rol_lst_id IS NOT NULL)');
+
+        // Preferences store IDs as strings. Convert them in PHP for MySQL and PostgreSQL compatibility.
+        $statement = self::$db->queryPrepared('SELECT prf_org_id, prf_value FROM ' . TBL_PREFERENCES . '
+            WHERE prf_name IN (?, ?, ?)', array(
+                'groups_roles_default_configuration',
+                'events_list_configuration',
+                'contacts_list_configuration'
+            ));
+
+        while ($preference = $statement->fetch()) {
+            $listId = (int)$preference['prf_value'];
+            if ($listId > 0) {
+                self::$db->queryPrepared('UPDATE ' . TBL_LISTS . ' SET lst_global = true
+                    WHERE lst_id = ? AND lst_org_id = ? AND lst_global = false',
+                    array($listId, (int)$preference['prf_org_id']));
             }
         }
     }

@@ -190,10 +190,10 @@ CREATE TABLE %PREFIX%_components
     com_type                    varchar(10)         NOT NULL,
     com_name                    varchar(255)        NOT NULL,
     com_name_intern             varchar(255)        NOT NULL,
-    com_version                 varchar(10)         NOT NULL,
+    com_version                 varchar(32)         NOT NULL,
     com_beta                    smallint            NOT NULL    DEFAULT 0,
     com_update_step             integer             NOT NULL    DEFAULT 0,
-    com_update_version          varchar(10)         NOT NULL    DEFAULT '',
+    com_update_version          varchar(32)         NOT NULL    DEFAULT '',
     com_update_completed        boolean             NOT NULL    DEFAULT true,
     com_timestamp_installed     timestamp           NOT NULL    DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (com_id)
@@ -901,7 +901,7 @@ CREATE UNIQUE INDEX %PREFIX%_idx_pho_uuid ON %PREFIX%_photos (pho_uuid);
 CREATE TABLE %PREFIX%_preferences
 (
     prf_id                      integer unsigned    NOT NULL    AUTO_INCREMENT,
-    prf_org_id                  integer unsigned    NOT NULL,
+    prf_org_id                  integer unsigned    NULL,
     prf_name                    varchar(50)         NOT NULL,
     prf_value                   varchar(255)        NOT NULL,
     PRIMARY KEY (prf_id)

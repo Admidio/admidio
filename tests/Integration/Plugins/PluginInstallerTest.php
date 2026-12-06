@@ -15,7 +15,10 @@
 namespace Admidio\Tests\Integration\Plugins;
 
 use Admidio\Hooks\Hooks;
+use Admidio\Infrastructure\Cli\CliApplication;
+use Admidio\Infrastructure\Cli\CoreTasks;
 use Admidio\Infrastructure\Exception;
+use Admidio\Infrastructure\Plugins\LegacyConfig;
 use Admidio\Infrastructure\Plugins\Plugin;
 use Admidio\Infrastructure\Plugins\PluginInstaller;
 use Admidio\Infrastructure\Plugins\PluginLoader;
@@ -23,13 +26,18 @@ use Admidio\Infrastructure\Plugins\PluginPages;
 use Admidio\Infrastructure\Plugins\PluginRegistry;
 use Admidio\Infrastructure\Plugins\PluginStore;
 use Admidio\Infrastructure\Utils\FileSystemUtils;
+use Admidio\Menu\Entity\MenuEntry;
 use Admidio\Preferences\Service\PreferenceDefinitions;
+use Admidio\Preferences\Service\PreferencesService;
 use Admidio\Session\Entity\Session;
 use Admidio\Tests\Support\AdmidioTestFixture;
 use Admidio\Tests\Support\FilesystemTestCase;
+use Admidio\UI\Presenter\PluginsPresenter;
 use FilesystemIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use ReflectionMethod;
+use ReflectionProperty;
 use RuntimeException;
 use ZipArchive;
 
@@ -47,6 +55,11 @@ class PluginInstallerTest extends FilesystemTestCase
     private const DEPENDENT_ID = 'dependent';
 
     /**
+     * The commands are called directly. As json-api they collect what they would print.
+     */
+    private const CLI_OPTIONS = array('format' => 'json-api');
+
+    /**
      * The node "Extensions" of the standard menu, below which a plugin gets its entry.
      */
     private const EXTENSIONS_NODE_ID = 3;
@@ -57,9 +70,20 @@ class PluginInstallerTest extends FilesystemTestCase
     private string $pluginsPath = '';
     private string $modulesPath = '';
 
+    /**
+     * The preferences registered before the test. Loading a plugin registers the ones of its
+     * manifest for the rest of the process, and a test that rewrites the manifest of the fixture
+     * re-encodes the values of an enum as a list; the next load of the plugin would then conflict
+     * with what an earlier test registered, which a request of its own never sees.
+     * @var array<string,mixed>
+     */
+    private array $registeredPreferences = array();
+
     protected function setUp(): void
     {
         parent::setUp();
+
+        $this->registeredPreferences = (new ReflectionProperty(PreferenceDefinitions::class, 'registered'))->getValue();
 
         $root = $this->createIsolatedDirectory('plugin-installer');
         $this->pluginsPath = $root . '/plugins';
@@ -101,6 +125,11 @@ class PluginInstallerTest extends FilesystemTestCase
 
         // the entry file of the fixture registers this filter every time it is included
         Hooks::reset('hello_greeting');
+
+        // what the commands collected: the warnings and the session reload they asked for
+        (new ReflectionMethod(CliApplication::class, 'resetJsonApiState'))->invoke(null, false);
+        (new ReflectionProperty(CliApplication::class, 'reloadAllSessions'))->setValue(null, false);
+        (new ReflectionProperty(PreferenceDefinitions::class, 'registered'))->setValue(null, $this->registeredPreferences);
 
         parent::tearDown();
     }
@@ -241,6 +270,223 @@ class PluginInstallerTest extends FilesystemTestCase
         $this->assertSame(self::EXTENSIONS_NODE_ID, (int)$entry['men_men_id_parent']);
         $this->assertSame((int)$component['com_id'], (int)$entry['men_com_id']);
         $this->assertSame('Hello', $entry['men_name']);
+    }
+
+    /**
+     * Test that a plugin whose files were just added is installed and enabled at once
+     *
+     * @testdox A plugin whose files were just added is installed and enabled
+     */
+    public function testEnableAddedInstallsAndEnablesANewPlugin(): void
+    {
+        $this->assertFalse(PluginRegistry::isInstalled(self::PLUGIN_ID));
+
+        $this->assertTrue(PluginInstaller::enableAdded(self::PLUGIN_ID));
+
+        $this->assertTrue(PluginRegistry::isInstalled(self::PLUGIN_ID));
+        $this->assertSame(PluginRegistry::STATE_ENABLED, PluginRegistry::getState(self::PLUGIN_ID));
+    }
+
+    /**
+     * Test that replacing the files of an installed plugin leaves its state alone
+     *
+     * @testdox A disabled plugin whose files were replaced stays disabled
+     */
+    public function testEnableAddedLeavesAnInstalledPluginAsItWas(): void
+    {
+        $plugin = $this->plugin();
+        PluginInstaller::enable($plugin);
+        PluginInstaller::disable($plugin);
+
+        $this->assertFalse(PluginInstaller::enableAdded(self::PLUGIN_ID));
+
+        $this->assertFalse(PluginRegistry::isEnabled(self::PLUGIN_ID));
+    }
+
+    /**
+     * Test that the reason a just added plugin could not be enabled reaches the browser as text
+     *
+     * The installation from the plugin directory and the ZIP upload both answer with this message,
+     * and both show it as HTML. The reason quotes the manifest of the plugin, which is not trusted.
+     *
+     * @testdox The reason a just added plugin could not be enabled is encoded for HTML
+     */
+    public function testTheReasonAnAddedPluginWasNotEnabledIsEncoded(): void
+    {
+        $folder = $this->pluginsPath . '/unmet';
+        FileSystemUtils::createDirectoryIfNotExists($folder);
+        $this->createFixtureFile($folder, 'plugin.json', (string)json_encode(array(
+            'name' => 'Unmet',
+            'version' => '1.0.0',
+            'requires' => array('extensions' => array('<img src=x onerror=alert(1)>'))
+        )));
+        $this->createFixtureFile($folder, 'plugin.php', "<?php\n");
+        PluginRegistry::reset();
+
+        $response = PluginsPresenter::enableAddedPlugin('unmet');
+
+        $this->assertSame('error', $response['status']);
+        $this->assertStringContainsString('&lt;img src=x onerror=alert(1)&gt;', $response['message']);
+        $this->assertStringNotContainsString('<img', $response['message']);
+        $this->assertFalse(PluginRegistry::isInstalled('unmet'));
+    }
+
+    /**
+     * Test that plugin:install fails when the plugin it added cannot be enabled
+     *
+     * @testdox plugin:install fails and points to plugin:enable when the added plugin cannot be enabled
+     */
+    public function testCliInstallFailsWhenTheAddedPluginCannotBeEnabled(): void
+    {
+        // "dependent" requires "hello", which is not enabled
+        $archive = $this->packAndRemove(self::DEPENDENT_ID);
+
+        try {
+            CoreTasks::pluginInstall(array($archive), self::CLI_OPTIONS);
+            $this->fail('plugin:install was expected to fail.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('could not be enabled', $exception->getMessage());
+            $this->assertStringContainsString('plugin:enable ' . self::DEPENDENT_ID, $exception->getMessage());
+        }
+
+        $this->assertDirectoryExists($this->pluginsPath . '/' . self::DEPENDENT_ID, 'The files must be kept.');
+        $this->assertFalse(PluginRegistry::isInstalled(self::DEPENDENT_ID));
+    }
+
+    /**
+     * Test that plugin:install points to plugin:update and plugin:enable when the update scripts fail
+     *
+     * Enabling such a plugin would switch it on with its database changes incomplete, and the update
+     * alone leaves it disabled, because the installation stopped before it was switched on.
+     *
+     * @testdox plugin:install fails and points to plugin:update, then plugin:enable, when the update scripts of the added plugin fail
+     */
+    public function testCliInstallPointsToTheUpdateWhenTheUpdateScriptsFail(): void
+    {
+        $this->writeUpdateScript('1_2', array(10 => 'updateStep10Succeed', 20 => 'updateStep20FailWhileRequested'));
+        $GLOBALS['helloPluginUpdateShouldFail'] = true;
+        $archive = $this->packAndRemove(self::PLUGIN_ID);
+
+        try {
+            CoreTasks::pluginInstall(array($archive), self::CLI_OPTIONS);
+            $this->fail('plugin:install was expected to fail.');
+        } catch (RuntimeException $exception) {
+            $this->assertMatchesRegularExpression(
+                '/plugin:update ' . self::PLUGIN_ID . '.*plugin:enable ' . self::PLUGIN_ID . '/',
+                $exception->getMessage()
+            );
+        }
+
+        $this->assertSame(PluginRegistry::STATE_UPDATE, PluginRegistry::getState(self::PLUGIN_ID));
+        $this->assertFalse(PluginRegistry::isEnabled(self::PLUGIN_ID));
+
+        // following the advice gets the plugin running
+        $GLOBALS['helloPluginUpdateShouldFail'] = false;
+        CoreTasks::pluginUpdate(array(self::PLUGIN_ID), self::CLI_OPTIONS);
+        CoreTasks::pluginEnable(array(self::PLUGIN_ID), self::CLI_OPTIONS);
+        $this->assertSame(PluginRegistry::STATE_ENABLED, PluginRegistry::getState(self::PLUGIN_ID));
+    }
+
+    /**
+     * Test that plugin:install enables the plugin and marks the web sessions for a reload
+     *
+     * The command line has no web session that PluginInstaller::enable() could mark, and the
+     * sessions cache the preferences that decide whether the plugin is shown.
+     *
+     * @testdox plugin:install enables the added plugin and has every web session reloaded
+     */
+    public function testCliInstallEnablesThePluginAndReloadsTheSessions(): void
+    {
+        $archive = $this->packAndRemove(self::PLUGIN_ID);
+
+        $this->assertSame(CliApplication::EXIT_SUCCESS, CoreTasks::pluginInstall(array($archive), self::CLI_OPTIONS));
+
+        $this->assertSame(PluginRegistry::STATE_ENABLED, PluginRegistry::getState(self::PLUGIN_ID));
+        $this->assertTrue(self::isSessionReloadQueued());
+    }
+
+    /**
+     * Test that replacing the files of an installed plugin by a newer version reports the pending update
+     *
+     * @testdox plugin:install --replace with a newer version reports that the plugin waits for its update
+     */
+    public function testCliReplaceReportsAPendingUpdate(): void
+    {
+        PluginInstaller::enable($this->plugin());
+        $this->writeManifestVersion('1.3.0');
+        $archive = $this->packAndRemove(self::PLUGIN_ID);
+
+        $this->assertSame(
+            CliApplication::EXIT_STATE_NOT_OK,
+            CoreTasks::pluginInstall(array($archive), array_merge(self::CLI_OPTIONS, array('replace' => true)))
+        );
+        $this->assertSame(PluginRegistry::STATE_UPDATE, PluginRegistry::getState(self::PLUGIN_ID));
+        $this->assertContains('PLUGIN_UPDATE_PENDING', array_column(self::jsonApiWarnings(), 'code'));
+    }
+
+    /**
+     * Test that a plugin whose entry file fails is installed, but not switched on
+     *
+     * PluginLoader::load() records the failure instead of throwing it, so enabling has to ask.
+     *
+     * @testdox A plugin whose entry file fails is installed but stays disabled
+     */
+    public function testAPluginWhoseEntryFileFailsIsNotEnabled(): void
+    {
+        $folder = $this->pluginsPath . '/faulty';
+        FileSystemUtils::createDirectoryIfNotExists($folder);
+        $this->createFixtureFile($folder, 'plugin.json', (string)json_encode(array('name' => 'Faulty', 'version' => '1.0.0')));
+        $this->createFixtureFile($folder, 'plugin.php', "<?php\nthrow new RuntimeException('The faulty entry file failed.');\n");
+        PluginRegistry::reset();
+
+        try {
+            PluginInstaller::enableAdded('faulty');
+            $this->fail('Enabling a plugin whose entry file fails was expected to fail.');
+        } catch (Exception $exception) {
+            $this->assertStringContainsString('The faulty entry file failed.', $exception->getMessage());
+        }
+
+        $this->assertTrue(PluginRegistry::isInstalled('faulty'));
+        $this->assertFalse(PluginRegistry::isEnabled('faulty'));
+    }
+
+    /**
+     * Test what the browser is told when the update scripts of an added plugin fail
+     *
+     * @testdox The browser is told to update and then enable a plugin whose update scripts failed
+     */
+    public function testTheBrowserIsToldToUpdateAPluginWhoseUpdateScriptsFailed(): void
+    {
+        global $gL10n;
+
+        $this->writeUpdateScript('1_2', array(10 => 'updateStep10Succeed', 20 => 'updateStep20FailWhileRequested'));
+        $GLOBALS['helloPluginUpdateShouldFail'] = true;
+
+        $response = PluginsPresenter::enableAddedPlugin(self::PLUGIN_ID);
+
+        $this->assertSame('error', $response['status']);
+        $this->assertStringStartsWith(
+            strstr($gL10n->get('SYS_PLUGIN_INSTALLED_UPDATE_INCOMPLETE', array(self::PLUGIN_ID, '')), ':', true),
+            $response['message']
+        );
+    }
+
+    /**
+     * Test what the browser is told when the files of an installed plugin were replaced by a newer version
+     *
+     * @testdox The browser is told that a plugin whose files were replaced by a newer version waits for its update
+     */
+    public function testTheBrowserIsToldThatAReplacedPluginWaitsForItsUpdate(): void
+    {
+        global $gL10n;
+
+        PluginInstaller::enable($this->plugin());
+        $this->writeManifestVersion('1.3.0');
+
+        $response = PluginsPresenter::enableAddedPlugin(self::PLUGIN_ID);
+
+        $this->assertSame('success', $response['status']);
+        $this->assertSame($gL10n->get('SYS_PLUGIN_PACKAGE_REPLACED_UPDATE_PENDING', array(self::PLUGIN_ID)), $response['message']);
     }
 
     /**
@@ -561,6 +807,417 @@ class PluginInstallerTest extends FilesystemTestCase
     }
 
     /**
+     * Test that installing runs the update scripts, and that a later update does not run them again
+     *
+     * @testdox Installing a plugin runs its update scripts from the first one and records the last step
+     */
+    public function testInstallRunsTheUpdateScriptsFromTheFirstOne(): void
+    {
+        $this->writeUpdateScript('1_1', array(10 => 'updateStep10Succeed'));
+        $this->writeUpdateScript('1_2', array(10 => 'updateStep10Succeed', 20 => 'updateStep20FailWhileRequested'));
+
+        PluginInstaller::enable($this->plugin());
+
+        $component = $this->component();
+        $this->assertSame(self::PLUGIN_VERSION, $component['com_version']);
+        $this->assertSame('', $component['com_update_version']);
+        $this->assertSame(20, (int)$component['com_update_step']);
+        $this->assertTrue((bool)$component['com_update_completed']);
+        $this->assertSame(2, $GLOBALS['helloPluginUpdateFirstStepRuns']);
+
+        // a patch release runs nothing of what the installation already ran
+        $this->writeManifestVersion('1.2.1');
+        PluginInstaller::update($this->plugin());
+
+        $this->assertSame('1.2.1', $this->component()['com_version']);
+        $this->assertSame(2, $GLOBALS['helloPluginUpdateFirstStepRuns']);
+    }
+
+    /**
+     * Test that an installation whose update scripts fail resumes with the update
+     *
+     * Starting the installation over would run install.sql on the tables it already created, so the
+     * component record stays at the last step that ran. The plugin waits for its update - also when
+     * its version is the one of its first update script, as here - and the update runs the
+     * remaining steps and completes the installation with its menu entry.
+     *
+     * @testdox A plugin whose installation fails waits for its update, which resumes and completes it
+     */
+    public function testFailedInstallIsCompletedByTheUpdate(): void
+    {
+        $this->writeUpdateScript('1_2', array(10 => 'updateStep10Succeed', 20 => 'updateStep20FailWhileRequested'));
+        $GLOBALS['helloPluginUpdateShouldFail'] = true;
+
+        try {
+            PluginInstaller::enable($this->plugin());
+            $this->fail('The deliberately broken installation was expected to fail.');
+        } catch (Exception $exception) {
+            $this->assertStringContainsString('STEP: 20', $exception->getMessage());
+        }
+
+        $component = $this->component();
+        $this->assertSame(10, (int)$component['com_update_step']);
+        $this->assertFalse((bool)$component['com_update_completed']);
+        $this->assertSame(PluginRegistry::STATE_UPDATE, PluginRegistry::getState(self::PLUGIN_ID));
+        $this->assertNotContains(self::PLUGIN_ID, array_map(static fn (Plugin $plugin): string => $plugin->id, PluginRegistry::getLoadable()));
+        $this->assertSame(array(), $this->menuEntry());
+
+        $GLOBALS['helloPluginUpdateShouldFail'] = false;
+        PluginInstaller::update($this->plugin());
+
+        $component = $this->component();
+        $this->assertSame(self::PLUGIN_VERSION, $component['com_version']);
+        $this->assertSame(20, (int)$component['com_update_step']);
+        $this->assertTrue((bool)$component['com_update_completed']);
+        $this->assertSame(1, $GLOBALS['helloPluginUpdateFirstStepRuns'], 'The step that ran must not run again.');
+        $this->assertNotSame(array(), $this->menuEntry());
+    }
+
+    /**
+     * Test that the settings the plugin manager carried over are preferred and then removed
+     *
+     * @testdox The old settings the plugin manager carried over win over a config.php of the new version, and are removed once taken over
+     */
+    public function testInstallTakesOverTheCarriedConfigAndRemovesIt(): void
+    {
+        global $gCurrentOrgId;
+
+        $folder = $this->pluginsPath . '/' . self::PLUGIN_ID;
+        $this->createFixtureFile($folder, LegacyConfig::CARRIED_FILE, "<?php\n\$plg_greeting = 'Servus';\n");
+        $this->createFixtureFile($folder, 'config.php', "<?php\n\$plg_greeting = 'Default';\n");
+        $this->writeUpdateScript('1_2', array(30 => 'updateStep30ImportLegacyConfig'));
+
+        $plugin = $this->plugin();
+        PluginInstaller::enable($plugin);
+
+        $this->assertSame('Servus', $this->preferences((int)$gCurrentOrgId, $plugin)['hello_greeting']);
+        $this->assertFileDoesNotExist($folder . '/' . LegacyConfig::CARRIED_FILE);
+        $this->assertFileExists($folder . '/config.php', 'A file of the plugin itself is not touched.');
+    }
+
+    /**
+     * Test that the settings the plugin manager carried over stay while no update step imports them
+     *
+     * @testdox The old settings the plugin manager carried over are kept by a version that does not import them
+     * @dataProvider provideUpdateScriptsWithoutImport
+     * @param array<int,string> $steps The steps of the update script, none for a plugin without one.
+     */
+    public function testInstallWithoutImportKeepsTheCarriedConfig(array $steps): void
+    {
+        global $gCurrentOrgId;
+
+        $folder = $this->pluginsPath . '/' . self::PLUGIN_ID;
+        $this->createFixtureFile($folder, LegacyConfig::CARRIED_FILE, "<?php\n\$plg_greeting = 'Servus';\n");
+        if ($steps !== array()) {
+            $this->writeUpdateScript('1_2', $steps);
+        }
+
+        $plugin = $this->plugin();
+        PluginInstaller::enable($plugin);
+        PluginInstaller::update($this->plugin());
+
+        $this->assertTrue((bool)$this->component()['com_update_completed']);
+        $this->assertNotSame('Servus', $this->preferences((int)$gCurrentOrgId, $plugin)['hello_greeting']);
+        $this->assertFileExists($folder . '/' . LegacyConfig::CARRIED_FILE, 'Nothing took the old settings over, so they must be kept.');
+    }
+
+    /**
+     * @return array<string,array{0:array<int,string>}>
+     */
+    public static function provideUpdateScriptsWithoutImport(): array
+    {
+        return array(
+            'no update scripts' => array(array()),
+            'update scripts without an import' => array(array(10 => 'updateStep10Succeed'))
+        );
+    }
+
+    /**
+     * Test that the config.php of a plugin from before the plugin system reaches every organization
+     *
+     * @testdox Installing over an old config.php takes its settings over for every organization
+     */
+    public function testInstallTakesOverTheOldConfigForEveryOrganization(): void
+    {
+        global $gCurrentOrgId;
+
+        $second = $this->getFixture()->createAndSaveOrganization('Second Organization', 'SECOND');
+        $this->createFixtureFile(
+            $this->pluginsPath . '/' . self::PLUGIN_ID,
+            'config.php',
+            "<?php\n\$plg_greeting = 'Servus';\n\$plg_unknown = 1;\n"
+        );
+        $this->writeUpdateScript('1_2', array(30 => 'updateStep30ImportLegacyConfig'));
+
+        $plugin = $this->plugin();
+        PluginInstaller::enable($plugin);
+
+        $this->assertSame('Servus', $this->preferences((int)$gCurrentOrgId, $plugin)['hello_greeting']);
+        $this->assertSame('Servus', $this->preferences($second['org_id'], $plugin)['hello_greeting']);
+        // what the old file does not name keeps its default
+        $this->assertSame('3', $this->preferences($second['org_id'], $plugin)['hello_repeat']);
+    }
+
+    /**
+     * Test that an old config.php that cannot run is neither lost nor replaced by the defaults
+     *
+     * @testdox An old config.php that cannot be read stops the installation, is kept, and is taken over once corrected
+     */
+    public function testAnUnreadableOldConfigStopsTheInstallation(): void
+    {
+        global $gCurrentOrgId;
+
+        $folder = $this->pluginsPath . '/' . self::PLUGIN_ID;
+        // a syntax error: the semicolon is missing
+        $this->createFixtureFile($folder, 'config.php', "<?php\n\$plg_greeting = 'Servus'\n");
+        $this->writeUpdateScript('1_2', array(30 => 'updateStep30ImportLegacyConfig'));
+
+        try {
+            PluginInstaller::enable($this->plugin());
+            $this->fail('The installation was expected to stop at the unreadable config.php.');
+        } catch (Exception $exception) {
+            $this->assertStringContainsString('config.php', $exception->getMessage());
+        }
+
+        $this->assertFileExists($folder . '/config.php', 'The old configuration must be kept.');
+        $this->assertFalse((bool)$this->component()['com_update_completed']);
+        $this->assertSame(PluginRegistry::STATE_UPDATE, PluginRegistry::getState(self::PLUGIN_ID));
+
+        file_put_contents($folder . '/config.php', "<?php\n\$plg_greeting = 'Servus';\n");
+        $plugin = $this->plugin();
+        PluginInstaller::update($plugin);
+
+        $this->assertTrue((bool)$this->component()['com_update_completed']);
+        $this->assertSame('Servus', $this->preferences((int)$gCurrentOrgId, $plugin)['hello_greeting']);
+    }
+
+    /**
+     * Test that what an old config.php prints does not reach the response
+     *
+     * @testdox An old config.php with a BOM and blank lines after its closing tag prints nothing
+     */
+    public function testAnOldConfigPrintsNothing(): void
+    {
+        global $gCurrentOrgId;
+
+        $this->createFixtureFile(
+            $this->pluginsPath . '/' . self::PLUGIN_ID,
+            'config.php',
+            "\xEF\xBB\xBF<?php\n\$plg_greeting = 'Servus';\n?>\n\n"
+        );
+        $this->writeUpdateScript('1_2', array(30 => 'updateStep30ImportLegacyConfig'));
+
+        $this->expectOutputString('');
+        $plugin = $this->plugin();
+        PluginInstaller::enable($plugin);
+
+        $this->assertSame('Servus', $this->preferences((int)$gCurrentOrgId, $plugin)['hello_greeting']);
+    }
+
+    /**
+     * Test the converters a plugin uses for old settings that name categories and roles
+     *
+     * @testdox Old category names become the IDs of every organization's categories, and no roles mean all
+     */
+    public function testTheLegacyConvertersOfCategoriesAndRoles(): void
+    {
+        global $gCurrentOrgId;
+
+        $second = $this->getFixture()->createAndSaveOrganization('Second Organization', 'SECOND');
+        $name = 'Concerts ' . bin2hex(random_bytes(3));
+        $first = $this->getFixture()->createAndSaveCategory($name, 'EVT', (int)$gCurrentOrgId);
+        $other = $this->getFixture()->createAndSaveCategory($name, 'EVT', $second['org_id']);
+        $this->getFixture()->createAndSaveCategory($name, 'ANN', (int)$gCurrentOrgId);
+
+        $events = LegacyConfig::categories('EVT');
+        $this->assertEqualsCanonicalizing(array($first['cat_id'], $other['cat_id']), $events(array($name, 'Unknown')));
+        $this->assertSame(array('All'), $events(array($name, 'all')));
+        $this->assertSame(array('All'), $events(array('Unknown')));
+        $this->assertSame(array('All'), $events('not a list'));
+
+        $this->assertSame(array(2, 3), LegacyConfig::roles(array(2, 3)));
+        $this->assertSame(array('All'), LegacyConfig::roles(array()));
+        $this->assertSame(array('All'), LegacyConfig::roles(null));
+    }
+
+    /**
+     * Test that an old config.php without read permission is not taken for a missing one
+     *
+     * @testdox An old config.php that may not be read stops the installation and is kept
+     */
+    public function testAnOldConfigWithoutReadPermissionStopsTheInstallation(): void
+    {
+        $folder = $this->pluginsPath . '/' . self::PLUGIN_ID;
+        $this->createFixtureFile($folder, 'config.php', "<?php\n\$plg_greeting = 'Servus';\n");
+        chmod($folder . '/config.php', 0000);
+        if (is_readable($folder . '/config.php')) {
+            chmod($folder . '/config.php', 0644);
+            $this->markTestSkipped('The tests run as a user that can read every file.');
+        }
+        $this->writeUpdateScript('1_2', array(30 => 'updateStep30ImportLegacyConfig'));
+
+        // PHPUnit turns warnings into exceptions; a production installation only logs the warning
+        // include gives for a file it cannot open, and include then returns false
+        set_error_handler(static fn (): bool => true, E_WARNING);
+        try {
+            PluginInstaller::enable($this->plugin());
+            $this->fail('The installation was expected to stop at the config.php it may not read.');
+        } catch (Exception $exception) {
+            $this->assertStringContainsString('config.php', $exception->getMessage());
+        } finally {
+            restore_error_handler();
+            chmod($folder . '/config.php', 0644);
+        }
+
+        $this->assertFileExists($folder . '/config.php', 'The old configuration must be kept.');
+        $this->assertFalse((bool)$this->component()['com_update_completed']);
+    }
+
+    /**
+     * Test that the update of a plugin that is not loaded finds the class of its update steps
+     *
+     * A plugin whose installation failed, or whose update is otherwise pending, is not loaded with
+     * the others. In a request of its own - the plugin manager, the CLI or a repeated update of
+     * Admidio - nothing has registered its classes yet when the update scripts run. The plugin has
+     * a namespace of its own, so that no other test of this process can have declared the class.
+     *
+     * @testdox A failed installation is completed in a request of its own, in which the plugin is not loaded
+     */
+    public function testAFailedInstallIsCompletedInAFreshRequest(): void
+    {
+        $id = 'resumer';
+        $namespace = 'AdmidioPlugin\\Resumer' . bin2hex(random_bytes(4)) . '\\';
+        $folder = $this->pluginsPath . '/' . $id;
+        FileSystemUtils::createDirectoryIfNotExists($folder . '/src/Service');
+        FileSystemUtils::createDirectoryIfNotExists($folder . '/db_scripts');
+        $this->createFixtureFile($folder, 'plugin.json', json_encode(array(
+            'name' => 'Resumer',
+            'version' => '1.0.0',
+            'requires' => array('admidio' => '>=5.0', 'php' => '>=8.2'),
+            'autoload' => array($namespace => 'src/')
+        ), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+        $this->createFixtureFile($folder, 'plugin.php', "<?php\n");
+        $this->createFixtureFile(
+            $folder . '/src/Service',
+            'UpdateStepsCode.php',
+            "<?php\nnamespace " . rtrim($namespace, '\\') . "\\Service;\n\nfinal class UpdateStepsCode\n{\n"
+            . "    public static function setDatabase(\\Admidio\\Infrastructure\\Database \$database): void\n    {\n    }\n\n"
+            . "    public static function updateStep10Complete(): void\n    {\n"
+            . "        \$GLOBALS['resumerPluginStepRuns'] = (\$GLOBALS['resumerPluginStepRuns'] ?? 0) + 1;\n    }\n}\n"
+        );
+        PluginRegistry::reset();
+        PluginInstaller::install($this->plugin($id), false);
+
+        // what an installation leaves behind whose update scripts failed before their first step
+        $this->createFixtureFile(
+            $folder . '/db_scripts',
+            'update_1_0.xml',
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<update>\n"
+            . "    <step id=\"10\">UpdateStepsCode::updateStep10Complete</step>\n    <step>stop</step>\n</update>\n"
+        );
+        $this->getDatabase()->queryPrepared(
+            'UPDATE ' . TBL_COMPONENTS . ' SET com_update_step = 0, com_update_completed = false
+              WHERE com_type = ? AND com_name_intern = ?',
+            array(PluginRegistry::COMPONENT_TYPE, $id)
+        );
+
+        // the next request: nothing is loaded, and the waiting plugin is not loaded either
+        PluginRegistry::reset();
+        PluginLoader::reset();
+        $this->assertSame(PluginRegistry::STATE_UPDATE, PluginRegistry::getState($id));
+        $this->assertFalse(class_exists($namespace . 'Service\\UpdateStepsCode', false));
+
+        try {
+            PluginInstaller::update($this->plugin($id));
+
+            $this->assertSame(1, $GLOBALS['resumerPluginStepRuns'] ?? 0);
+            $this->assertTrue((bool)$this->component($id)['com_update_completed']);
+        } finally {
+            unset($GLOBALS['resumerPluginStepRuns']);
+        }
+    }
+
+    /**
+     * Test the step with which a plugin of the Admidio distribution takes over its old config.php
+     *
+     * @testdox A plugin of the Admidio distribution converts the settings of its old config.php
+     */
+    public function testABuiltInPluginConvertsItsOldConfig(): void
+    {
+        global $gCurrentOrgId;
+
+        FileSystemUtils::copyDirectory(ADMIDIO_PATH . '/plugins/birthday', $this->pluginsPath . '/birthday');
+        $this->createFixtureFile(
+            $this->pluginsPath . '/birthday',
+            'config.php',
+            "<?php\n\$plg_show_age = 1;\n\$plg_show_hinweis_keiner = 0;\n\$plg_show_zeitraum = 5;\n"
+            . "\$plg_rolle_sql = array(2, 3);\n\$plg_birthday_roles_view_plugin = array();\n"
+        );
+        PluginRegistry::reset();
+
+        $plugin = $this->plugin('birthday');
+        PluginLoader::load($plugin);
+        \AdmidioPlugin\Birthday\Service\UpdateStepsCode::setDatabase($this->getDatabase());
+        \AdmidioPlugin\Birthday\Service\UpdateStepsCode::updateStep10RetrievePreviousSettings();
+
+        $preferences = $this->preferences((int)$gCurrentOrgId, $plugin);
+        $this->assertSame('1', $preferences['birthday_show_age']);
+        $this->assertSame('0', $preferences['birthday_show_notice_none']);
+        $this->assertSame('5', $preferences['birthday_show_past']);
+        $this->assertSame('2,3', $preferences['birthday_roles_sql']);
+        $this->assertSame('All', $preferences['birthday_roles_view_plugin']);
+        // a setting the old file does not name is left as it is
+        $this->assertSame('2', $preferences['birthday_show_future']);
+    }
+
+    /**
+     * Test that a plugin the update to 6.0 found in adm_plugins stays active in every organization
+     *
+     * @testdox A plugin the update marked as enabled is enabled in every organization once installed
+     */
+    public function testAPluginEnabledBeforeItsInstallationStaysEnabledEverywhere(): void
+    {
+        $second = $this->getFixture()->createAndSaveOrganization('Second Organization', 'SECOND');
+        $plugin = $this->plugin();
+
+        // what updateStep51CheckFor3rdPartyPlugins does for a folder it finds in adm_plugins
+        PreferencesService::setForAllOrganizations(array($plugin->getEnabledSettingName() => '1'));
+        $this->assertFalse(PluginRegistry::isEnabled(self::PLUGIN_ID), 'A plugin that is not installed is not enabled.');
+
+        PluginInstaller::install($plugin);
+
+        $this->assertTrue(PluginRegistry::isEnabled(self::PLUGIN_ID));
+        $this->assertSame('1', $this->preferences($second['org_id'], $plugin)[$plugin->getEnabledSettingName()]);
+    }
+
+    /**
+     * Test that a menu entry an update step gave to the plugin is the one it keeps
+     *
+     * @testdox A menu entry the update scripts took over is kept instead of adding a second one
+     */
+    public function testInstallKeepsAMenuEntryTheUpdateScriptsTookOver(): void
+    {
+        $legacy = new MenuEntry($this->getDatabase());
+        $legacy->setValue('men_men_id_parent', self::EXTENSIONS_NODE_ID);
+        $legacy->setValue('men_name', 'My greeting');
+        $legacy->setValue('men_url', '/plugins/' . self::PLUGIN_ID . '/modules/index.php');
+        $legacy->save();
+        $legacy->readDataById((int)$legacy->getValue('men_id'));
+        $legacy->setValue('men_name_intern', 'hello_legacy');
+        $legacy->save();
+
+        $this->writeUpdateScript('1_2', array(40 => 'updateStep40TakeOverMenuEntry'));
+
+        PluginInstaller::enable($this->plugin());
+
+        $this->assertSame(array(), $this->menuEntry(), 'The plugin got a second menu entry.');
+        $entry = $this->menuEntry('hello_legacy');
+        $this->assertSame((int)$this->component()['com_id'], (int)$entry['men_com_id']);
+        $this->assertSame('My greeting', $entry['men_name']);
+        $this->assertSame('/plugins/' . self::PLUGIN_ID . '/modules/index.php', $entry['men_url']);
+    }
+
+    /**
      * Test that an update raises the version of the component
      *
      * @testdox A plugin whose files declare a newer version is updated to it
@@ -583,6 +1240,30 @@ class PluginInstallerTest extends FilesystemTestCase
         $this->assertSame('1.3.0', $this->component()['com_version']);
         $this->assertSame('1.3.0', PluginRegistry::getInstalledVersion(self::PLUGIN_ID));
         $this->assertSame(PluginRegistry::STATE_ENABLED, PluginRegistry::getState(self::PLUGIN_ID));
+    }
+
+    /**
+     * @testdox A prerelease version is stored, compared and updated as the complete version string
+     */
+    public function testPrereleaseVersionsAreInstalledAndUpdated(): void
+    {
+        $this->writeManifestVersion('2.0.0-beta.1');
+        PluginInstaller::enable($this->plugin());
+
+        $this->assertSame('2.0.0-beta.1', $this->component()['com_version']);
+        $this->assertSame('2.0.0-beta.1', PluginRegistry::getInstalledVersion(self::PLUGIN_ID));
+        $this->assertSame(PluginRegistry::STATE_ENABLED, PluginRegistry::getState(self::PLUGIN_ID));
+        $this->assertFalse(Plugin::versionMatches(PluginRegistry::getInstalledVersion(self::PLUGIN_ID), '>=2.0.0'));
+
+        foreach (array('2.0.0-beta.2', '2.0.0-rc.1', '2.0.0') as $version) {
+            $this->writeManifestVersion($version);
+            $this->assertSame(PluginRegistry::STATE_UPDATE, PluginRegistry::getState(self::PLUGIN_ID), $version);
+            PluginInstaller::update($this->plugin());
+
+            $this->assertSame($version, $this->component()['com_version']);
+            $this->assertSame($version, PluginRegistry::getInstalledVersion(self::PLUGIN_ID));
+            $this->assertSame(PluginRegistry::STATE_ENABLED, PluginRegistry::getState(self::PLUGIN_ID), $version);
+        }
     }
 
     /**
@@ -715,44 +1396,44 @@ class PluginInstallerTest extends FilesystemTestCase
     }
 
     /**
-     * Test that an installation counts the update steps of its own version as done
+     * Test that an installation records the update steps it ran
      *
-     * install.sql already creates the schema of the version it ships with. Without the steps of
-     * that version recorded, the next update ran its update file again on that schema - and a step
-     * that adds a column failed on the column install.sql had already created.
+     * Installing runs the update scripts, and records the last step of each. Without that the next
+     * update would run the update file of the installed version again.
      *
-     * @testdox Installing a plugin records the steps of its version, so the next update skips them
+     * @testdox Installing a plugin records the steps it ran, so the next update skips them
      */
     public function testAnUpdateDoesNotRepeatTheStepsOfTheInstalledVersion(): void
     {
-        $this->writeUpdateScript('1.2', "UPDATE %PREFIX%_components SET com_name = 'step of 1.2 ran' WHERE com_type = 'PLUGIN' AND com_name_intern = 'hello'");
-        $this->writeUpdateScript('1.3', "UPDATE %PREFIX%_components SET com_beta = 13 WHERE com_type = 'PLUGIN' AND com_name_intern = 'hello'");
+        $this->writeUpdateStatement('1.2', "UPDATE %PREFIX%_components SET com_beta = com_beta + 1 WHERE com_type = 'PLUGIN' AND com_name_intern = 'hello'");
+        $this->writeUpdateStatement('1.3', "UPDATE %PREFIX%_components SET com_name = 'step of 1.3 ran' WHERE com_type = 'PLUGIN' AND com_name_intern = 'hello'");
 
         PluginInstaller::enable($this->plugin());
         $this->assertSame(10, (int)$this->component()['com_update_step']);
+        $this->assertSame(1, (int)$this->component()['com_beta'], 'Installing runs the update steps.');
 
         $this->writeManifestVersion('1.3.0');
         PluginInstaller::update($this->plugin());
 
-        $this->assertNotSame('step of 1.2 ran', $this->component()['com_name']);
-        $this->assertSame(13, (int)$this->component()['com_beta'], 'The steps of the new version did run.');
+        $this->assertSame(1, (int)$this->component()['com_beta'], 'The steps of the installed version must not run again.');
+        $this->assertSame('step of 1.3 ran', $this->component()['com_name'], 'The steps of the new version did run.');
         $this->assertSame('1.3.0', $this->component()['com_version']);
     }
 
     /**
      * Test that a plugin below version 2 has update steps at all
      *
-     * @testdox The update steps of a plugin with a version below 2.0 are recorded too
+     * @testdox The update steps of a plugin with a version below 2.0 run and are recorded too
      */
     public function testTheStepsOfAVersionBelowTwoAreRecorded(): void
     {
         $this->writeManifestVersion('0.4.0');
-        $this->writeUpdateScript('0.4', "UPDATE %PREFIX%_components SET com_beta = 4 WHERE com_type = 'PLUGIN' AND com_name_intern = 'hello'");
+        $this->writeUpdateStatement('0.4', "UPDATE %PREFIX%_components SET com_beta = 4 WHERE com_type = 'PLUGIN' AND com_name_intern = 'hello'");
 
         PluginInstaller::enable($this->plugin());
 
         $this->assertSame(10, (int)$this->component()['com_update_step']);
-        $this->assertSame(0, (int)$this->component()['com_beta'], 'Installing runs no update step.');
+        $this->assertSame(4, (int)$this->component()['com_beta'], 'Installing runs the update steps.');
     }
 
     /**
@@ -766,7 +1447,7 @@ class PluginInstallerTest extends FilesystemTestCase
     public function testAVersionWithoutAMinorComponentInstalls(): void
     {
         $this->writeManifestVersion('1');
-        $this->writeUpdateScript('1.0', "UPDATE %PREFIX%_components SET com_beta = 4 WHERE com_type = 'PLUGIN' AND com_name_intern = 'hello'");
+        $this->writeUpdateStatement('1.0', "UPDATE %PREFIX%_components SET com_beta = 4 WHERE com_type = 'PLUGIN' AND com_name_intern = 'hello'");
 
         PluginInstaller::enable($this->plugin());
 
@@ -1001,6 +1682,49 @@ class PluginInstallerTest extends FilesystemTestCase
     }
 
     /**
+     * Whether a command asked for every web session to be reloaded.
+     */
+    private static function isSessionReloadQueued(): bool
+    {
+        return (new ReflectionProperty(CliApplication::class, 'reloadAllSessions'))->getValue();
+    }
+
+    /**
+     * The warnings the commands collected for their json-api answer.
+     * @return array<int,array{code: string, message: string}>
+     */
+    private static function jsonApiWarnings(): array
+    {
+        return (new ReflectionProperty(CliApplication::class, 'jsonApiWarnings'))->getValue();
+    }
+
+    /**
+     * Pack a plugin of the directory of this test into a ZIP archive and take its folder away, so
+     * that installing the archive adds the plugin as if it had never been there.
+     * @param string $id
+     * @return string Absolute path of the archive.
+     */
+    private function packAndRemove(string $id): string
+    {
+        $folder = $this->pluginsPath . '/' . $id;
+        $archive = $this->createIsolatedDirectory('plugin-archive') . '/' . $id . '.zip';
+
+        $zip = new ZipArchive();
+        if ($zip->open($archive, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+            throw new RuntimeException('Could not write the plugin archive ' . $archive . '.');
+        }
+        foreach (self::filesBelow($folder) as $relative => $absolute) {
+            $zip->addFile($absolute, $id . '/' . $relative);
+        }
+        $zip->close();
+
+        FileSystemUtils::deleteDirectoryIfExists($folder, true);
+        PluginRegistry::reset();
+
+        return $archive;
+    }
+
+    /**
      * Every file below a directory, by its path relative to it.
      * @param string $directory
      * @return array<string,string>
@@ -1025,7 +1749,7 @@ class PluginInstallerTest extends FilesystemTestCase
     /**
      * Give the copied plugin an update file for one version, with the statement as its step 10.
      */
-    private function writeUpdateScript(string $version, string $statement): void
+    private function writeUpdateStatement(string $version, string $statement): void
     {
         $directory = $this->pluginsPath . '/' . self::PLUGIN_ID . '/db_scripts';
         if (!is_dir($directory)) {
@@ -1068,6 +1792,25 @@ class PluginInstallerTest extends FilesystemTestCase
                  WHERE com_type = ?
                    AND com_name_intern = ?';
         $this->getDatabase()->queryPrepared($sql, array($version, $step, PluginRegistry::COMPONENT_TYPE, self::PLUGIN_ID));
+    }
+
+    /**
+     * Write an update script of the plugin.
+     *
+     * @param string $version The version of the script as it appears in the file name, e.g. **1_2**.
+     * @param array<int,string> $steps The method of UpdateStepsCode each step calls, keyed by its ID.
+     */
+    private function writeUpdateScript(string $version, array $steps): void
+    {
+        $directory = $this->pluginsPath . '/' . self::PLUGIN_ID . '/db_scripts';
+        FileSystemUtils::createDirectoryIfNotExists($directory);
+
+        $content = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<update>\n";
+        foreach ($steps as $id => $method) {
+            $content .= '    <step id="' . $id . '">UpdateStepsCode::' . $method . "</step>\n";
+        }
+
+        $this->createFixtureFile($directory, 'update_' . $version . '.xml', $content . "    <step>stop</step>\n</update>\n");
     }
 
     /**

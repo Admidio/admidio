@@ -54,9 +54,11 @@
     <step id="170">ALTER TABLE %PREFIX%_inventory_reservations ADD CONSTRAINT %PREFIX%_fk_ivr_ini FOREIGN KEY (ivr_ini_id) REFERENCES %PREFIX%_inventory_items (ini_id) ON DELETE RESTRICT ON UPDATE RESTRICT, ADD CONSTRAINT %PREFIX%_fk_ivr_dat FOREIGN KEY (ivr_dat_id) REFERENCES %PREFIX%_events (dat_id) ON DELETE SET NULL ON UPDATE RESTRICT, ADD CONSTRAINT %PREFIX%_fk_ivr_usr FOREIGN KEY (ivr_usr_id) REFERENCES %PREFIX%_users (usr_id) ON DELETE SET NULL ON UPDATE RESTRICT, ADD CONSTRAINT %PREFIX%_fk_ivr_usr_create FOREIGN KEY (ivr_usr_id_create) REFERENCES %PREFIX%_users (usr_id) ON DELETE SET NULL ON UPDATE RESTRICT, ADD CONSTRAINT %PREFIX%_fk_ivr_usr_change FOREIGN KEY (ivr_usr_id_change) REFERENCES %PREFIX%_users (usr_id) ON DELETE SET NULL ON UPDATE RESTRICT</step>
     <step id="180" database="mysql">UPDATE %PREFIX%_preferences reservation INNER JOIN %PREFIX%_preferences inventory ON inventory.prf_org_id = reservation.prf_org_id AND inventory.prf_name = 'changelog_table_inventory_items' SET reservation.prf_value = inventory.prf_value WHERE reservation.prf_name = 'changelog_table_inventory_reservations'</step>
     <step id="190" database="pgsql">UPDATE %PREFIX%_preferences reservation SET prf_value = inventory.prf_value FROM %PREFIX%_preferences inventory WHERE inventory.prf_org_id = reservation.prf_org_id AND inventory.prf_name = 'changelog_table_inventory_items' AND reservation.prf_name = 'changelog_table_inventory_reservations'</step>
-    <!-- MySQL/MariaDB already create the item-data index for the existing foreign key. -->
-    <step id="200" database="pgsql">CREATE INDEX %PREFIX%_idx_ind_ini_id ON %PREFIX%_inventory_item_data (ind_ini_id)</step>
-    <step id="210">CREATE INDEX %PREFIX%_idx_ini_org_status ON %PREFIX%_inventory_items (ini_org_id, ini_status)</step>
+    <!-- The indexes on inventory_item_data (ind_ini_id) and inventory_items (ini_org_id,
+         ini_status) are not created here: the fresh-install schema creates them, the 5.0
+         update ends with them (steps 1980/1990), and a database that reaches this update
+         therefore already owns them - creating them here would abort the whole 5.0 -> 6.0
+         update with a duplicate key name. -->
     <step id="220">CREATE INDEX %PREFIX%_idx_ivr_item_status_period ON %PREFIX%_inventory_reservations (ivr_ini_id, ivr_status, ivr_begin)</step>
     <step id="230">ALTER TABLE %PREFIX%_oidc_access_tokens ADD COLUMN oat_oac_id integer unsigned</step>
     <step id="240">ALTER TABLE %PREFIX%_oidc_refresh_tokens ADD COLUMN ort_oac_id integer unsigned</step>
@@ -99,5 +101,32 @@
         COLLATE = utf8mb4_unicode_ci</step>
     <step id="370">CREATE UNIQUE INDEX %PREFIX%_idx_saf_kind_key ON %PREFIX%_sso_auth_failures (saf_kind, saf_key)</step>
     <step id="380">CREATE INDEX %PREFIX%_idx_saf_last_failure ON %PREFIX%_sso_auth_failures (saf_last_failure)</step>
+    <step id="390" database="mysql">ALTER TABLE %PREFIX%_preferences MODIFY prf_org_id integer unsigned NULL</step>
+    <step id="400" database="pgsql">ALTER TABLE %PREFIX%_preferences ALTER COLUMN prf_org_id DROP NOT NULL</step>
+    <step id="410">UpdateStepsCode::updateStep60CreateTenantId</step>
+    <step id="420">INSERT INTO %PREFIX%_preferences (prf_org_id, prf_name, prf_value)
+        SELECT NULL, 'system_statistics_enabled', '0'
+        WHERE NOT EXISTS (SELECT 1 FROM %PREFIX%_preferences
+        WHERE prf_org_id IS NULL AND prf_name = 'system_statistics_enabled')</step>
+    <step id="430">INSERT INTO %PREFIX%_preferences (prf_org_id, prf_name, prf_value)
+        SELECT NULL, 'system_statistics_last_sent', ''
+        WHERE NOT EXISTS (SELECT 1 FROM %PREFIX%_preferences
+        WHERE prf_org_id IS NULL AND prf_name = 'system_statistics_last_sent')</step>
+    <step id="440">DELETE FROM %PREFIX%_preferences
+        WHERE prf_name IN ('system_statistics_enabled', 'system_statistics_last_sent', 'system_tenant_id')
+        AND prf_org_id IS NOT NULL</step>
+    <!--
+        The built-in plugins are installed at the end, on the finished schema: installing a plugin
+        runs its update scripts, which need com_update_version. The old folders in adm_plugins are
+        removed after that, not before, because installing a built-in plugin reads the config.php of
+        its old folder and takes over the settings.
+    -->
+    <step id="450">UpdateStepsCode::updateStep51ConvertBuiltInPlugins</step>
+    <step id="460">UpdateStepsCode::updateStep51CheckFor3rdPartyPlugins</step>
+    <step id="470">UpdateStepsCode::updateStep60LockPhotoDescendants</step>
+    <step id="480" database="mysql">ALTER TABLE %PREFIX%_components MODIFY COLUMN com_version varchar(32) NOT NULL</step>
+    <step id="490" database="pgsql">ALTER TABLE %PREFIX%_components ALTER COLUMN com_version TYPE varchar(32)</step>
+    <step id="500" database="mysql">ALTER TABLE %PREFIX%_components MODIFY COLUMN com_update_version varchar(32) NOT NULL DEFAULT ''</step>
+    <step id="510" database="pgsql">ALTER TABLE %PREFIX%_components ALTER COLUMN com_update_version TYPE varchar(32)</step>
     <step>stop</step>
 </update>

@@ -13,6 +13,7 @@
         </ul>
     </div>
 {/if}
+{include 'sys-template-parts/plugins.crashed.tpl'}
 
 <!-- for big screens: Table -->
 <div class="d-none d-md-block">
@@ -44,7 +45,12 @@
                             {* The switch shows the state the plugin is in and flips it when clicked. *}
                             <td class="text-center">
                                 {if $pluginEntry.toggle}
-                                    <i class="{$pluginEntry.toggle.icon}" aria-label="{$pluginEntry.toggle.label|escape:'html'}"></i>
+                                    <a class="admidio-icon-link {$pluginEntry.toggle.class}" href="javascript:void(0);"
+                                       onclick="{$pluginEntry.toggle.dataHref|escape:'html'}"
+                                       data-prerelease-confirmation="{$pluginEntry.toggle.prereleaseConfirmation|escape:'html'}"
+                                       data-bs-toggle="tooltip" title="{$pluginEntry.toggle.tooltip|escape:'html'}"
+                                       aria-label="{$pluginEntry.toggle.tooltip|escape:'html'}">
+                                        <i class="{$pluginEntry.toggle.icon} fs-5"></i></a>
                                 {/if}
                             </td>
                             <td style="white-space: nowrap;">
@@ -63,7 +69,10 @@
                                     <div class="text-danger"><small><code>{$diagnostic}</code></small></div>
                                 {/foreach}
                             </td>
-                            <td>{$pluginEntry.version}</td>
+                            <td>
+                                {$pluginEntry.version}
+                                {if $pluginEntry.prereleaseLabel}<span class="badge bg-warning text-dark ms-1">{$pluginEntry.prereleaseLabel|escape:'html'}</span>{/if}
+                            </td>
                             <td>
                                 {if $pluginEntry.versionState === 'update'}
                                     <i class="bi bi-exclamation-triangle-fill me-1 text-warning"
@@ -77,11 +86,7 @@
                                 {if $pluginEntry.versionState === 'not_installed'}&ndash;{else}{$pluginEntry.installedVersion}{/if}
                             </td>
                             <td class="text-end">
-                                {assign var=pluginActions value=$pluginEntry.actions}
-                                {if $pluginEntry.toggle}
-                                    {$pluginActions[] = ['class' => $pluginEntry.toggle.class, 'icon' => $pluginEntry.toggle.icon, 'tooltip' => $pluginEntry.toggle.tooltip, 'attributes' => ['onclick' => $pluginEntry.toggle.dataHref]]}
-                                {/if}
-                                {include 'sys-template-parts/list.functions.tpl' data=['uuid' => $pluginEntry.id, 'actions' => $pluginActions]}
+                                {include 'sys-template-parts/list.functions.tpl' listId='plugins' data=$pluginEntry}
                             </td>
                         </tr>
                     {/foreach}
@@ -106,14 +111,17 @@
                 {foreach $pluginNode.entries as $pluginEntry}
                     <div class="card admidio-accordion-field-group" id="adm_plugin_card_entry_{$pluginEntry.id}" data-uuid="{$pluginEntry.id}">
                         <div class="card-header">
-
+                            {if $pluginEntry.toggle}
+                                <a class="admidio-icon-link {$pluginEntry.toggle.class}" href="javascript:void(0);"
+                                   onclick="{$pluginEntry.toggle.dataHref|escape:'html'}"
+                                   data-prerelease-confirmation="{$pluginEntry.toggle.prereleaseConfirmation|escape:'html'}"
+                                   data-bs-toggle="tooltip" title="{$pluginEntry.toggle.tooltip|escape:'html'}"
+                                   aria-label="{$pluginEntry.toggle.tooltip|escape:'html'}">
+                                    <i class="{$pluginEntry.toggle.icon}"></i></a>
+                            {/if}
                             {if $pluginEntry.icon neq ''}<i class="bi {$pluginEntry.icon}"></i>{/if} {$pluginEntry.name}
                             <div class="float-end">
-                                {assign var=pluginActions value=$pluginEntry.actions}
-                                {if $pluginEntry.toggle}
-                                    {$pluginActions[] = ['class' => $pluginEntry.toggle.class, 'icon' => $pluginEntry.toggle.icon, 'tooltip' => $pluginEntry.toggle.tooltip, 'attributes' => ['onclick' => $pluginEntry.toggle.dataHref]]}
-                                {/if}
-                                {include 'sys-template-parts/list.functions.tpl' cardActions=true data=['uuid' => "mobile_{$pluginEntry.id}", 'actions' => $pluginActions]}
+                                {include 'sys-template-parts/list.functions.tpl' listId='plugins' listRow=$pluginEntry cardActions=true data=['uuid' => "mobile_{$pluginEntry.id}", 'actions' => $pluginEntry.actions]}
                             </div>
                         </div>
                         <div class="card-body">
@@ -130,7 +138,9 @@
                             </div>
                             <div id="adm_plugin_card_entry_{$pluginEntry.id}_version">
                                 <strong>{$l10n->get('SYS_PLUGIN_VERSION')}:</strong>
-                                <p>{$pluginEntry.version}</p>
+                                <p>{$pluginEntry.version}
+                                    {if $pluginEntry.prereleaseLabel}<span class="badge bg-warning text-dark ms-1">{$pluginEntry.prereleaseLabel|escape:'html'}</span>{/if}
+                                </p>
                             </div>
                             <div id="adm_plugin_card_entry_{$pluginEntry.id}_installed_version">
                                 <strong>{$l10n->get('SYS_INSTALLED_VERSION')}:</strong>

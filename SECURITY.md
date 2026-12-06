@@ -20,6 +20,8 @@ If you would like to provide additional information or are unable to use
 **GitHub Security Advisories**, you may also contact the maintainer by email 
 at m.fassbender@admidio.org.
 
+The vulnerability description must be written in English.
+
 We aim to acknowledge your report within 3 business days. After the initial 
 response, we will keep you informed about the progress of the investigation, 
 the development of a fix, and the coordinated public disclosure. We may contact 

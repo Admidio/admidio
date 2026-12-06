@@ -55,7 +55,8 @@ final class PluginStore
         'stable' => array('stable'),
         'rc' => array('stable', 'rc'),
         'beta' => array('stable', 'rc', 'beta'),
-        'alpha' => array('stable', 'rc', 'beta', 'alpha')
+        'alpha' => array('stable', 'rc', 'beta', 'alpha'),
+        'dev' => array('stable', 'rc', 'beta', 'alpha', 'dev')
     );
 
     /**
@@ -94,7 +95,7 @@ final class PluginStore
      * than a list that silently omits half of what was published.
      * @return array<int,array<string,mixed>> Each entry is the catalogue entry with the single
      *                                        **release** that applies to this Admidio resolved, plus
-     *                                        **installed** and **installedVersion**.
+     *                                        **installed**, **installedVersion** and **legacy**.
      * @throws Exception
      */
     public static function getPlugins(): array
@@ -114,9 +115,16 @@ final class PluginStore
 
             $plugin = PluginRegistry::get($id);
 
+            /*
+             * A folder without a manifest is the plugin as it was before the plugin system. The
+             * release of the catalogue is what replaces it, so it counts as not installed.
+             */
+            $legacy = $plugin !== null && $plugin->errorCode === Plugin::ERROR_NO_MANIFEST;
+
             $entry['release'] = $release;
-            $entry['installed'] = $plugin !== null;
-            $entry['installedVersion'] = $plugin?->version ?? '';
+            $entry['legacy'] = $legacy;
+            $entry['installed'] = $plugin !== null && !$legacy;
+            $entry['installedVersion'] = $legacy ? '' : ($plugin?->version ?? '');
             $plugins[] = $entry;
         }
 
@@ -198,7 +206,8 @@ final class PluginStore
 
         try {
             self::verifyArchiveMatches($archive, $id, $entry['release']);
-            return PluginPackage::install($archive);
+            // the folder of a plugin from before the plugin system is replaced, see getPlugins()
+            return PluginPackage::install($archive, (bool)$entry['legacy']);
         } finally {
             @unlink($archive);
         }
@@ -432,7 +441,7 @@ final class PluginStore
     }
 
     /**
-     * How mature a release is: stable, rc, beta or alpha - or withdrawn, which no channel admits.
+     * How mature a release is: stable, rc, beta, alpha or dev - or withdrawn, which no channel admits.
      *
      * A catalogue that states no status is taken at its word that the release is stable, unless the
      * version itself says otherwise: 1.2.0-beta1 is not offered as a stable release just because a
@@ -456,6 +465,9 @@ final class PluginStore
             if ($suffix === 'beta' || $suffix === 'b') {
                 return 'beta';
             }
+            if ($suffix === 'dev') {
+                return 'dev';
+            }
             if ($suffix !== 'pl' && $suffix !== 'p') {
                 return 'alpha';
             }
@@ -467,8 +479,8 @@ final class PluginStore
     /**
      * The channel of this installation: how early it is offered plugin releases.
      *
-     * Always **stable**, unless a developer sets **$gPluginStoreChannel** in config.php to rc, beta
-     * or alpha - which, like the catalogue address, only applies while $gDebug is on. Trying
+     * Always **stable**, unless a developer sets **$gPluginStoreChannel** in config.php to rc, beta,
+     * alpha or dev - which, like the catalogue address, only applies while $gDebug is on. Trying
      * pre-releases is something a developer does on a test installation; a production installation
      * must not end up with alpha code because of a line left over from testing.
      * @return string A key of CHANNELS.
