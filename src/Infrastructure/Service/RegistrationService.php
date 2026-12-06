@@ -43,9 +43,7 @@ class RegistrationService
     }
 
     /**
-     * User has clicked the link in his registration email, and now check if it's a valid request
-     * and then confirm his registration. If manual approval is enabled, notify all authorized members
-     * otherwise accept the registration.
+     * Assign a pending registration to an existing contact without a login.
      * @param string $assignUserUUID The UUID of the user to whom the new login should be assigned
      * @param bool $memberOfOrganization True if the user is already a member of the organization, otherwise false.
      * @return array{message: string, forwardUrl: string} Array with message and forward url.
@@ -54,16 +52,58 @@ class RegistrationService
     public function assignRegistration(string $assignUserUUID, bool $memberOfOrganization,
         bool $redirectToRoleAssignment = true): array
     {
-        global $gSettingsManager, $gProfileFields, $gCurrentUser, $gL10n, $gNavigation;
+        global $gSettingsManager, $gProfileFields, $gCurrentUser, $gCurrentOrgId, $gL10n, $gNavigation;
 
-        $user = new User($this->db, $gProfileFields);
-        $user->readDataByUuid($assignUserUUID);
+        if (!$gCurrentUser->isAdministratorRegistration()) {
+            throw new Exception('SYS_NO_RIGHTS');
+        }
 
+        $this->db->startTransaction();
         try {
-            $registrationUser = new UserRegistration($this->db, $gProfileFields);
-            $registrationUser->readDataByUuid($this->registrationUserUUID);
+            // Serialize assignments of the same registration or contact before reading either record.
+            $sql = 'SELECT usr_id FROM ' . TBL_USERS . '
+                     WHERE usr_uuid IN (?, ?)
+                  ORDER BY usr_id
+                       FOR UPDATE';
+            $lockedUsers = $this->db->queryPrepared($sql, array($assignUserUUID, $this->registrationUserUUID));
+            if ($lockedUsers === false || count($lockedUsers->fetchAll(\PDO::FETCH_COLUMN)) !== 2) {
+                throw new Exception('SYS_INVALID_PAGE_VIEW');
+            }
 
-            $this->db->startTransaction();
+            $registrationUser = new UserRegistration($this->db, $gProfileFields);
+            if (!$registrationUser->readDataByUuid($this->registrationUserUUID)
+                || !$registrationUser->isPendingRegistration()
+                || $registrationUser->getValue('usr_login_name', 'database') === ''
+                || $registrationUser->getValue('usr_password', 'database') === '') {
+                throw new Exception('SYS_INVALID_PAGE_VIEW');
+            }
+
+            $user = new User($this->db, $gProfileFields);
+            if (!$user->readDataByUuid($assignUserUUID) || !$user->getValue('usr_valid')
+                || !$gCurrentUser->hasRightEditProfile($user)) {
+                throw new Exception('SYS_NO_RIGHTS');
+            }
+            // Both assignment modes can provision a login, so neither may replace existing credentials.
+            if ($user->getValue('usr_login_name', 'database') !== '') {
+                throw new Exception('SYS_USER_VALID_LOGIN');
+            }
+            // The request selects a mode, but the target's memberships determine whether it is valid.
+            if ($memberOfOrganization !== $user->isMemberOfOrganization()
+                || (!$gCurrentUser->isAdministrator() && $user->isAdministrator())) {
+                throw new Exception('SYS_NO_RIGHTS');
+            }
+
+            // A login is installation-wide and could unlock memberships outside this organization.
+            $sql = 'SELECT mem_usr_id
+                      FROM ' . TBL_MEMBERS . '
+                INNER JOIN ' . TBL_ROLES . ' ON rol_id = mem_rol_id
+                INNER JOIN ' . TBL_CATEGORIES . ' ON cat_id = rol_cat_id
+                     WHERE mem_usr_id = ? AND mem_end > ?
+                       AND (cat_org_id <> ? OR cat_org_id IS NULL)';
+            $otherMemberships = $this->db->queryPrepared($sql, array($user->getValue('usr_id'), DATE_NOW, $gCurrentOrgId));
+            if ($otherMemberships === false || $otherMemberships->fetchColumn() !== false) {
+                throw new Exception('SYS_NO_RIGHTS');
+            }
 
             // adopt the data of the registration user to the existing user account
             $registrationUser->adoptUser($user);
@@ -71,22 +111,26 @@ class RegistrationService
             // first delete the new user set, then update the old one to avoid a
             // duplicate key because of the login name
             $registrationUser->notSendEmail();
-            $registrationUser->delete();
-            $user->save();
+            if (!$registrationUser->delete() || !$user->save() || !$user->invalidateAllOtherLogins()) {
+                throw new Exception('SYS_INVALID_PAGE_VIEW');
+            }
 
             // every new user to the organization will get the default roles for registration
             if (!$memberOfOrganization) {
                 $user->assignDefaultRoles();
             }
             $this->db->endTransaction();
+        } catch (\Throwable $e) {
+            $this->db->rollback();
+            throw $e;
+        }
 
-            // The merge itself has already committed at this point - the mail below is a separate
-            // concern and its own catch block does not undo it, so the semantic event fires whether
-            // or not the mail succeeds.
-            $this->db->registerAfterCommit(function () use ($user) {
-                Hooks::doAction('user_registration_accepted', $user, UserRegistration::ACCEPTED_BY_ASSIGNMENT);
-            });
+        $this->db->registerAfterCommit(function () use ($user) {
+            Hooks::doAction('user_registration_accepted', $user, UserRegistration::ACCEPTED_BY_ASSIGNMENT);
+        });
 
+        // A notification failure happens after the assignment has committed.
+        try {
             if ($gSettingsManager->getBool('system_notifications_enabled')) {
                 // Send mail to the user to confirm the registration or the assignment to the new organization
                 $systemMail = new SystemMail($this->db);
@@ -105,12 +149,6 @@ class RegistrationService
                 // => EXIT
             }
         } catch (Exception $e) {
-            // The exception is normally thrown when the email could not be sent, at which point the
-            // transaction is already committed and the user data only has to be written again. If it
-            // comes from the block above instead, the transaction is still open and must not be
-            // committed, because the changes it holds are only half applied.
-            $this->db->rollback();
-            $user->save();
             return array('message' => $e->getMessage(), 'forwardUrl' => isset($gNavigation) ? $gNavigation->getPreviousUrl() : '');
         }
 

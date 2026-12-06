@@ -145,16 +145,21 @@ class UserRegistration extends User
     /**
      * Method will adopt the profile fields data of this user object to the user object of the parameters.
      * If the system setting **registration_adopt_all_data** is set than all data of the registration process will
-     * be adopted otherwise only username and password will be added to the existing user. The adopted data of the
-     * user will not be saved. That must be done in the calling method because of duplicate **usr_login_name**.
-     * @param User $user Object of the existing user that should be adopted.
+     * be adopted otherwise only username and password will be added to the contact. The calling method
+     * must save the contact after freeing the unique **usr_login_name** of the registration.
+     * @param User $user Contact without a login that should receive the registration data.
      * @throws Exception
      */
     public function adoptUser(User $user)
     {
-        // always adopt login name and password to the destination user
-        $user->setValue('usr_login_name', $this->getValue('usr_login_name'));
-        $user->setPassword($this->getValue('usr_password'), false);
+        if ($user->getValue('usr_login_name', 'database') !== '') {
+            throw new Exception('SYS_USER_VALID_LOGIN');
+        }
+
+        if (!$user->setValue('usr_login_name', $this->getValue('usr_login_name', 'database'))
+            || !$user->setPassword($this->getValue('usr_password', 'database'), false)) {
+            throw new Exception('SYS_INVALID_PAGE_VIEW');
+        }
 
         // adopt all registration fields to the user if this is enabled in the settings
         if ($GLOBALS['gSettingsManager']->getBool('registration_adopt_all_data')) {
@@ -249,6 +254,14 @@ class UserRegistration extends User
     public function notSendEmail()
     {
         $this->sendEmail = false;
+    }
+
+    /**
+     * Check that the loaded user has a pending registration in this organization.
+     */
+    public function isPendingRegistration(): bool
+    {
+        return !$this->getValue('usr_valid') && !$this->tableRegistration->isNewRecord();
     }
 
     /**
