@@ -68,11 +68,10 @@ try {
     // check if user has right to send mail to selected roles and users
     $arrayRoles = array();
     $arrayUsers = array();
-    $receiverString = implode(' | ', $_POST['ecard_recipients']);
     $sqlEmailField = '';
 
-    foreach ($_POST['ecard_recipients'] as $value) {
-        if (str_contains($value, 'groupID')) {
+    foreach ((array)$formValues['ecard_recipients'] as $value) {
+        if (str_starts_with($value, 'groupID: ')) {
             if (Uuid::isValid(substr($value, 9))) {
                 $role_uuid = substr($value, 9);
 
@@ -89,11 +88,8 @@ try {
         }
     }
 
-    if (count($arrayRoles) === 0 && count($arrayUsers) === 0) {
-        $ecardSendResult = false;
-    } else {
-        $ecardSendResult = true;
-    }
+    $ecardSendResult = true;
+    $ecardHtmlData = null;
 
     // object to handle the current message in the database
     $message = new Message($gDb);
@@ -132,6 +128,8 @@ try {
                AND first_name.usd_usf_id = ? -- $gProfileFields->getProperty(\'FIRST_NAME\', \'usf_id\')
              WHERE rol_uuid    IN (' . Database::getQmForValues($arrayRoles) . ')
                AND cat_org_id  = ? -- $gCurrentOrgId
+               AND cat_name_intern <> \'EVENTS\'
+               AND rol_valid   = true
                AND mem_begin  <= ? -- DATE_NOW
                AND mem_end     > ? -- DATE_NOW
                AND usr_valid   = true
@@ -165,7 +163,8 @@ try {
     }
 
     if (count($arrayUsers) > 0) {
-        $sql = 'SELECT DISTINCT first_name.usd_value AS first_name, last_name.usd_value AS last_name, email.usd_value AS email
+        $permittedRoles = array_unique(array_merge($gCurrentUser->getRolesWriteMails(), $gCurrentUser->getRolesViewMemberships()));
+        $sql = 'SELECT DISTINCT usr_uuid, first_name.usd_value AS first_name, last_name.usd_value AS last_name, email.usd_value AS email
               FROM ' . TBL_USERS . '
         INNER JOIN ' . TBL_USER_DATA . ' AS email
                 ON email.usd_usr_id = usr_id
@@ -182,32 +181,49 @@ try {
                AND first_name.usd_usf_id = ? -- $gProfileFields->getProperty(\'FIRST_NAME\', \'usf_id\')
              WHERE usr_uuid  IN (' . Database::getQmForValues($arrayUsers) . ')
                AND usr_valid = true
+               AND EXISTS (
+                       SELECT 1
+                         FROM ' . TBL_MEMBERS . '
+                   INNER JOIN ' . TBL_ROLES . '
+                           ON rol_id = mem_rol_id
+                   INNER JOIN ' . TBL_CATEGORIES . '
+                           ON cat_id = rol_cat_id
+                        WHERE mem_usr_id = usr_id
+                          AND cat_org_id = ? -- $gCurrentOrgId
+                          AND rol_valid  = true
+                          AND mem_begin <= ? -- DATE_NOW
+                          AND mem_end    > ? -- DATE_NOW
+                          AND rol_uuid IN (' . Database::getQmForValues($permittedRoles) . ')
+                   )
           ORDER BY last_name, first_name';
         $queryParams = array_merge(
             array(
                 $gProfileFields->getProperty('LAST_NAME', 'usf_id'),
                 $gProfileFields->getProperty('FIRST_NAME', 'usf_id')
             ),
-            $arrayUsers
+            $arrayUsers,
+            array($gCurrentOrgId, DATE_NOW, DATE_NOW),
+            $permittedRoles
         );
         $usersStatement = $gDb->queryPrepared($sql, $queryParams);
 
+        $sentUsers = array();
         while ($row = $usersStatement->fetch()) {
             if ($ecardSendResult) {
                 // create and send ecard
                 $ecardHtmlData = $funcClass->parseEcardTemplate($imageUrl, $formValues['ecard_message'], $ecardDataToParse, $row['first_name'] . ' ' . $row['last_name'], $row['email']);
                 $ecardSendResult = $funcClass->sendEcard($senderName, $senderEmail, $ecardHtmlData, $row['first_name'], $row['last_name'], $row['email'], $imageServerPath);
+                $sentUsers[$row['usr_uuid']] = true;
             }
         }
 
-        // add roles to message object
-        foreach ($arrayUsers as $userUUID) {
+        foreach (array_keys($sentUsers) as $userUUID) {
             $message->addUserByUUID($userUUID);
         }
     }
 
     // show result
-    if ($ecardSendResult) {
+    if ($ecardSendResult && $ecardHtmlData !== null) {
         $message->addContent($ecardHtmlData);
         $message->save();
 

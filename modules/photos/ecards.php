@@ -160,9 +160,11 @@ try {
     INNER JOIN ' . TBL_CATEGORIES . '
             ON cat_id = rol_cat_id
          WHERE rol_uuid IN (' . Database::getQmForValues($gCurrentUser->getRolesWriteMails()) . ')
+           AND cat_org_id = ? -- $gCurrentOrgId
+           AND rol_valid = true
            AND cat_name_intern <> \'EVENTS\'
       ORDER BY rol_name';
-    $statement = $gDb->queryPrepared($sql, $gCurrentUser->getRolesWriteMails());
+    $statement = $gDb->queryPrepared($sql, array_merge($gCurrentUser->getRolesWriteMails(), array($gCurrentOrgId)));
 
     while ($row = $statement->fetch()) {
         $list[] = array('groupID: ' . $row['rol_uuid'], $row['rol_name'], $gL10n->get('SYS_ROLES'));
@@ -176,6 +178,8 @@ try {
           FROM ' . TBL_MEMBERS . '
     INNER JOIN ' . TBL_ROLES . '
             ON rol_id = mem_rol_id
+    INNER JOIN ' . TBL_CATEGORIES . '
+            ON cat_id = rol_cat_id
     INNER JOIN ' . TBL_USERS . '
             ON usr_id = mem_usr_id
      LEFT JOIN ' . TBL_USER_DATA . ' AS last_name
@@ -185,6 +189,8 @@ try {
             ON first_name.usd_usr_id = usr_id
            AND first_name.usd_usf_id = ? -- $gProfileFields->getProperty(\'FIRST_NAME\', \'usf_id\')
          WHERE usr_valid  = true
+           AND cat_org_id = ? -- $gCurrentOrgId
+           AND rol_valid  = true
            AND mem_begin <= ? -- DATE_NOW
            AND mem_end    > ? -- DATE_NOW
            AND rol_uuid IN (' . Database::getQmForValues($arrayUniqueRoles) . ')
@@ -194,6 +200,7 @@ try {
         array(
             $gProfileFields->getProperty('LAST_NAME', 'usf_id'),
             $gProfileFields->getProperty('FIRST_NAME', 'usf_id'),
+            $gCurrentOrgId,
             DATE_NOW,
             DATE_NOW),
         $arrayUniqueRoles
