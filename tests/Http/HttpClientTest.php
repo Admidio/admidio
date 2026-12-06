@@ -87,6 +87,76 @@ class HttpClientTest extends AdmidioTestCase
         $this->assertSame([], $response['form']);
     }
 
+    /**
+     * Every method that has a body sends the form, whatever the case of the method name
+     *
+     * @param string $method HTTP method as the caller writes it.
+     * @dataProvider methodsWithBody
+     * @testdox The form is sent as body with method $method
+     */
+    public function testFormIsSentAsBodyForEveryMethodWithBody(string $method): void
+    {
+        $form = ['text' => 'Grüße & + = ?', 'filters' => ['first', 'second']];
+        $response = (new HttpClient(self::$url))->request('/echo', $form, $method)->json();
+        $this->assertSame(strtoupper($method), $response['method']);
+        $this->assertSame($form, $response['body']);
+    }
+
+    /**
+     * Methods that send the form as request body
+     *
+     * @return array<string,array{string}> Returns the method names, one per data set.
+     */
+    public static function methodsWithBody(): array
+    {
+        return ['POST' => ['POST'], 'lowercase post' => ['post'], 'PUT' => ['PUT'], 'PATCH' => ['PATCH'], 'DELETE' => ['DELETE']];
+    }
+
+    /**
+     * HEAD returns at once instead of waiting for a body until the request times out
+     *
+     * @testdox HEAD returns the headers without a body
+     */
+    public function testHeadReturnsHeadersWithoutBody(): void
+    {
+        $start = microtime(true);
+        $response = (new HttpClient(self::$url))->request('/echo', [], 'head');
+        $this->assertSame(200, $response->status);
+        $this->assertSame('first, second', $response->header('X-Test-Value'));
+        $this->assertSame('', $response->body);
+        $this->assertLessThan(5, microtime(true) - $start, 'HEAD must not wait for a body.');
+    }
+
+    /**
+     * A form the request cannot carry and an unknown method fail instead of being dropped silently
+     *
+     * @param array<string,string> $form Form fields of the request.
+     * @param string $method HTTP method of the request.
+     * @param string $message Part of the expected exception message.
+     * @dataProvider rejectedRequests
+     * @testdox Requests that would lose data are rejected
+     */
+    public function testRequestsThatWouldLoseDataAreRejected(array $form, string $method, string $message): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage($message);
+        (new HttpClient(self::$url))->request('/echo', $form, $method);
+    }
+
+    /**
+     * Requests the client must refuse
+     *
+     * @return array<string,array{array<string,string>,string,string}> Returns form, method and expected message per data set.
+     */
+    public static function rejectedRequests(): array
+    {
+        return [
+            'GET with a form' => [['a' => '1'], 'GET', 'take their parameters in the path'],
+            'HEAD with a form' => [['a' => '1'], 'HEAD', 'take their parameters in the path'],
+            'unknown method' => [[], 'OPTIONS', 'Unsupported HTTP test method'],
+        ];
+    }
+
     public function testHeadersAreCaseInsensitiveAndDoNotLeakBetweenRequests(): void
     {
         $browser = new HttpClient(self::$url);

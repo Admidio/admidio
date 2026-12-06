@@ -175,8 +175,9 @@ tables were created; remove only that exact private directory after confirming t
 occurred before installation. A pre-existing directory is never removed by a failed setup.
 
 `HttpClientTest` checks the transport against a separate loopback server without installing
-Admidio: redirect handling, cookie isolation, form encoding, method reset, repeated headers and
-external URL rejection. `EnvironmentTest` checks sanitized diagnostics and forces a cleanup
+Admidio: redirect handling, cookie isolation, form encoding, request bodies for every method with
+a body, HEAD requests, method reset, repeated headers, external URL rejection and a server whose
+output exceeds a pipe buffer. `EnvironmentTest` checks sanitized diagnostics and forces a cleanup
 subprocess failure to verify that the installation survives and a subsequent cleanup succeeds.
 It also checks setup failure reporting, recovery in a separate process, and rejection of
 unrelated directories or mismatched database settings.
