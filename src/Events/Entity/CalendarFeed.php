@@ -47,4 +47,13 @@ class CalendarFeed extends Entity
 
         return $expiresTimestamp === false || $expiresTimestamp > time();
     }
+
+    /**
+     * @return array Returns the columns whose value must not be handed to a hook callback.
+     * @see Entity::getSensitiveHookColumns()
+     */
+    public function getSensitiveHookColumns(): array
+    {
+        return array('cfd_token_hash');
+    }
 }

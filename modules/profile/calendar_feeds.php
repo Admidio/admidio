@@ -135,7 +135,7 @@ try {
     );
     $createForm->addInput(
         'cfd_name',
-        $gL10n->get('SYS_CALENDAR_FEED_NAME'),
+        $gL10n->get('SYS_NAME'),
         '',
         array('property' => FormPresenter::FIELD_REQUIRED, 'maxLength' => 255)
     );

@@ -202,7 +202,7 @@
             <label class="form-label" for="adm_calendar_feed_new_url">{$l10n->get('SYS_CALENDAR_FEED_URL')}</label>
             <input type="text" class="form-control copy-container mb-3" id="adm_calendar_feed_new_url" value="{$newFeed.url|escape:'html'}" readonly="readonly" />
 
-            <label class="form-label" for="adm_calendar_feed_new_username">{$l10n->get('SYS_CALENDAR_FEED_USERNAME')}</label>
+            <label class="form-label" for="adm_calendar_feed_new_username">{$l10n->get('SYS_USERNAME')}</label>
             <input type="text" class="form-control copy-container mb-3" id="adm_calendar_feed_new_username" value="{$loginName|escape:'html'}" readonly="readonly" />
         </div>
     {/if}
@@ -234,13 +234,13 @@
             <table class="table table-sm table-striped align-middle">
                 <thead>
                     <tr>
-                        <th>{$l10n->get('SYS_CALENDAR_FEED_NAME')}</th>
+                        <th>{$l10n->get('SYS_NAME')}</th>
                         <th>{$l10n->get('SYS_CALENDAR')}</th>
                         <th>{$l10n->get('SYS_CREATED')}</th>
                         <th>{$l10n->get('SYS_CALENDAR_FEED_LAST_USED')}</th>
                         <th>{$l10n->get('SYS_CALENDAR_FEED_EXPIRES')}</th>
                         <th>{$l10n->get('SYS_CALENDAR_FEED_STATUS')}</th>
-                        <th>{$l10n->get('SYS_CALENDAR_FEED_URL')} / {$l10n->get('SYS_CALENDAR_FEED_USERNAME')}</th>
+                        <th>{$l10n->get('SYS_CALENDAR_FEED_URL')} / {$l10n->get('SYS_USERNAME')}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -261,14 +261,14 @@
                                 {if $feed.last_used_display}
                                     {$feed.last_used_display}
                                 {else}
-                                    {$l10n->get('SYS_CALENDAR_FEED_NEVER')}
+                                    {$l10n->get('SYS_NEVER')}
                                 {/if}
                             </td>
                             <td>
                                 {if $feed.expires_display}
                                     {$feed.expires_display}
                                 {else}
-                                    {$l10n->get('SYS_CALENDAR_FEED_NEVER')}
+                                    {$l10n->get('SYS_NEVER')}
                                 {/if}
                             </td>
                             <td>

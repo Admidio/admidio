@@ -9,7 +9,9 @@
 
 namespace Admidio\Tests\Integration\Events;
 
+use Admidio\Changelog\Service\ChangelogService;
 use Admidio\Events\Service\CalendarFeedService;
+use Admidio\Infrastructure\Entity\Entity;
 use Admidio\Organizations\Entity\Organization;
 use Admidio\Tests\Support\AdmidioTestFixture;
 use Admidio\Tests\Support\DatabaseTestCase;
@@ -230,5 +232,47 @@ class CalendarFeedServiceTest extends DatabaseTestCase
 
         $this->assertNotSame($oldTimestamp, $updatedTimestamp);
         $this->assertNotEmpty($updatedTimestamp);
+    }
+
+    /**
+     * @testdox Calendar feed credentials stay out of the changelog and are redacted in hooks
+     */
+    public function testTokenHashIsExcludedFromChangelogAndHooks(): void
+    {
+        $settings = $GLOBALS['gSettingsManager'];
+        $moduleEnabled = $settings->getBool('changelog_module_enabled');
+        $othersEnabled = $settings->getBool('changelog_table_others');
+        $settings->set('changelog_module_enabled', 1);
+        $settings->set('changelog_table_others', 1);
+        Entity::setLoggingEnabled(true);
+
+        try {
+            $this->assertContains('calendar_feeds', ChangelogService::$noLogTables);
+            $this->assertFalse(ChangelogService::isTableLogged('calendar_feeds'));
+
+            $fixture = $this->getFixture();
+            $orgId = $this->getDefaultOrgId();
+            $user = $this->createMember($fixture, $orgId, 'feeduser9');
+            $service = new CalendarFeedService($this->getDatabase());
+            $lastLogId = (int)$this->getDatabase()
+                ->queryPrepared('SELECT COALESCE(MAX(log_id), 0) FROM ' . TBL_LOG_CHANGES)
+                ->fetchColumn();
+
+            $created = $service->createFeed($orgId, $user['usr_id'], 'No changelog');
+
+            $feedLogCount = (int)$this->getDatabase()
+                ->queryPrepared(
+                    'SELECT COUNT(*) FROM ' . TBL_LOG_CHANGES . ' WHERE log_id > ? AND log_table = ?',
+                    array($lastLogId, 'calendar_feeds')
+                )
+                ->fetchColumn();
+
+            $this->assertSame(0, $feedLogCount);
+            $this->assertContains('cfd_token_hash', $created['feed']->getSensitiveHookColumns());
+        } finally {
+            Entity::setLoggingEnabled(false);
+            $settings->set('changelog_module_enabled', $moduleEnabled ? 1 : 0);
+            $settings->set('changelog_table_others', $othersEnabled ? 1 : 0);
+        }
     }
 }
