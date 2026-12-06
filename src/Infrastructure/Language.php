@@ -702,9 +702,16 @@ class Language
     }
 
     /**
-     * Checks if a given string is a translation-string-id and translate it
-     * @param string $string The string to check for translation
-     * @return string Returns the translated or original string
+     * Translate a stored name or label if it is a translation ID, and return it as plain text.
+     *
+     * The value is a name - of a role, a category, a profile field, a plugin - and the callers use it
+     * as such: they escape it for the page, write it to an export or to the command line, or compare
+     * it with user input. The translations themselves are HTML (an apostrophe is `&rsquo;`), so the
+     * entities are decoded here; the typographic apostrophe stays a typographic apostrophe, so the
+     * text is just as safe where it is printed unescaped.
+     *
+     * @param string $string The stored value: a translation ID such as INS_BOARD, or a name entered by a user, which is returned unchanged.
+     * @return string Returns the translated text as plain text, or the original string
      * @throws Exception
      */
     public static function translateIfTranslationStrId(string $string): string
@@ -712,7 +719,7 @@ class Language
         global $gL10n;
 
         if (self::isTranslationStringId($string)) {
-            return $gL10n->get($string);
+            return html_entity_decode($gL10n->get($string), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         }
 
         return $string;
@@ -727,7 +734,7 @@ class Language
     {
         $candidates = array($text);
         foreach ($textIds as $id) {
-            $translated = html_entity_decode(self::translateIfTranslationStrId($id), ENT_QUOTES, 'UTF-8');
+            $translated = self::translateIfTranslationStrId($id);
             if (StringUtils::strToUpper($translated) === StringUtils::strToUpper($text)) {
                 $candidates[] = $id;
             }
