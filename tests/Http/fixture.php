@@ -42,12 +42,8 @@ require_once dirname(__DIR__) . '/Support/AdmidioTestFixture.php';
 $gDb = new Database($cliDbType, $config['host'], $config['port'], $config['database'], $config['user'], $config['password']);
 if ($action === 'drop') {
     TestDatabaseInitializer::dropTables($gDb, $config, $prefix);
-    $schema = $config['engine'] === 'postgres' ? 'public' : $config['database'];
-    $tables = $gDb->queryPrepared('SELECT table_name FROM information_schema.tables WHERE table_schema = ?', [$schema]);
-    while ($table = $tables->fetch()) {
-        if (str_starts_with($table['table_name'] ?? $table['TABLE_NAME'], $prefix . '_')) {
-            throw new RuntimeException('HTTP fixture tables could not be removed.');
-        }
+    if (TestDatabaseInitializer::tablesWithPrefix($gDb, $config, $prefix, false) !== []) {
+        throw new RuntimeException('HTTP fixture tables could not be removed.');
     }
     exit;
 }
