@@ -1018,8 +1018,8 @@ class PluginsPresenter extends PagePresenter
      * The translated message for a structural manifest problem (Plugin::$error set).
      *
      * Plugin::$errorCode names which of a small, stable set of structural problems it is; anything
-     * else - an invalid JSON manifest, a missing entry file, a missing version, an unsafe autoload
-     * mapping - shares one generic translated wrapper around the English detail, the same pattern
+     * else - an invalid JSON manifest, a missing version, an unsafe autoload mapping - shares one
+     * generic translated wrapper around the English detail, the same pattern
      * SYS_PLUGIN_PACKAGE_BROKEN_MANIFEST already uses for the equivalent problem in an uploaded
      * archive.
      * @param Plugin $plugin A plugin with $plugin->error !== null.

@@ -2,6 +2,7 @@
 namespace Admidio\UI\Presenter;
 
 use Admidio\Infrastructure\Exception;
+use Admidio\Infrastructure\Service\RegistrationService;
 use Admidio\Infrastructure\Utils\SecurityUtils;
 use Admidio\Users\Entity\User;
 
@@ -96,11 +97,12 @@ class ContactsPresenter extends PagePresenter
             );
         }
 
+        $registrationService = $assignRegistration ? new RegistrationService($gDb, $userUuid) : null;
+
         foreach ($similarUserIDs as $similarUserID) {
             $similarUser = new User($gDb, $gProfileFields, $similarUserID);
 
-            $button = array();
-            $templateRow = array();
+            $templateRow = array('buttons' => array());
             $templateRow['data'] = $similarUser->getProfileFieldsData();
             $templateRow['profileUrl'] = SecurityUtils::encodeUrl(ADMIDIO_URL. FOLDER_MODULES.'/profile/profile.php', array('user_uuid' => $similarUser->getValue('usr_uuid')));
 
@@ -110,50 +112,58 @@ class ContactsPresenter extends PagePresenter
                 $templateRow['emailUrl'] = 'mailto:'.$similarUser->getValue('EMAIL');
             }
 
-            if ($similarUser->isMemberOfOrganization()) {
-                // show links to assign a new registration.
-                // If not in registration mode than nothing is to do if the user already exists.
-                if($assignRegistration) {
-                    // found user is member of this organization
-                    if ($similarUser->getValue('usr_login_name') !== '') {
-                        // Login data already exists -> Send login data again
-                        $button['description'] = $gL10n->get('SYS_USER_VALID_LOGIN') . '<br />' . $gL10n->get('SYS_REMINDER_SEND_LOGIN');
-                        $button['label'] = $gL10n->get('SYS_SEND_LOGIN_INFORMATION');
-                        $button['icon'] = 'bi-key-fill';
-                        $button['url'] = SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/registration.php', array('user_uuid' => $userUuid, 'user_uuid_assigned' => $similarUser->getValue('usr_uuid'), 'mode' => 'send_login'));
-                    } else {
-                        // Login data are NOT available -> assign them now
-                        $button['description'] = $gL10n->get('SYS_CONTACT_NO_VALID_LOGIN');
-                        $button['label'] = $gL10n->get('SYS_ASSIGN_LOGIN_INFORMATION');
-                        $button['icon'] = 'bi-person-check-fill';
-                        $button['url'] = SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/registration.php', array('user_uuid' => $userUuid, 'user_uuid_assigned' => $similarUser->getValue('usr_uuid'), 'mode' => 'assign_member'));
-                    }
-                    $button['csrfToken'] = $gCurrentSession->getCsrfToken();
+            $isMember = $similarUser->isMemberOfOrganization();
+            $hasLogin = $similarUser->getValue('usr_login_name', 'database') !== '';
+            $similarUserUuid = $similarUser->getValue('usr_uuid');
+
+            if ($registrationService === null) {
+                if (!$isMember) {
+                    $templateRow['buttons'][] = array(
+                        'url' => SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/profile/roles.php', array('user_uuid' => $similarUserUuid, 'new_user' => false)),
+                        'description' => $gL10n->get('SYS_USER_NO_MEMBERSHIP', array($gCurrentOrganization->getValue('org_shortname'))),
+                        'label' => $gL10n->get('SYS_ASSIGN_MEMBERSHIP'),
+                        'icon' => 'bi-person-check-fill',
+                        'csrfToken' => $gCurrentSession->getCsrfToken()
+                    );
+                }
+            } elseif (!$hasLogin) {
+                if ($registrationService->canAssignLogin($similarUser)) {
+                    $templateRow['buttons'][] = array(
+                        'url' => SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/registration.php', array('user_uuid' => $userUuid, 'user_uuid_assigned' => $similarUserUuid, 'mode' => $isMember ? 'assign_member' : 'assign_user')),
+                        'description' => $isMember
+                            ? $gL10n->get('SYS_CONTACT_NO_VALID_LOGIN')
+                            : $gL10n->get('SYS_USER_NO_MEMBERSHIP_NO_LOGIN', array($gCurrentOrganization->getValue('org_longname'))),
+                        'label' => $gL10n->get($isMember ? 'SYS_ASSIGN_LOGIN_INFORMATION' : 'SYS_ASSIGN_MEMBERSHIP'),
+                        'icon' => 'bi-person-check-fill',
+                        'csrfToken' => $gCurrentSession->getCsrfToken()
+                    );
                 }
             } else {
-                // found user is NOT a member of this organization yet
-                $button['label'] = $gL10n->get('SYS_ASSIGN_MEMBERSHIP');
-                $button['icon'] = 'bi-person-check-fill';
-                $button['csrfToken'] = $gCurrentSession->getCsrfToken();
+                if ($gCurrentUser->isAdministratorRoles()) {
+                    $templateRow['buttons'][] = array(
+                        'url' => SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/profile/roles.php', array('user_uuid' => $similarUserUuid, 'registration_uuid' => $userUuid)),
+                        'description' => $isMember
+                            ? $gL10n->get('SYS_USER_VALID_LOGIN')
+                            : $gL10n->get('SYS_USER_NO_MEMBERSHIP', array($gCurrentOrganization->getValue('org_shortname'))),
+                        'label' => $gL10n->get($isMember ? 'SYS_CONFIRM_REGISTRATION' : 'SYS_ASSIGN_MEMBERSHIP'),
+                        'icon' => 'bi-person-check-fill',
+                        'csrfToken' => $gCurrentSession->getCsrfToken()
+                    );
+                }
 
-                if($assignRegistration) {
-                    $button['url'] = SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/registration.php', array('user_uuid' => $userUuid, 'user_uuid_assigned' => $similarUser->getValue('usr_uuid'), 'mode' => 'assign_user'));
-
-                    if ($similarUser->getValue('usr_login_name') !== '') {
-                        // Login data are already available
-                        $button['description'] = $gL10n->get('SYS_USER_NO_MEMBERSHIP_LOGIN', array($gCurrentOrganization->getValue('org_longname')));
-                    } else {
-                        // NO login data available
-                        $button['description'] = $gL10n->get('SYS_USER_NO_MEMBERSHIP_NO_LOGIN', array($gCurrentOrganization->getValue('org_longname')));
-                    }
-                } else {
-                    $button['url'] = SecurityUtils::encodeUrl(ADMIDIO_URL.FOLDER_MODULES.'/profile/roles.php', array('user_uuid' => $similarUser->getValue('usr_uuid'), 'new_user' => false));
-                    $button['description'] = $gL10n->get('SYS_USER_NO_MEMBERSHIP', array($gCurrentOrganization->getValue('org_shortname')));
+                if ($isMember && $registrationService->canSendLogin($similarUser)) {
+                    $templateRow['buttons'][] = array(
+                        'url' => SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/registration.php', array('user_uuid' => $userUuid, 'user_uuid_assigned' => $similarUserUuid, 'mode' => 'send_login')),
+                        'description' => $gL10n->get('SYS_USER_VALID_LOGIN') . '<br />' . $gL10n->get('SYS_REMINDER_SEND_LOGIN'),
+                        'label' => $gL10n->get('SYS_SEND_LOGIN_INFORMATION'),
+                        'icon' => 'bi-key-fill',
+                        'csrfToken' => $gCurrentSession->getCsrfToken()
+                    );
                 }
             }
 
-            if (count($button) > 0) {
-                $templateRow['button'] = $button;
+            if ($assignRegistration && count($templateRow['buttons']) === 0) {
+                $templateRow['actionUnavailable'] = $gL10n->get('SYS_NO_RIGHTS');
             }
 
             $templateData[] = $templateRow;

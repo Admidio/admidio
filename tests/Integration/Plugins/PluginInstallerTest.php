@@ -129,6 +129,8 @@ class PluginInstallerTest extends FilesystemTestCase
 
         // the entry file of the fixture registers this filter every time it is included
         Hooks::reset('hello_greeting');
+        Hooks::reset('plugin_enabled');
+        Hooks::reset('plugin_disabled');
 
         // what the commands collected: the warnings and the session reload they asked for
         (new ReflectionMethod(CliApplication::class, 'resetJsonApiState'))->invoke(null, false);
@@ -1411,6 +1413,180 @@ class PluginInstallerTest extends FilesystemTestCase
         $this->assertSame((int)$this->component()['com_id'], (int)$entry['men_com_id']);
         $this->assertSame('My greeting', $entry['men_name']);
         $this->assertSame('/plugins/' . self::PLUGIN_ID . '/modules/index.php', $entry['men_url']);
+    }
+
+    /**
+     * Test that the menu entries of a plugin that no longer has modules/index.php are removed,
+     * while an entry an administrator pointed somewhere else stays
+     *
+     * @testdox An update that drops modules/index.php removes the menu entries that led to the plugin
+     */
+    public function testUpdateWithoutIndexPageRemovesTheOwnMenuEntries(): void
+    {
+        PluginInstaller::enable($this->plugin());
+        $componentId = (int)$this->component()['com_id'];
+        $this->assertNotSame(array(), $this->menuEntry(), 'The plugin did not get a menu entry.');
+
+        $entryFileId = $this->createPluginMenuEntry($componentId, '/plugins/' . self::PLUGIN_ID . '/plugin.php');
+        $customId = $this->createPluginMenuEntry($componentId, '/modules/announcements/announcements.php');
+
+        unlink($this->pluginsPath . '/' . self::PLUGIN_ID . '/modules/index.php');
+        $this->writeManifestVersion('1.3.0');
+        $plugin = $this->plugin();
+        $this->assertFalse($plugin->hasIndexPage());
+
+        PluginInstaller::update($plugin);
+
+        $this->assertSame(array(), $this->menuEntry(), 'The entry that led to modules/index.php is still there.');
+        $remaining = $this->getDatabase()
+            ->queryPrepared('SELECT men_id FROM ' . TBL_MENU . ' WHERE men_com_id = ?', array($componentId))
+            ->fetchAll(\PDO::FETCH_COLUMN);
+        $this->assertNotContains($entryFileId, array_map('intval', $remaining), 'The entry that led to plugin.php is still there.');
+        $this->assertSame(array($customId), array_map('intval', $remaining), 'An entry pointed elsewhere was removed.');
+    }
+
+    /**
+     * Create a menu entry below "Extensions" that belongs to the component of a plugin.
+     * @param int $componentId ID of the component of the plugin the entry belongs to.
+     * @param string $url The URL the entry stores, relative to the Admidio root.
+     * @return int The ID of the new menu entry.
+     * @throws Exception
+     */
+    private function createPluginMenuEntry(int $componentId, string $url): int
+    {
+        $entry = new MenuEntry($this->getDatabase());
+        $entry->setValue('men_men_id_parent', self::EXTENSIONS_NODE_ID);
+        $entry->setValue('men_com_id', $componentId);
+        $entry->setValue('men_name', 'Entry for ' . $url);
+        $entry->setValue('men_url', $url);
+        $entry->save();
+
+        return (int)$entry->getValue('men_id');
+    }
+
+    /**
+     * Test that the menu entries install.php creates with the ID of the plugin as prefix are linked
+     * to the plugin, and removed together with it, while the plugin still gets its own entry
+     *
+     * @testdox Menu entries install.php names after the plugin are linked to it and removed with it
+     */
+    public function testInstallLinksTheMenuEntriesInstallPhpCreated(): void
+    {
+        $this->writeLifecycleFile('install.php', <<<'PHP'
+            <?php
+            if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
+                exit('This page may not be called directly!');
+            }
+
+            global $gDb;
+
+            $entry = new \Admidio\Menu\Entity\MenuEntry($gDb);
+            $entry->setValue('men_men_id_parent', 3);
+            $entry->setValue('men_name', 'Hello list');
+            $entry->setValue('men_url', '/plugins/hello/modules/list.php');
+            $entry->save();
+            $entry->readDataById((int)$entry->getValue('men_id'));
+            $entry->setValue('men_name_intern', 'hello-list');
+            $entry->save();
+            PHP);
+
+        // an entry of another plugin whose ID merely starts with the same letters
+        $foreign = new MenuEntry($this->getDatabase());
+        $foreign->setValue('men_men_id_parent', self::EXTENSIONS_NODE_ID);
+        $foreign->setValue('men_name', 'Hello world list');
+        $foreign->setValue('men_url', '/plugins/helloworld/modules/index.php');
+        $foreign->save();
+        $foreign->readDataById((int)$foreign->getValue('men_id'));
+        $foreign->setValue('men_name_intern', 'helloworld-list');
+        $foreign->save();
+
+        // and one of a plugin whose ID continues "hello-", which is that plugin's and not this one's
+        FileSystemUtils::createDirectoryIfNotExists($this->pluginsPath . '/hello-extra');
+        PluginRegistry::reset();
+        $continued = new MenuEntry($this->getDatabase());
+        $continued->setValue('men_men_id_parent', self::EXTENSIONS_NODE_ID);
+        $continued->setValue('men_name', 'Hello extra list');
+        $continued->setValue('men_url', '/plugins/hello-extra/modules/index.php');
+        $continued->save();
+        $continued->readDataById((int)$continued->getValue('men_id'));
+        $continued->setValue('men_name_intern', 'hello-extra-list');
+        $continued->save();
+
+        PluginInstaller::enable($this->plugin());
+        $componentId = (int)$this->component()['com_id'];
+
+        $this->assertSame($componentId, (int)$this->menuEntry('hello-list')['men_com_id'], 'The entry of install.php was not linked.');
+        $this->assertSame($componentId, (int)$this->menuEntry()['men_com_id'], 'The plugin did not get its own entry.');
+        $this->assertSame(0, (int)$this->menuEntry('helloworld-list')['men_com_id'], 'The entry of another plugin was linked.');
+        $this->assertSame(0, (int)$this->menuEntry('hello-extra-list')['men_com_id'], 'The entry of the plugin "hello-extra" was linked.');
+
+        $this->assertTrue(PluginInstaller::remove($this->plugin()));
+
+        $this->assertSame(array(), $this->menuEntry('hello-list'), 'The entry of install.php outlived the plugin.');
+        $this->assertNotSame(array(), $this->menuEntry('helloworld-list'), 'The entry of another plugin was removed.');
+        $this->assertNotSame(array(), $this->menuEntry('hello-extra-list'), 'The entry of the plugin "hello-extra" was removed.');
+    }
+
+    /**
+     * Test that enabling and disabling announce a change of the state, and only a change
+     *
+     * The plugin is installed in an earlier request, so it is not loaded when it is enabled: it has
+     * to be loaded before the action, or it could not receive it about itself.
+     *
+     * @testdox Enabling and disabling a plugin fire plugin_enabled and plugin_disabled once per change
+     */
+    public function testEnableAndDisableAnnounceTheChange(): void
+    {
+        global $gCurrentOrgId;
+
+        $plugin = $this->plugin();
+        PluginInstaller::install($plugin);
+        PluginLoader::reset();
+
+        $calls = array();
+        foreach (array('plugin_enabled', 'plugin_disabled') as $action) {
+            Hooks::addAction($action, static function (Plugin $changed) use ($action, &$calls, $gCurrentOrgId): void {
+                $calls[] = array($action, $changed->id, PluginLoader::isLoaded($changed->id),
+                    PluginRegistry::isEnabled($changed->id), (int)$gCurrentOrgId);
+            });
+        }
+
+        PluginInstaller::enable($plugin);
+        PluginInstaller::enable($plugin);
+        PluginInstaller::disable($plugin);
+        PluginInstaller::disable($plugin);
+
+        $this->assertSame(array(
+            array('plugin_enabled', self::PLUGIN_ID, true, true, (int)$gCurrentOrgId),
+            array('plugin_disabled', self::PLUGIN_ID, true, false, (int)$gCurrentOrgId)
+        ), $calls);
+    }
+
+    /**
+     * Test that a callback of plugin_enabled that throws refuses the change
+     *
+     * @testdox A plugin_enabled callback that throws leaves the plugin disabled
+     */
+    public function testAPluginEnabledCallbackThatThrowsLeavesThePluginDisabled(): void
+    {
+        global $gCurrentOrgId;
+
+        $plugin = $this->plugin();
+        Hooks::addAction('plugin_enabled', static function (): void {
+            throw new RuntimeException('The organization cannot be prepared.');
+        });
+
+        try {
+            PluginInstaller::enable($plugin);
+            $this->fail('The throwing callback was expected to refuse enabling the plugin.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('The organization cannot be prepared.', $exception->getMessage());
+        }
+
+        // the installation stays, only the decision of the organization is taken back
+        $this->assertTrue(PluginRegistry::isInstalled(self::PLUGIN_ID));
+        $this->assertFalse(PluginRegistry::isEnabled(self::PLUGIN_ID));
+        $this->assertSame('0', $this->preferences((int)$gCurrentOrgId, $plugin)[$plugin->getEnabledSettingName()]);
     }
 
     /**

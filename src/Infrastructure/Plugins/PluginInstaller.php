@@ -11,6 +11,7 @@ use Admidio\Infrastructure\Utils\FileSystemUtils;
 use Admidio\Menu\Entity\MenuEntry;
 use Admidio\Preferences\Service\PreferencesService;
 use RuntimeException;
+use Throwable;
 
 /**
  * The lifecycle of a plugin: install, update, uninstall, enable and disable.
@@ -61,15 +62,22 @@ final class PluginInstaller
      * the plugin has no component record, so a failed installation is started over from
      * install.sql: what an earlier attempt left behind has to be expected by both of them.
      *
+     * Admidio only creates the menu entry that leads to modules/index.php. A plugin that wants
+     * entries for other pages creates them in install.php, with an internal name that starts with
+     * its ID and a hyphen, e.g. **my-plugin-list**. The script runs before the component record
+     * exists, so the installation links those entries to the plugin afterwards - see
+     * linkOwnMenuEntries(). From then on they are shown only where the plugin is enabled and are
+     * removed together with it.
+     *
      * An installation whose update scripts fail keeps its component record at the last step that
      * ran: the plugin then waits for its update, and update() resumes from that step and completes
      * the installation. Starting over would run install.sql on the tables it already created.
      * @param Plugin $plugin
      * @param bool $addMenuEntry Whether the plugin should get a menu entry below "Extensions". A
-     *                           plugin without a page, and one whose manifest says "menu": false,
-     *                           never gets one - see Plugin::wantsMenuEntry(). Neither does a plugin
-     *                           whose update scripts took over an entry of an earlier version by
-     *                           giving it the component of the plugin.
+     *                           plugin without modules/index.php, and one whose manifest says
+     *                           "menu": false, never gets one - see Plugin::wantsMenuEntry(). Neither
+     *                           does a plugin whose update scripts took over an entry of an earlier
+     *                           version by giving it the component of the plugin.
      * @param bool $takeOver Whether the plugin takes over the data of a version from before the
      *                       plugin system, which only its update scripts know how to convert.
      * @return void
@@ -145,6 +153,12 @@ final class PluginInstaller
             }
         }
 
+        /*
+         * Only now: hasMenuEntry() above has to see the plugin without the entries of install.php,
+         * or a plugin that brings an entry of its own would never get the one to modules/index.php.
+         */
+        self::linkOwnMenuEntries($plugin, $componentId);
+
         LegacyConfig::discardImportedCarriedFile($plugin->id);
     }
 
@@ -154,7 +168,8 @@ final class PluginInstaller
      * A run that failed before resumes from the step it reached. If that run was the one of an
      * installation, the plugin has no menu entry yet, and gets it now - unless its update scripts
      * took one over. Only a failed earlier update of a plugin whose entry an administrator deleted
-     * gets the entry back as well.
+     * gets the entry back as well. Entries of its own that the plugin created in install.php or in
+     * an update step are linked to it, as in install().
      * @param Plugin $plugin
      * @return void
      * @throws Exception
@@ -184,6 +199,9 @@ final class PluginInstaller
         } else {
             self::updateMenuEntries($plugin, $componentId);
         }
+
+        // after the entry above, for the same reason as in install()
+        self::linkOwnMenuEntries($plugin, $componentId);
 
         LegacyConfig::discardImportedCarriedFile($plugin->id);
     }
@@ -417,13 +435,18 @@ final class PluginInstaller
      * has any reason to think about: to them a plugin on disk is available and one they switched on
      * is enabled. So the first organization that enables a plugin is what installs it, and every
      * organization after that only flips its own preference.
-     * @param Plugin $plugin
+     *
+     * A plugin that was not enabled in the current organization before gets the action
+     * **plugin_enabled**, see announceStateChange(), for what it has to prepare per organization.
+     * @param Plugin $plugin The plugin to enable in the current organization.
      * @return void
      * @throws Exception
      */
     public static function enable(Plugin $plugin): void
     {
         global $gSettingsManager, $gCurrentSession;
+
+        $wasEnabled = PluginRegistry::isEnabled($plugin->id);
 
         if (!PluginRegistry::isInstalled($plugin->id)) {
             self::install($plugin);
@@ -441,6 +464,10 @@ final class PluginInstaller
 
         $gSettingsManager->set($plugin->getEnabledSettingName(), '1');
 
+        if (!$wasEnabled) {
+            self::announceStateChange($plugin, 'plugin_enabled', '0');
+        }
+
         if (isset($gCurrentSession)) {
             /*
              * Component::isVisible() decides the menu entry of a plugin (and whether its pages may
@@ -457,7 +484,11 @@ final class PluginInstaller
     /**
      * Disable a plugin for the current organization. It keeps its files, its data and every setting
      * it has; only the decision whether it is loaded changes.
-     * @param Plugin $plugin
+     *
+     * A plugin that was enabled in the current organization before gets the action
+     * **plugin_disabled**, see announceStateChange(), for what it set up per organization and wants
+     * to undo, such as a scheduled task. Its data has to stay: the plugin may be enabled again.
+     * @param Plugin $plugin The plugin to disable in the current organization.
      * @return void
      * @throws Exception
      */
@@ -469,12 +500,60 @@ final class PluginInstaller
             throw new Exception('SYS_PLUGIN_NOT_INSTALLED', array($plugin->id));
         }
 
+        $wasEnabled = PluginRegistry::isEnabled($plugin->id);
+
         $gSettingsManager->set($plugin->getEnabledSettingName(), '0');
+
+        if ($wasEnabled) {
+            self::announceStateChange($plugin, 'plugin_disabled', '1');
+        }
 
         if (isset($gCurrentSession)) {
             // See enable(): the menu entry (and the block on opening the plugin's pages) is decided
             // from this preference, and every active session's cached copy of it needs to catch up.
             $gCurrentSession->reloadAllSessions();
+        }
+    }
+
+    /**
+     * Tell the plugins that a plugin was enabled or disabled in the current organization.
+     *
+     * The action is passed the plugin, and the current organization is the one whose state changed;
+     * a callback therefore checks the ID of the plugin:
+     * ```
+     * Hooks::addAction('plugin_enabled', function (Plugin $plugin): void {
+     *     if ($plugin->id === 'my-plugin') {
+     *         // prepare what the plugin needs in the current organization
+     *     }
+     * });
+     * ```
+     * A plugin that is enabled has to receive the action about itself, so it is loaded first if
+     * this request did not load it - unless it is kept out after a crash or waits for its update:
+     * its code may not run then, and it does not receive the action.
+     *
+     * The action is dispatched with doAction(), so a callback that throws refuses the change: the
+     * preference gets its earlier value back and the exception reaches the caller.
+     * @param Plugin $plugin The plugin whose state changed.
+     * @param string $action **plugin_enabled** or **plugin_disabled**.
+     * @param string $previousValue The value the enabling preference had before, restored when a
+     *                              callback refuses the change.
+     * @return void
+     * @throws Exception
+     */
+    private static function announceStateChange(Plugin $plugin, string $action, string $previousValue): void
+    {
+        global $gSettingsManager;
+
+        try {
+            if (!PluginLoader::isLoaded($plugin->id) && !isset(PluginRegistry::getExcluded()[$plugin->id])
+                && !PluginRegistry::isUpdatePending($plugin)) {
+                PluginLoader::load($plugin);
+            }
+
+            Hooks::doAction($action, $plugin);
+        } catch (Throwable $exception) {
+            $gSettingsManager->set($plugin->getEnabledSettingName(), $previousValue);
+            throw $exception;
         }
     }
 
@@ -740,8 +819,13 @@ final class PluginInstaller
      * Whether the pages of a plugin are published below modules/ is an installation decision that
      * can change, so the stored URL is refreshed whenever the pages are written again. An entry an
      * administrator pointed somewhere else on purpose is left alone.
-     * @param Plugin $plugin
-     * @param int $componentId
+     *
+     * A plugin without modules/index.php has no page a menu entry could lead to. Its entries that
+     * still point at one of its own URLs - the entry file older versions stored, or an index.php a
+     * later version dropped - are removed instead, because they would only lead to an error.
+     * @param Plugin $plugin The plugin whose menu entries are brought in line with its current pages.
+     * @param int $componentId ID of the component of the plugin, which identifies its menu entries.
+     *                         Nothing is done for 0, i.e. a plugin that is not installed.
      * @return void
      * @throws Exception
      */
@@ -753,8 +837,10 @@ final class PluginInstaller
             return;
         }
 
-        $url = self::getMenuUrl($plugin);
+        $hasIndexPage = $plugin->hasIndexPage();
+        $url = $hasIndexPage ? self::getMenuUrl($plugin) : '';
         $ownUrls = array(
+            // The menu URL older versions stored for a plugin without modules/index.php.
             FOLDER_PLUGINS . '/' . $plugin->id . '/' . Plugin::ENTRY_FILE,
             FOLDER_PLUGINS . '/' . $plugin->id . '/' . Plugin::DIR_PAGES . '/index.php',
             FOLDER_MODULES . '/' . $plugin->id . '/index.php'
@@ -764,10 +850,72 @@ final class PluginInstaller
 
         while ($menuId = $statement->fetchColumn()) {
             $menuEntry = new MenuEntry($gDb, (int)$menuId);
-            if (in_array((string)$menuEntry->getValue('men_url'), $ownUrls, true)) {
+            if (!in_array((string)$menuEntry->getValue('men_url'), $ownUrls, true)) {
+                continue;
+            }
+
+            if ($hasIndexPage) {
                 $menuEntry->setValue('men_url', $url);
                 $menuEntry->save();
+            } else {
+                // deleted through the entity, so that the deletion reaches the changelog
+                $menuEntry->delete();
             }
+        }
+    }
+
+    /**
+     * Give the menu entries a plugin created itself the component of the plugin.
+     *
+     * db_scripts/install.php runs before the component record exists, so an entry it creates cannot
+     * name the component yet. Such an entry is recognized by its internal name, which starts with
+     * the ID of the plugin and a hyphen, e.g. **my-plugin-list**, and only an entry that belongs to
+     * no component yet is taken. Once linked, the entry is shown only in organizations that enabled
+     * the plugin and is removed together with the plugin, see removeMenuEntries().
+     *
+     * The name is compared in PHP and not with LIKE, because the underscore a plugin ID may contain
+     * is a wildcard there, and case-insensitively, as MenuEntry treats internal names. An ID may
+     * contain hyphens itself, so an entry that is named after another plugin whose ID continues
+     * the one of this plugin - **my-plugin-extra-list** of the plugin **my-plugin-extra** - is
+     * left to that plugin.
+     * @param Plugin $plugin The plugin whose own menu entries are linked; its ID is the prefix of
+     *                       their internal names.
+     * @param int $componentId ID of the component of the plugin that the entries are linked to.
+     * @return void
+     * @throws Exception
+     */
+    private static function linkOwnMenuEntries(Plugin $plugin, int $componentId): void
+    {
+        global $gDb;
+
+        $prefix = strtoupper($plugin->id . '-');
+        $otherPrefixes = array();
+        foreach (array_keys(PluginRegistry::all()) as $id) {
+            $otherPrefix = strtoupper($id . '-');
+            if ($otherPrefix !== $prefix && str_starts_with($otherPrefix, $prefix)) {
+                $otherPrefixes[] = $otherPrefix;
+            }
+        }
+
+        $statement = $gDb->queryPrepared(
+            'SELECT men_id, men_name_intern FROM ' . TBL_MENU . ' WHERE men_com_id IS NULL OR men_com_id = 0'
+        );
+
+        foreach ($statement->fetchAll() as $row) {
+            $name = strtoupper((string)$row['men_name_intern']);
+            if (!str_starts_with($name, $prefix)) {
+                continue;
+            }
+            foreach ($otherPrefixes as $otherPrefix) {
+                if (str_starts_with($name, $otherPrefix)) {
+                    continue 2;
+                }
+            }
+
+            // saved through the entity, so that the change reaches the changelog
+            $menuEntry = new MenuEntry($gDb, (int)$row['men_id']);
+            $menuEntry->setValue('men_com_id', $componentId);
+            $menuEntry->save();
         }
     }
 

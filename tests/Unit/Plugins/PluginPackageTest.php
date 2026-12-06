@@ -20,7 +20,7 @@ use ZipArchive;
 final class PluginPackageTest extends PluginTestCase
 {
     /**
-     * The two files every plugin has, so that a case only has to name what it is actually about.
+     * The content of an entry file, for the cases whose archive contains one.
      */
     private const ENTRY = "<?php\n";
 
@@ -246,16 +246,17 @@ final class PluginPackageTest extends PluginTestCase
     }
 
     /**
-     * @testdox An archive without an entry file is refused
+     * @testdox An archive without an entry file is installed, because the manifest is the only required file
      */
-    public function testArchiveWithoutAnEntryFileIsRefused(): void
+    public function testArchiveWithoutAnEntryFileIsInstalled(): void
     {
-        $this->expectExceptionMessage('SYS_PLUGIN_PACKAGE_NO_ENTRY_FILE');
-
-        PluginPackage::install($this->archive(array(
+        $this->assertSame('hello-store', PluginPackage::install($this->archive(array(
             'hello-store/plugin.json' => '{"name": "Hello store", "version": "1.0.0"}',
-            'hello-store/readme.txt' => 'a manifest alone is not a plugin'
-        )));
+            'hello-store/languages/en.xml' => '<?xml version="1.0" encoding="UTF-8"?><resources/>'
+        ))));
+
+        $this->assertFileExists($this->pluginsPath . '/hello-store/plugin.json');
+        $this->assertFileDoesNotExist($this->pluginsPath . '/hello-store/plugin.php');
     }
 
     /**
@@ -391,19 +392,6 @@ final class PluginPackageTest extends PluginTestCase
         $this->assertDirectoryDoesNotExist($this->pluginsPath . '/hello-store/__MACOSX');
         $this->assertFileDoesNotExist($this->pluginsPath . '/plugin.php');
         $this->assertDirectoryDoesNotExist($this->pluginsPath . '/src');
-    }
-
-    /**
-     * @testdox An archive without a plugin folder still needs the entry file at its top level
-     */
-    public function testArchiveWithoutAFolderNeedsTheEntryFile(): void
-    {
-        $this->expectExceptionMessage('SYS_PLUGIN_PACKAGE_NO_ENTRY_FILE');
-
-        PluginPackage::install($this->archive(array(
-            'plugin.json' => '{"id": "hello-store", "name": "Hello store", "version": "1.0.0"}',
-            'hello-store/plugin.php' => self::ENTRY
-        )));
     }
 
     /**

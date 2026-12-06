@@ -15,8 +15,8 @@ use ZipArchive;
  * (**repository-1.2.0/**) installable as it is.
  *
  * An archive may also hold the contents of the plugin folder without the folder itself, as a ZIP
- * tool makes it from the selected files. Then plugin.json and plugin.php are at its top level, and
- * the manifest has to state the ID, as there is no folder to take it from.
+ * tool makes it from the selected files. Then plugin.json is at its top level, and the manifest
+ * has to state the ID, as there is no folder to take it from.
  *
  * Everything an archive contains is written by somebody the installation does not know, so it is
  * checked before a single byte of it reaches the plugins directory. The archive is read twice: once
@@ -293,7 +293,8 @@ final class PluginPackage
 
     /**
      * Walk every entry of an opened archive and decide whether it may be extracted.
-     * @param ZipArchive $archive
+     * @param ZipArchive $archive The opened plugin archive whose entries are checked. It is only read;
+     *                             the caller closes it.
      * @return array{id:string,root:string,entries:array<int,string>}
      * @throws Exception
      */
@@ -317,7 +318,6 @@ final class PluginPackage
         $prefix = '';
         $extracted = 0;
         $manifestSize = null;
-        $hasEntryFile = false;
         $entries = array();
 
         for ($index = 0; $index < $archive->numFiles; ++$index) {
@@ -361,10 +361,6 @@ final class PluginPackage
                 $manifestSize = (int)$entry['size'];
             }
 
-            if ($name === $prefix . Plugin::ENTRY_FILE) {
-                $hasEntryFile = true;
-            }
-
             $entries[] = (string)$entry['name'];
         }
 
@@ -374,10 +370,6 @@ final class PluginPackage
 
         if ($manifestSize === null) {
             throw new Exception('SYS_PLUGIN_PACKAGE_NO_MANIFEST', array(Plugin::MANIFEST_FILE));
-        }
-
-        if (!$hasEntryFile) {
-            throw new Exception('SYS_PLUGIN_PACKAGE_NO_ENTRY_FILE', array(Plugin::ENTRY_FILE));
         }
 
         $declared = null;
