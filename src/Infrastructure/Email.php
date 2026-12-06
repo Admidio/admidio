@@ -480,6 +480,15 @@ class Email extends PHPMailer
     }
 
     /**
+     * Return whether the mail is sent as HTML.
+     * @return bool
+     */
+    public function isHtmlMail(): bool
+    {
+        return $this->emSendAsHTML;
+    }
+
+    /**
      * Set a flag that all recipients will be separately listed in the copy of the mail to the sender.
      */
     public function setListRecipientsFlag(): void
