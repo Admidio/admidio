@@ -32,18 +32,33 @@ class PluginMenuUrlUpdateTest extends DatabaseTestCase
         $this->runStep('update_5_1.xml', '40');
         $this->assertSame($expectedUrl, $this->urlOf($menuId));
 
-        // the step that repairs updated installations must not change a correct URL
+        // the steps that repair updated installations must not change a correct URL
         $this->runStep('update_6_0.xml', '515');
+        $this->runStep('update_6_1.xml', '10');
         $this->assertSame($expectedUrl, $this->urlOf($menuId));
     }
 
-    public function testUpdateRepairsMenuUrlWithoutLeadingSlash(): void
+    /**
+     * @return array<string,array{0: string, 1: string}>
+     */
+    public static function repairSteps(): array
+    {
+        return [
+            'update to 6.0' => ['update_6_0.xml', '515'],
+            'update to 6.1' => ['update_6_1.xml', '10'],
+        ];
+    }
+
+    /**
+     * @dataProvider repairSteps
+     */
+    public function testUpdateRepairsMenuUrlWithoutLeadingSlash(string $file, string $stepId): void
     {
         $menuId = $this->createEntry('plugins/legacy/index.php');
-        $this->runStep('update_6_0.xml', '515');
+        $this->runStep($file, $stepId);
         $this->assertSame('/plugins/legacy/index.php', $this->urlOf($menuId));
 
-        $this->runStep('update_6_0.xml', '515');
+        $this->runStep($file, $stepId);
         $this->assertSame('/plugins/legacy/index.php', $this->urlOf($menuId));
 
         $menuNode = new MenuNode('legacy', 'Legacy');

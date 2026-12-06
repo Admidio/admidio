@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<update>
+    <!-- Databases that were already updated to 6.1 don't run step 515 of update 6.0 anymore. -->
+    <step id="10">UPDATE %PREFIX%_menu SET men_url = CONCAT('/', men_url) WHERE men_url LIKE 'plugins/%'</step>
+    <step>stop</step>
+</update>
