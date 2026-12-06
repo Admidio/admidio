@@ -3,6 +3,7 @@
 namespace Admidio\UI\Presenter;
 
 use Admidio\Categories\Service\CategoryService;
+use Admidio\Forum\Entity\Post;
 use Admidio\Forum\Entity\Topic;
 use Admidio\Forum\Service\ForumTopicService;
 use Admidio\Infrastructure\Exception;
@@ -115,6 +116,7 @@ class ForumTopicPresenter extends PagePresenter
         global $gDb, $gL10n, $gCurrentSession, $gCurrentUser;
 
         // create menu object
+        $post = new Post($gDb);
         $categoryService = new CategoryService($gDb, 'FOT');
 
         if ($this->topicUUID === '') {
@@ -126,6 +128,8 @@ class ForumTopicPresenter extends PagePresenter
             if (!$this->topic->isEditable()) {
                 throw new Exception($gL10n->get('SYS_NO_RIGHTS'));
             }
+
+            $post->readDataById((int)$this->topic->getValue('fot_fop_id_first_post'));
         }
 
         $this->setHtmlID('adm_forum_topic_edit');
