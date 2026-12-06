@@ -34,6 +34,7 @@ use Admidio\Infrastructure\Plugins\PluginPackage;
 use Admidio\Infrastructure\Plugins\PluginPages;
 use Admidio\Infrastructure\Plugins\PluginRegistry;
 use Admidio\Infrastructure\Plugins\PluginStore;
+use Admidio\Infrastructure\Plugins\PluginUninstallScriptException;
 use Admidio\Infrastructure\Service\RegistrationService;
 use Admidio\Infrastructure\Utils\Maintenance;
 use Admidio\Infrastructure\Utils\MaintenanceMode;
@@ -786,12 +787,12 @@ final class CoreTasks
             self::opt('parent', 'Parent organization.', 'ORG')
         ));
         self::task('organization:add', 'organizationAdd', 'Create a suborganization with native basic data and preferences.',
-            'organization:add --short-name=NAME --name=NAME --email=EMAIL [options]', 'ORGANIZATIONS', true, array(),
+            'organization:add --short-name=NAME --name=NAME --email=EMAIL [options] [--dry-run]', 'ORGANIZATIONS', true, array(),
             array_replace($orgAddOptions, array(
                 0 => self::opt('short-name', 'Organization short name.', 'NAME', true),
                 1 => self::opt('name', 'Organization long name.', 'NAME', true),
                 2 => self::opt('email', 'Administrator email address.', 'EMAIL', true)
-            )));
+            )), supportsDryRun: true);
         self::task('organization:update', 'organizationUpdate', 'Update organization properties.',
             'organization:update ORG [options]', 'ORGANIZATIONS', true,
             array(self::arg('org', 'Organization UUID, id or unique short name.')), $orgOptions);
@@ -2196,9 +2197,20 @@ final class CoreTasks
             'plugin:archive PLUGIN [--output=FILE] [--overwrite]', 'PLUGINS', true,
             array(self::arg('plugin', 'Plugin ID, the name of its directory below plugins/.')));
         self::task('plugin:remove', 'pluginRemove', 'Remove a plugin from every organization, with its data and its files.',
-            'plugin:remove PLUGIN [--yes]', 'PLUGINS', true,
+            'plugin:remove PLUGIN [--yes] [--skip-uninstall-script]', 'PLUGINS', true,
             array(self::arg('plugin', 'Plugin ID. The ID of an orphaned plugin whose files are gone is accepted too.')),
-            array(self::opt('yes', 'Confirm the removal.', '', false, false, true)));
+            array(
+                self::opt('yes', 'Confirm the removal.', '', false, false, true),
+                self::opt(
+                    'skip-uninstall-script',
+                    'Remove the plugin without running its db_scripts/uninstall.php, after that script failed. '
+                        . 'What the script should have cleaned up stays behind.',
+                    '',
+                    false,
+                    false,
+                    true
+                )
+            ));
     }
 
     private static function registerSsoTasks(): void
@@ -3713,9 +3725,19 @@ final class CoreTasks
         return 0;
     }
 
+    /**
+     * Create an organization with its basic data. With --dry-run everything is created and then
+     * rolled back, so every check of the creation runs and nothing is kept.
+     *
+     * @param array<int,string> $arguments No arguments.
+     * @param array<string,mixed> $options The organization's properties, --parent, --share-members and --dry-run.
+     * @throws \Throwable
+     */
     public static function organizationAdd(array $arguments, array $options): int
     {
         global $gDb, $gCurrentOrgId, $gCurrentUserId, $gSettingsManager, $gCurrentOrganization;
+
+        $dryRun = CliApplication::optionBool($options, 'dry-run', false) === true;
 
         $shortName = CliApplication::optionString($options, 'short-name');
         $longName = CliApplication::optionString($options, 'name');
@@ -3782,11 +3804,20 @@ final class CoreTasks
                 $gCurrentOrganization->save();
             }
 
-            $gDb->endTransaction();
+            if ($dryRun) {
+                $gDb->rollback();
+            } else {
+                $gDb->endTransaction();
+            }
         } catch (\Throwable $exception) {
             Entity::setLoggingEnabled(true);
             $gDb->rollback();
             throw $exception;
+        }
+
+        if ($dryRun) {
+            CliApplication::writeSuccess('Dry run: organization ' . $shortName . ' can be created; nothing was saved.', $options);
+            return 0;
         }
 
         self::reloadAllSessions();
@@ -7417,9 +7448,17 @@ final class CoreTasks
         return 0;
     }
 
+    /**
+     * Lists the participants of an event with their guest count and registration comment.
+     * Requires the same rights as the participant column of the event list.
+     * @param array<int,string> $arguments Positional arguments; the first one is the UUID of the event.
+     * @param array<string,mixed> $options Command options, e.g. the output format.
+     * @return int Exit status of the command.
+     * @throws Exception SYS_NO_RIGHTS if the user may not see the event or its participants.
+     */
     public static function eventParticipants(array $arguments, array $options): int
     {
-        global $gDb;
+        global $gDb, $gCurrentUser;
 
         $event = self::resolveEvent(CliApplication::requireArgument($arguments, 0, 'event'));
         if (!$event->isVisible()) {
@@ -7428,6 +7467,14 @@ final class CoreTasks
         if ((int)$event->getValue('dat_rol_id') === 0) {
             CliApplication::writeRows(array(), CliApplication::optionString($options, 'format', 'table'), $options);
             return 0;
+        }
+
+        // the same rights the participant column of the event list requires
+        $eventRoleId = (int)$event->getValue('dat_rol_id');
+        if (!$gCurrentUser->hasRightViewRole($eventRoleId)
+            && !$gCurrentUser->isLeaderOfRole($eventRoleId)
+            && !$gCurrentUser->isAdministratorEvents()) {
+            throw new Exception('SYS_NO_RIGHTS');
         }
 
         /*
@@ -8698,6 +8745,16 @@ final class CoreTasks
         return $user->isNewRecord() ? null : $user;
     }
 
+    /**
+     * List the entries of the change history that the current user may see, newest first. The
+     * permissions are those of the changelog page, applied as conditions of the query.
+     * @param array<int,string> $arguments The positional arguments of the command; none are used.
+     * @param array<string,mixed> $options The options of the command: the filters --table, --object,
+     *                                     --user, --date-from, --date-to and --action, the paging
+     *                                     options --limit and --offset, and the output options.
+     * @return int The exit code of the command.
+     * @throws Exception If the module is disabled or the user may read none of the tables.
+     */
     public static function changelogList(array $arguments, array $options): int
     {
         global $gDb, $gCurrentUser, $gSettingsManager, $gCurrentOrgId;
@@ -8747,6 +8804,12 @@ final class CoreTasks
             array_push($params, ...$ownChangeTables);
             $params[] = (int)$gCurrentUser->getValue('usr_id');
         }
+
+        // Profile fields, roles and the rules of other modules hide single entries. The restriction
+        // is a chain of ' AND ...' conditions.
+        [$visibilityCondition, $visibilityParams] = ChangelogService::getVisibilityRestriction($gCurrentUser, $subject);
+        $conditions[] = '1 = 1' . $visibilityCondition;
+        array_push($params, ...$visibilityParams);
 
         if ($objectUuid !== '') {
             $conditions[] = 'log_record_uuid = ?';
@@ -8814,6 +8877,13 @@ final class CoreTasks
         return 0;
     }
 
+    /**
+     * Show one entry of the change history, if the current user may see it on the changelog page.
+     * @param array<int,string> $arguments The positional arguments of the command: the ID of the entry.
+     * @param array<string,mixed> $options The options of the command, i.e. the output options.
+     * @return int The exit code of the command.
+     * @throws Exception If the module is disabled or the user may not see the entry.
+     */
     public static function changelogShow(array $arguments, array $options): int
     {
         global $gDb, $gCurrentUser, $gSettingsManager, $gCurrentOrgId;
@@ -8860,6 +8930,16 @@ final class CoreTasks
         // In a table readable for one's own changes only, a change by somebody else is not.
         if (in_array($table, ChangelogService::getOwnChangeRestriction($gCurrentUser), true)
             && (int)$row['user_id'] !== (int)$gCurrentUser->getValue('usr_id')) {
+            throw new Exception('SYS_NO_RIGHTS');
+        }
+
+        // Profile fields, roles and the rules of other modules hide single entries.
+        [$visibilityCondition, $visibilityParams] = ChangelogService::getVisibilityRestriction($gCurrentUser, $subject);
+        $visible = $gDb->queryPrepared(
+            'SELECT log_id FROM ' . TBL_LOG_CHANGES . ' WHERE log_id = ?' . $visibilityCondition,
+            array_merge(array($id), $visibilityParams)
+        )->fetch();
+        if ($visible === false) {
             throw new Exception('SYS_NO_RIGHTS');
         }
 
@@ -9290,7 +9370,28 @@ final class CoreTasks
         );
 
         // The ID keeps the orphan case working: the files are gone, but the row is not.
-        $filesDeleted = PluginInstaller::remove($plugin ?? $id);
+        $skipUninstallScript = (bool)CliApplication::optionBool($options, 'skip-uninstall-script', false);
+        try {
+            $filesDeleted = PluginInstaller::remove($plugin ?? $id, $skipUninstallScript);
+        } catch (PluginUninstallScriptException $exception) {
+            /*
+             * Nothing was removed. --yes confirmed the removal, not leaving behind what the script
+             * should have cleaned up, so only an administrator at the terminal is asked about that;
+             * a script has to say so with --skip-uninstall-script.
+             */
+            if (CliApplication::optionBool($options, 'yes', false) || CliApplication::optionBool($options, 'no-interaction', false)) {
+                throw new RuntimeException($exception->getMessage() . ' Nothing was removed. Re-run with '
+                    . '--skip-uninstall-script to remove the plugin without it.', 0, $exception);
+            }
+
+            CliApplication::confirm(
+                $exception->getMessage() . ' Nothing was removed. Remove the plugin without its uninstall script? '
+                    . 'Its data is deleted, but what the script should have cleaned up, such as files or accounts '
+                    . 'on other systems, may stay behind.',
+                $options
+            );
+            $filesDeleted = PluginInstaller::remove($plugin ?? $id, true);
+        }
         CliApplication::writeSuccess(
             $filesDeleted ? 'Plugin removed.' : 'Plugin removed, but its directory could not be deleted.',
             $options

@@ -15,8 +15,8 @@ use ZipArchive;
  * (**repository-1.2.0/**) installable as it is.
  *
  * An archive may also hold the contents of the plugin folder without the folder itself, as a ZIP
- * tool makes it from the selected files. Then plugin.json and plugin.php are at its top level, and
- * the manifest has to state the ID, as there is no folder to take it from.
+ * tool makes it from the selected files. Then plugin.json is at its top level, and the manifest
+ * has to state the ID, as there is no folder to take it from.
  *
  * Everything an archive contains is written by somebody the installation does not know, so it is
  * checked before a single byte of it reaches the plugins directory. The archive is read twice: once
@@ -293,7 +293,8 @@ final class PluginPackage
 
     /**
      * Walk every entry of an opened archive and decide whether it may be extracted.
-     * @param ZipArchive $archive
+     * @param ZipArchive $archive The opened plugin archive whose entries are checked. It is only read;
+     *                             the caller closes it.
      * @return array{id:string,root:string,entries:array<int,string>}
      * @throws Exception
      */
@@ -317,7 +318,6 @@ final class PluginPackage
         $prefix = '';
         $extracted = 0;
         $manifestSize = null;
-        $hasEntryFile = false;
         $entries = array();
 
         for ($index = 0; $index < $archive->numFiles; ++$index) {
@@ -361,10 +361,6 @@ final class PluginPackage
                 $manifestSize = (int)$entry['size'];
             }
 
-            if ($name === $prefix . Plugin::ENTRY_FILE) {
-                $hasEntryFile = true;
-            }
-
             $entries[] = (string)$entry['name'];
         }
 
@@ -374,10 +370,6 @@ final class PluginPackage
 
         if ($manifestSize === null) {
             throw new Exception('SYS_PLUGIN_PACKAGE_NO_MANIFEST', array(Plugin::MANIFEST_FILE));
-        }
-
-        if (!$hasEntryFile) {
-            throw new Exception('SYS_PLUGIN_PACKAGE_NO_ENTRY_FILE', array(Plugin::ENTRY_FILE));
         }
 
         $declared = null;
@@ -532,6 +524,14 @@ final class PluginPackage
             throw new Exception('SYS_PLUGIN_PACKAGE_NOT_INSTALLED', array($id));
         }
 
+        // The folder of an earlier version is replaced, or a folder that replaced one and has not
+        // been installed yet: the installation has to take the earlier version over.
+        $replacesEarlierVersion = is_dir($target)
+            && (!is_file($target . '/' . Plugin::MANIFEST_FILE) || is_file($target . '/' . LegacyConfig::REPLACED_MARKER));
+        if ($replacesEarlierVersion && @file_put_contents($source . '/' . LegacyConfig::REPLACED_MARKER, '') === false) {
+            throw new Exception('SYS_PLUGIN_PACKAGE_NOT_INSTALLED', array($id));
+        }
+
         if (is_dir($target)) {
             self::deleteQuietly($target);
         }
@@ -546,6 +546,9 @@ final class PluginPackage
                 // back where the next attempt finds them.
                 if ($legacyConfig !== null) {
                     self::restoreLegacyConfig($target, $legacyConfig);
+                }
+                if ($replacesEarlierVersion) {
+                    self::restoreReplacedMarker($target);
                 }
                 throw new Exception('SYS_PLUGIN_PACKAGE_NOT_INSTALLED', array($id));
             }
@@ -601,6 +604,23 @@ final class PluginPackage
             && @file_put_contents($target . '/' . LegacyConfig::CARRIED_FILE, $contents) !== false;
         if (!$restored) {
             $gLogger->error('The old configuration of a plugin could not be put back.', array('file' => $target . '/' . LegacyConfig::CARRIED_FILE));
+        }
+    }
+
+    /**
+     * Put the marker of a replaced earlier version back into the folder of a plugin, after putting
+     * the new version in place failed, so that the next attempt still takes the earlier version over.
+     * @param string $target The folder of the plugin.
+     * @return void
+     */
+    private static function restoreReplacedMarker(string $target): void
+    {
+        global $gLogger;
+
+        $restored = (is_dir($target) || @mkdir($target, 0o755, true))
+            && @file_put_contents($target . '/' . LegacyConfig::REPLACED_MARKER, '') !== false;
+        if (!$restored) {
+            $gLogger->error('The marker of a replaced earlier version could not be put back.', array('file' => $target . '/' . LegacyConfig::REPLACED_MARKER));
         }
     }
 

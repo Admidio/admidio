@@ -1574,8 +1574,7 @@
   <string name="SYS_PLUGIN_PACKAGE_NOT_A_ZIP">The file is not a ZIP archive.</string>
   <string name="SYS_PLUGIN_PACKAGE_NOT_EXTRACTED">The archive could not be unpacked. Check that Admidio may write into its temporary folder.</string>
   <string name="SYS_PLUGIN_PACKAGE_NOT_INSTALLED">The plugin #VAR1# could not be moved into the plugins folder. Check that Admidio may write into it.</string>
-  <string name="SYS_PLUGIN_PACKAGE_NO_DIRECTORY">The archive must contain exactly one folder with everything else inside it. The folder is named after the plugin, unless plugin.json states the plugin name in "id". Without that folder, plugin.json and plugin.php have to be at the top level of the archive, and plugin.json has to state the plugin name in "id".</string>
-  <string name="SYS_PLUGIN_PACKAGE_NO_ENTRY_FILE">The archive contains no #VAR1#. Every plugin needs that file.</string>
+  <string name="SYS_PLUGIN_PACKAGE_NO_DIRECTORY">The archive must contain exactly one folder with everything else inside it. The folder is named after the plugin, unless plugin.json states the plugin name in "id". Without that folder, plugin.json has to be at the top level of the archive and state the plugin name in "id".</string>
   <string name="SYS_PLUGIN_PACKAGE_NO_MANIFEST">The archive contains no #VAR1#. Every plugin needs that file.</string>
   <string name="SYS_PLUGIN_PACKAGE_REPLACE">Replace the installed plugin</string>
   <string name="SYS_PLUGIN_PACKAGE_REPLACED">The files of the plugin #VAR1# were replaced. Its settings and its data are kept.</string>
@@ -1589,6 +1588,7 @@
   <string name="SYS_PLUGIN_REMOVE">Remove plugin</string>
   <string name="SYS_PLUGIN_REMOVED">Plugin successfully removed.</string>
   <string name="SYS_PLUGIN_REMOVED_FILES_KEPT">The plugin was removed, but its folder could not be deleted, because Admidio is not allowed to write into the plugins folder. The plugin is listed as available again. Delete its folder on the server to remove it completely.</string>
+  <string name="SYS_PLUGIN_REMOVE_ANYWAY">Remove anyway</string>
   <string name="SYS_PLUGIN_REMOVE_BUILT_IN">The plugin #VAR1# is part of Admidio and cannot be removed. Disable it instead.</string>
   <string name="SYS_PLUGIN_STORE">Plugins for Admidio</string>
   <string name="SYS_PLUGIN_STORE_CHECKSUM_MISMATCH">The downloaded plugin does not match the checksum provided by the catalog. The download was rejected.</string>
@@ -1605,6 +1605,7 @@
   <string name="SYS_PLUGIN_STORE_UNAVAILABLE">The list of plugins published for Admidio could not be read. Uploading a plugin from a file still works.</string>
   <string name="SYS_PLUGIN_STORE_UPDATING">The plugin is being downloaded and updated. Please wait...</string>
   <string name="SYS_PLUGIN_STORE_VERSION_MISMATCH">The catalog listed version #VAR2# of the plugin #VAR1#, but the downloaded archive contains version #VAR3#. The download was rejected.</string>
+  <string name="SYS_PLUGIN_UNINSTALL_SCRIPT_FAILED">The cleanup script of the plugin #VAR1_BOLD# failed: #VAR2#\n\nNothing has been removed yet. You can remove the plugin without its cleanup script. Its data will then be permanently deleted, but what the script should have cleaned up, such as files or accounts on other systems, may stay behind, and the plugin can no longer clean it up.</string>
   <string name="SYS_PLUGIN_UPDATE">Update plugin</string>
   <string name="SYS_PLUGIN_UPDATED_TO">Plugin successfully updated to version #VAR1#.</string>
   <string name="SYS_PLUGIN_UPDATE_REQUIRED">The plugin #VAR1_BOLD# must be updated before it can be used. #VAR2#Open Plugin Manager#VAR3#.</string>
@@ -2278,6 +2279,7 @@
   <string name="SYS_SYSTEM_MAIL_TEXTS_DESC">Customize the text of each system notification here. Each notification has two sections, identified by #subject# and #content#. Enter the subject and message text after the corresponding marker. Leave the text field empty to disable a notification.\n\nYou can use the following placeholders in each email. They are replaced with the corresponding values when the email is sent.</string>
   <string name="SYS_SYSTEM_MAIL_USE_DEFAULT">Use system default</string>
   <string name="SYS_SYSTEM_MAIL_USE_DEFAULT_DESC">When enabled, the current system template is used and cannot be edited. Disable this switch to edit your own text. Enable it again to restore the system default. Your own text is retained and restored when you disable the switch again.</string>
+  <string name="SYS_SYSTEM_USER_MISSING">The system user of this installation was not found, so no organization can be created. Run the database update to repair it.</string>
   <string name="SYS_TAB">Tab</string>
   <string name="SYS_TABLE">Table</string>
   <string name="SYS_TEMPLATE">Template</string>

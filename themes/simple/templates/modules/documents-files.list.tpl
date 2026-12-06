@@ -37,8 +37,8 @@
                     <td style="word-break: break-word;"><a href="{$row.url}"{if !$row.folder} data-adm-file-preview{/if}>{$row.name}</a>
                         {if strlen($row.description) > 0}
                             <i class="bi bi-info-circle-fill admidio-info-icon" data-bs-toggle="popover"
-                                data-bs-html="true" data-bs-trigger="hover click" data-bs-placement="auto"
-                                title="{$l10n->get('SYS_DESCRIPTION')}" data-bs-content="{$row.description}"></i>
+                                data-bs-html="false" data-bs-trigger="hover click" data-bs-placement="auto"
+                                title="{$l10n->get('SYS_DESCRIPTION')}" data-bs-content="{$row.description|escape:'html'}"></i>
                         {/if}
                     </td>
                     <td>{$row.timestamp}</td>

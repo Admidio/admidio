@@ -54,7 +54,6 @@
             "Admidio\\": "src/"
         },
         "classmap": [
-          "system/classes/",
             "libs/jquery-file-upload/server/php/",
             "libs/securimage/"
         ]

@@ -40,6 +40,25 @@ const TBL_DATES = TABLE_PREFIX . '_dates';
  */
 final class UpdateStepsCode
 {
+    /**
+     * Enable the wider SAML session participant index on legacy InnoDB tables.
+     * Run immediately before index creation so a previously failed update can resume.
+     * @throws Exception
+     */
+    public static function updateStep60PrepareSamlSessionParticipantIndex(): void
+    {
+        $sql = 'SELECT 1
+                  FROM information_schema.tables
+                 WHERE table_schema = DATABASE()
+                   AND table_name = ?
+                   AND engine = \'InnoDB\'
+                   AND row_format IN (\'Compact\', \'Redundant\')';
+        if (self::$db->queryPrepared($sql, array(TBL_SAML_SESSION_PARTICIPANTS))->fetchColumn()) {
+            $tableName = '`' . str_replace('`', '``', TBL_SAML_SESSION_PARTICIPANTS) . '`';
+            self::$db->queryPrepared('ALTER TABLE ' . $tableName . ' ROW_FORMAT = DYNAMIC');
+        }
+    }
+
     /** Initialize the installation identity once when upgrading to 6.0, including headless updates. */
     public static function updateStep60CreateTenantId(): void
     {
@@ -156,8 +175,14 @@ final class UpdateStepsCode
         self::$db = $database;
     }
 
-    /** Convert default texts to IDs once, after legacy updates have used their old names. */
-    public static function updateStep51TranslateDefaultEntries(): void
+    /**
+     * The two helpers of the conversion of default texts to translation IDs: $findId returns the
+     * one ID among the given IDs whose text in any available language is the stored value, and
+     * $convert stores that ID in every matching row of a table.
+     *
+     * @return array{0: callable(string, array<int,string>, string): ?string, 1: callable(string, string, string, array<int,string>, string=, array<int,mixed>=): void}
+     */
+    private static function translationIdConverters(): array
     {
         $db = self::$db;
         $translations = array();
@@ -208,19 +233,75 @@ final class UpdateStepsCode
             }
         };
 
+        return array($findId, $convert);
+    }
+
+    /**
+     * Store the translation ID SYS_SYSTEM as login and last name of the system user, and the IDs of
+     * the conference room it created during the installation.
+     *
+     * The system user is the disabled account without creator whose login is "System" or one of
+     * its translations. It is usually, but not always, the first user: the demo data has the
+     * administrator as user 1. Rows that already hold the IDs are left alone.
+     *
+     * @param callable $findId The ID finder of translationIdConverters().
+     * @param callable $convert The row converter of translationIdConverters().
+     */
+    private static function convertSystemUserEntries(callable $findId, callable $convert): void
+    {
+        $users = self::$db->queryPrepared(
+            'SELECT usr_id, usr_login_name, usr_usr_id_create FROM ' . TBL_USERS . ' WHERE usr_valid = false ORDER BY usr_id'
+        )->fetchAll();
+        $systemId = null;
+        foreach ($users as $user) {
+            if (empty($user['usr_usr_id_create'])
+                && $findId((string) $user['usr_login_name'], array('SYS_SYSTEM'), 'usr_login_name') === 'SYS_SYSTEM') {
+                $systemId = (int) $user['usr_id'];
+                break;
+            }
+        }
+        if ($systemId === null) {
+            return;
+        }
+
+        $convert(TBL_USERS, 'usr_id', 'usr_login_name', array('SYS_SYSTEM'), 'usr_id = ?', array($systemId));
+        $convert(TBL_USER_DATA, 'usd_id', 'usd_value', array('SYS_SYSTEM'),
+            'usd_usr_id = ? AND usd_usf_id IN (SELECT usf_id FROM ' . TBL_USER_FIELDS . " WHERE usf_name_intern = 'LAST_NAME')", array($systemId));
+        $convert(TBL_ROOMS, 'room_id', 'room_name', array('INS_CONFERENCE_ROOM'), 'room_usr_id_create = ?', array($systemId));
+        $convert(TBL_ROOMS, 'room_id', 'room_description', array('INS_DESCRIPTION_CONFERENCE_ROOM'), 'room_usr_id_create = ?', array($systemId));
+    }
+
+    /**
+     * Repeat the conversion of the system user's entries for databases that ran
+     * updateStep51TranslateDefaultEntries() before it found the system user by more than its
+     * position: there the login stayed "System", and creating an organization failed because
+     * Organization::createBasicData() looks the system user up by SYS_SYSTEM.
+     *
+     * @throws \Throwable
+     */
+    public static function updateStep60ConvertSystemUserEntries(): void
+    {
+        [$findId, $convert] = self::translationIdConverters();
+
+        self::$db->startTransaction();
+        try {
+            self::convertSystemUserEntries($findId, $convert);
+            self::$db->endTransaction();
+        } catch (\Throwable $exception) {
+            self::$db->rollback();
+            throw $exception;
+        }
+    }
+
+    /** Convert default texts to IDs once, after legacy updates have used their old names. */
+    public static function updateStep51TranslateDefaultEntries(): void
+    {
+        $db = self::$db;
+        [$findId, $convert] = self::translationIdConverters();
+
         $db->startTransaction();
         try {
-            // The installer creates the disabled system account before any other user.
-            $systemUser = $db->queryPrepared('SELECT usr_id, usr_login_name, usr_valid, usr_usr_id_create FROM ' . TBL_USERS . ' ORDER BY usr_id')->fetch();
-            $systemId = null;
-            if ($systemUser && !$systemUser['usr_valid'] && empty($systemUser['usr_usr_id_create'])
-                && $findId((string) $systemUser['usr_login_name'], array('SYS_SYSTEM'), 'usr_login_name') === 'SYS_SYSTEM') {
-                $systemId = (int) $systemUser['usr_id'];
-                $convert(TBL_USERS, 'usr_id', 'usr_login_name', array('SYS_SYSTEM'), 'usr_id = ?', array($systemId));
-                $convert(TBL_USER_DATA, 'usd_id', 'usd_value', array('SYS_SYSTEM'),
-                    'usd_usr_id = ? AND usd_usf_id IN (SELECT usf_id FROM ' . TBL_USER_FIELDS . " WHERE usf_name_intern = 'LAST_NAME')", array($systemId));
-            }
-
+            self::convertSystemUserEntries($findId, $convert);
             $mails = Text::SYSTEM_MAIL_DEFAULTS;
             foreach ($mails as $name => $id) {
                 $convert(TBL_TEXTS, 'txt_id', 'txt_text', array($id), 'txt_name = ?', array($name));
@@ -234,10 +315,6 @@ final class UpdateStepsCode
             // Additional organizations' default lists belong to their administrator. Personal lists are excluded.
             $convert(TBL_LISTS, 'lst_id', 'lst_name', array('INS_ADDRESS_LIST', 'INS_PHONE_LIST', 'SYS_CONTACT_DETAILS', 'INS_MEMBERSHIP', 'SYS_PARTICIPANTS', 'SYS_CONTACTS'),
                 'lst_global = true');
-            if ($systemId !== null) {
-                $convert(TBL_ROOMS, 'room_id', 'room_name', array('INS_CONFERENCE_ROOM'), 'room_usr_id_create = ?', array($systemId));
-                $convert(TBL_ROOMS, 'room_id', 'room_description', array('INS_DESCRIPTION_CONFERENCE_ROOM'), 'room_usr_id_create = ?', array($systemId));
-            }
             $convert(TBL_CATEGORY_REPORT, 'crt_id', 'crt_name', array('SYS_GENERAL_ROLE_ASSIGNMENT'));
 
             $categories = array('COMMON' => 'SYS_COMMON', 'GROUPS' => 'INS_GROUPS', 'COURSES' => 'INS_COURSES',
@@ -348,25 +425,31 @@ final class UpdateStepsCode
     }
 
     /**
-     * This method will convert the charset of the database tables to utf8mb4 if not already done.
-     * This is necessary to support emojis and other special characters in the future.
+     * Convert Admidio tables to utf8mb4 to support four-byte Unicode characters.
+     * Upgrade legacy InnoDB row formats during conversion to allow wider index keys.
      * @throws Exception
      */
     public static function updateStep51ConvertCharsetToUtf8mb4(): void
     {
         global $g_adm_db, $g_tbl_praefix;
 
-        $sql = 'SELECT table_name
+        $sql = 'SELECT table_name AS table_name,
+                       CASE WHEN engine = \'InnoDB\' AND row_format IN (\'Compact\', \'Redundant\')
+                            THEN 1 ELSE 0 END AS needs_dynamic_row_format
                   FROM information_schema.tables
-                 WHERE table_schema = ? -- $g_adm_db
-                   AND table_name LIKE ? -- $g_tbl_praefix
+                 WHERE table_schema = ?
+                   AND table_name LIKE ? ESCAPE \'!\'
                    AND table_type = \'BASE TABLE\'
                    AND (table_collation NOT LIKE \'utf8mb4%\' OR table_collation IS NULL)';
 
-        $admidioTables = self::$db->queryPrepared($sql, array($g_adm_db, $g_tbl_praefix . '_%'));
+        $escapedPrefix = strtr($g_tbl_praefix, array('!' => '!!', '%' => '!%', '_' => '!_'));
+        $admidioTables = self::$db->queryPrepared($sql, array($g_adm_db, $escapedPrefix . '!_%'));
         while ($row = $admidioTables->fetch()) {
-            $tableName = isset($row['table_name']) ? $row['table_name'] : (isset($row['TABLE_NAME']) ? $row['TABLE_NAME'] : null);
+            $tableName = '`' . str_replace('`', '``', $row['table_name']) . '`';
             $sql = 'ALTER TABLE ' . $tableName . ' CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci';
+            if ($row['needs_dynamic_row_format']) {
+                $sql .= ', ROW_FORMAT=DYNAMIC';
+            }
             self::$db->queryPrepared($sql);
         }
     }
@@ -521,7 +604,8 @@ final class UpdateStepsCode
             }
 
             if (!PluginRegistry::isInstalled($id)) {
-                PluginInstaller::install($plugin);
+                // It takes over the settings in the config.php of its old folder in adm_plugins.
+                PluginInstaller::install($plugin, takeOver: true);
                 continue;
             }
 

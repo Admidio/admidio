@@ -25,6 +25,7 @@ use Admidio\Infrastructure\Plugins\PluginLoader;
 use Admidio\Infrastructure\Plugins\PluginPages;
 use Admidio\Infrastructure\Plugins\PluginRegistry;
 use Admidio\Infrastructure\Plugins\PluginStore;
+use Admidio\Infrastructure\Plugins\PluginUninstallScriptException;
 use Admidio\Infrastructure\Utils\FileSystemUtils;
 use Admidio\Menu\Entity\MenuEntry;
 use Admidio\Preferences\Service\PreferenceDefinitions;
@@ -109,7 +110,10 @@ class PluginInstallerTest extends FilesystemTestCase
         unset(
             $GLOBALS['helloPluginUpdateFirstStepRuns'],
             $GLOBALS['helloPluginUpdatePreviousStepRuns'],
-            $GLOBALS['helloPluginUpdateShouldFail']
+            $GLOBALS['helloPluginUpdateShouldFail'],
+            $GLOBALS['helloPluginLifecycleRuns'],
+            $GLOBALS['helloPluginLifecycleShouldFail'],
+            $GLOBALS['helloPluginIsTakeOver']
         );
 
         PluginRegistry::setPluginsPath(null);
@@ -125,6 +129,8 @@ class PluginInstallerTest extends FilesystemTestCase
 
         // the entry file of the fixture registers this filter every time it is included
         Hooks::reset('hello_greeting');
+        Hooks::reset('plugin_enabled');
+        Hooks::reset('plugin_disabled');
 
         // what the commands collected: the warnings and the session reload they asked for
         (new ReflectionMethod(CliApplication::class, 'resetJsonApiState'))->invoke(null, false);
@@ -356,8 +362,10 @@ class PluginInstallerTest extends FilesystemTestCase
     /**
      * Test that plugin:install points to plugin:update and plugin:enable when the update scripts fail
      *
-     * Enabling such a plugin would switch it on with its database changes incomplete, and the update
-     * alone leaves it disabled, because the installation stopped before it was switched on.
+     * Only a plugin that takes over an earlier version runs its update scripts when it is installed:
+     * here the archive replaces the folder of a plugin from before the plugin system. Enabling such
+     * a plugin would switch it on with its database changes incomplete, and the update alone leaves
+     * it disabled, because the installation stopped before it was switched on.
      *
      * @testdox plugin:install fails and points to plugin:update, then plugin:enable, when the update scripts of the added plugin fail
      */
@@ -366,9 +374,10 @@ class PluginInstallerTest extends FilesystemTestCase
         $this->writeUpdateScript('1_2', array(10 => 'updateStep10Succeed', 20 => 'updateStep20FailWhileRequested'));
         $GLOBALS['helloPluginUpdateShouldFail'] = true;
         $archive = $this->packAndRemove(self::PLUGIN_ID);
+        $this->writeLegacyFolder();
 
         try {
-            CoreTasks::pluginInstall(array($archive), self::CLI_OPTIONS);
+            CoreTasks::pluginInstall(array($archive), array_merge(self::CLI_OPTIONS, array('replace' => true)));
             $this->fail('plugin:install was expected to fail.');
         } catch (RuntimeException $exception) {
             $this->assertMatchesRegularExpression(
@@ -459,6 +468,8 @@ class PluginInstallerTest extends FilesystemTestCase
     {
         global $gL10n;
 
+        // what the plugin manager leaves when it replaced a plugin from before the plugin system
+        $this->createFixtureFile($this->pluginsPath . '/' . self::PLUGIN_ID, LegacyConfig::CARRIED_FILE, "<?php\n");
         $this->writeUpdateScript('1_2', array(10 => 'updateStep10Succeed', 20 => 'updateStep20FailWhileRequested'));
         $GLOBALS['helloPluginUpdateShouldFail'] = true;
 
@@ -807,16 +818,48 @@ class PluginInstallerTest extends FilesystemTestCase
     }
 
     /**
-     * Test that installing runs the update scripts, and that a later update does not run them again
+     * Test that a new installation does not run the update scripts, and that a later update does not either
      *
-     * @testdox Installing a plugin runs its update scripts from the first one and records the last step
+     * install.sql creates the newest shape, as db.sql does for Admidio itself. The component record
+     * starts at the last step of the update file of the installed version.
+     *
+     * @testdox A new installation does not run the update scripts and records the last step of its version
      */
-    public function testInstallRunsTheUpdateScriptsFromTheFirstOne(): void
+    public function testANewInstallationDoesNotRunTheUpdateScripts(): void
+    {
+        $this->writeUpdateScript('1_1', array(10 => 'updateStep10Succeed'));
+        $this->writeUpdateScript('1_2', array(10 => 'updateStep10Succeed', 20 => 'updateStep20FailWhileRequested'));
+        $GLOBALS['helloPluginUpdateShouldFail'] = true;
+
+        PluginInstaller::enable($this->plugin());
+
+        $component = $this->component();
+        $this->assertSame(self::PLUGIN_VERSION, $component['com_version']);
+        $this->assertSame('', $component['com_update_version']);
+        $this->assertSame(20, (int)$component['com_update_step']);
+        $this->assertTrue((bool)$component['com_update_completed']);
+        $this->assertArrayNotHasKey('helloPluginUpdateFirstStepRuns', $GLOBALS);
+        $this->assertSame(PluginRegistry::STATE_ENABLED, PluginRegistry::getState(self::PLUGIN_ID));
+
+        // a patch release runs nothing of the version that was installed
+        $this->writeManifestVersion('1.2.1');
+        PluginInstaller::update($this->plugin());
+
+        $this->assertSame('1.2.1', $this->component()['com_version']);
+        $this->assertArrayNotHasKey('helloPluginUpdateFirstStepRuns', $GLOBALS);
+    }
+
+    /**
+     * Test that taking over an earlier version runs the update scripts, and that a later update does not run them again
+     *
+     * @testdox Taking over an earlier version runs the update scripts from the first one and records the last step
+     */
+    public function testTakingOverRunsTheUpdateScriptsFromTheFirstOne(): void
     {
         $this->writeUpdateScript('1_1', array(10 => 'updateStep10Succeed'));
         $this->writeUpdateScript('1_2', array(10 => 'updateStep10Succeed', 20 => 'updateStep20FailWhileRequested'));
 
-        PluginInstaller::enable($this->plugin());
+        PluginInstaller::install($this->plugin(), takeOver: true);
 
         $component = $this->component();
         $this->assertSame(self::PLUGIN_VERSION, $component['com_version']);
@@ -834,7 +877,133 @@ class PluginInstallerTest extends FilesystemTestCase
     }
 
     /**
-     * Test that an installation whose update scripts fail resumes with the update
+     * Test that the plugin manager remembers that it replaced an old folder without a config.php
+     *
+     * @testdox Replacing a folder without a manifest is a takeover, also when the old folder had no config.php
+     */
+    public function testReplacingAnOldFolderWithoutConfigIsATakeover(): void
+    {
+        $this->writeUpdateScript('1_2', array(10 => 'updateStep10Succeed'));
+        $archive = $this->packAndRemove(self::PLUGIN_ID);
+        $this->writeLegacyFolder(false);
+
+        CoreTasks::pluginInstall(array($archive), array_merge(self::CLI_OPTIONS, array('replace' => true)));
+
+        $this->assertSame(1, $GLOBALS['helloPluginUpdateFirstStepRuns'] ?? 0, 'The update scripts take the earlier version over.');
+        $this->assertSame(PluginRegistry::STATE_ENABLED, PluginRegistry::getState(self::PLUGIN_ID));
+        $this->assertFileDoesNotExist($this->pluginsPath . '/' . self::PLUGIN_ID . '/' . LegacyConfig::REPLACED_MARKER);
+    }
+
+    /**
+     * Test that the remembered replacement does not hide the settings an earlier version left in adm_plugins
+     *
+     * @testdox A replaced folder without config.php still takes over the config.php that is left in adm_plugins
+     */
+    public function testAReplacedFolderKeepsTheOldConfigInAdmPlugins(): void
+    {
+        global $gCurrentOrgId;
+
+        $oldPlugins = ADMIDIO_PATH . '/adm_plugins';
+        if (file_exists($oldPlugins)) {
+            $this->markTestSkipped('The checkout has an adm_plugins folder of its own, which this test must not touch.');
+        }
+
+        $this->writeUpdateScript('1_2', array(30 => 'updateStep30ImportLegacyConfig'));
+        $archive = $this->packAndRemove(self::PLUGIN_ID);
+        $this->writeLegacyFolder(false);
+        FileSystemUtils::createDirectoryIfNotExists($oldPlugins . '/' . self::PLUGIN_ID);
+        file_put_contents($oldPlugins . '/' . self::PLUGIN_ID . '/' . LegacyConfig::FILE, "<?php\n\$plg_greeting = 'Servus';\n");
+
+        try {
+            CoreTasks::pluginInstall(array($archive), array_merge(self::CLI_OPTIONS, array('replace' => true)));
+        } finally {
+            FileSystemUtils::deleteDirectoryIfExists($oldPlugins, true);
+        }
+
+        $this->assertSame('Servus', $this->preferences((int)$gCurrentOrgId, $this->plugin())['hello_greeting']);
+    }
+
+    /**
+     * Test the documented way to copy a new version over an old folder by hand
+     *
+     * A config.php beside plugin.json belongs to the new version, so the administrator renames the
+     * old one before copying the new files over the folder.
+     *
+     * @testdox Copying the new files over an old folder by hand takes it over once the old config.php was renamed to config.legacy.php
+     */
+    public function testCopyingANewVersionOverAnOldFolderByHand(): void
+    {
+        global $gCurrentOrgId;
+
+        $folder = $this->pluginsPath . '/' . self::PLUGIN_ID;
+        // what is left of the old version next to the new files
+        $this->createFixtureFile($folder, 'index.php', "<?php\n");
+        $this->createFixtureFile($folder, LegacyConfig::CARRIED_FILE, "<?php\n\$plg_greeting = 'Servus';\n");
+        $this->writeUpdateScript('1_2', array(10 => 'updateStep10Succeed', 30 => 'updateStep30ImportLegacyConfig'));
+
+        $plugin = $this->plugin();
+        PluginInstaller::enable($plugin);
+
+        $this->assertSame(1, $GLOBALS['helloPluginUpdateFirstStepRuns'] ?? 0, 'The update scripts take the earlier version over.');
+        $this->assertSame('Servus', $this->preferences((int)$gCurrentOrgId, $plugin)['hello_greeting']);
+        $this->assertFileDoesNotExist($folder . '/' . LegacyConfig::CARRIED_FILE);
+    }
+
+    /**
+     * Test that the plugin's code decides about a takeover where no folder of the earlier version is left
+     *
+     * @testdox UpdateStepsCode::isTakeOver() makes an installation a takeover
+     * @dataProvider provideIsTakeOver
+     * @param bool $isTakeOver What the method of the plugin returns.
+     */
+    public function testIsTakeOverOfThePlugin(bool $isTakeOver): void
+    {
+        $this->writeUpdateScript('1_2', array(10 => 'updateStep10Succeed'));
+        $GLOBALS['helloPluginIsTakeOver'] = $isTakeOver;
+
+        PluginInstaller::enable($this->plugin());
+
+        $this->assertSame($isTakeOver ? 1 : 0, $GLOBALS['helloPluginUpdateFirstStepRuns'] ?? 0);
+        $this->assertSame(PluginRegistry::STATE_ENABLED, PluginRegistry::getState(self::PLUGIN_ID));
+    }
+
+    /**
+     * @return array<string,array{0:bool}>
+     */
+    public static function provideIsTakeOver(): array
+    {
+        return array(
+            'isTakeOver() returns true' => array(true),
+            'isTakeOver() returns false' => array(false)
+        );
+    }
+
+    /**
+     * Test that an old folder the update to 6.0 could not move makes the installation a takeover
+     *
+     * @testdox A folder of the plugin that is still in adm_plugins makes an installation a takeover, also without a config.php
+     */
+    public function testAnOldFolderInAdmPluginsIsATakeover(): void
+    {
+        $oldPlugins = ADMIDIO_PATH . '/adm_plugins';
+        if (file_exists($oldPlugins)) {
+            $this->markTestSkipped('The checkout has an adm_plugins folder of its own, which this test must not touch.');
+        }
+
+        $this->writeUpdateScript('1_2', array(10 => 'updateStep10Succeed'));
+        FileSystemUtils::createDirectoryIfNotExists($oldPlugins . '/' . self::PLUGIN_ID);
+
+        try {
+            PluginInstaller::enable($this->plugin());
+        } finally {
+            FileSystemUtils::deleteDirectoryIfExists($oldPlugins, true);
+        }
+
+        $this->assertSame(1, $GLOBALS['helloPluginUpdateFirstStepRuns'] ?? 0);
+    }
+
+    /**
+     * Test that a takeover whose update scripts fail resumes with the update
      *
      * Starting the installation over would run install.sql on the tables it already created, so the
      * component record stays at the last step that ran. The plugin waits for its update - also when
@@ -849,7 +1018,7 @@ class PluginInstallerTest extends FilesystemTestCase
         $GLOBALS['helloPluginUpdateShouldFail'] = true;
 
         try {
-            PluginInstaller::enable($this->plugin());
+            PluginInstaller::install($this->plugin(), takeOver: true);
             $this->fail('The deliberately broken installation was expected to fail.');
         } catch (Exception $exception) {
             $this->assertStringContainsString('STEP: 20', $exception->getMessage());
@@ -893,6 +1062,34 @@ class PluginInstallerTest extends FilesystemTestCase
         $this->assertSame('Servus', $this->preferences((int)$gCurrentOrgId, $plugin)['hello_greeting']);
         $this->assertFileDoesNotExist($folder . '/' . LegacyConfig::CARRIED_FILE);
         $this->assertFileExists($folder . '/config.php', 'A file of the plugin itself is not touched.');
+    }
+
+    /**
+     * Test that a config.php of a plugin with a manifest is a file of that plugin
+     *
+     * It is not the file of an earlier version: it is neither run nor taken over, and the plugin is
+     * installed as a new one.
+     *
+     * @testdox A config.php beside the manifest is a file of the plugin and does not make its installation a takeover
+     */
+    public function testAConfigBesideTheManifestIsNoLegacyConfig(): void
+    {
+        $folder = $this->pluginsPath . '/' . self::PLUGIN_ID;
+        $this->createFixtureFile($folder, LegacyConfig::FILE, "<?php\n\$GLOBALS['helloPluginConfigRuns'] = true;\n");
+        $this->writeUpdateScript('1_2', array(10 => 'updateStep10Succeed', 30 => 'updateStep30ImportLegacyConfig'));
+
+        try {
+            $this->assertNull(LegacyConfig::find(self::PLUGIN_ID));
+
+            PluginInstaller::enable($this->plugin());
+
+            $this->assertArrayNotHasKey('helloPluginUpdateFirstStepRuns', $GLOBALS, 'A new installation runs no update step.');
+            $this->assertArrayNotHasKey('helloPluginConfigRuns', $GLOBALS, 'The config.php of the plugin must not be run.');
+            $this->assertSame(30, (int)$this->component()['com_update_step']);
+            $this->assertFileExists($folder . '/' . LegacyConfig::FILE);
+        } finally {
+            unset($GLOBALS['helloPluginConfigRuns']);
+        }
     }
 
     /**
@@ -944,7 +1141,7 @@ class PluginInstallerTest extends FilesystemTestCase
         $second = $this->getFixture()->createAndSaveOrganization('Second Organization', 'SECOND');
         $this->createFixtureFile(
             $this->pluginsPath . '/' . self::PLUGIN_ID,
-            'config.php',
+            LegacyConfig::CARRIED_FILE,
             "<?php\n\$plg_greeting = 'Servus';\n\$plg_unknown = 1;\n"
         );
         $this->writeUpdateScript('1_2', array(30 => 'updateStep30ImportLegacyConfig'));
@@ -969,21 +1166,21 @@ class PluginInstallerTest extends FilesystemTestCase
 
         $folder = $this->pluginsPath . '/' . self::PLUGIN_ID;
         // a syntax error: the semicolon is missing
-        $this->createFixtureFile($folder, 'config.php', "<?php\n\$plg_greeting = 'Servus'\n");
+        $this->createFixtureFile($folder, LegacyConfig::CARRIED_FILE, "<?php\n\$plg_greeting = 'Servus'\n");
         $this->writeUpdateScript('1_2', array(30 => 'updateStep30ImportLegacyConfig'));
 
         try {
             PluginInstaller::enable($this->plugin());
             $this->fail('The installation was expected to stop at the unreadable config.php.');
         } catch (Exception $exception) {
-            $this->assertStringContainsString('config.php', $exception->getMessage());
+            $this->assertStringContainsString(LegacyConfig::CARRIED_FILE, $exception->getMessage());
         }
 
-        $this->assertFileExists($folder . '/config.php', 'The old configuration must be kept.');
+        $this->assertFileExists($folder . '/' . LegacyConfig::CARRIED_FILE, 'The old configuration must be kept.');
         $this->assertFalse((bool)$this->component()['com_update_completed']);
         $this->assertSame(PluginRegistry::STATE_UPDATE, PluginRegistry::getState(self::PLUGIN_ID));
 
-        file_put_contents($folder . '/config.php', "<?php\n\$plg_greeting = 'Servus';\n");
+        file_put_contents($folder . '/' . LegacyConfig::CARRIED_FILE, "<?php\n\$plg_greeting = 'Servus';\n");
         $plugin = $this->plugin();
         PluginInstaller::update($plugin);
 
@@ -1002,7 +1199,7 @@ class PluginInstallerTest extends FilesystemTestCase
 
         $this->createFixtureFile(
             $this->pluginsPath . '/' . self::PLUGIN_ID,
-            'config.php',
+            LegacyConfig::CARRIED_FILE,
             "\xEF\xBB\xBF<?php\n\$plg_greeting = 'Servus';\n?>\n\n"
         );
         $this->writeUpdateScript('1_2', array(30 => 'updateStep30ImportLegacyConfig'));
@@ -1048,10 +1245,11 @@ class PluginInstallerTest extends FilesystemTestCase
     public function testAnOldConfigWithoutReadPermissionStopsTheInstallation(): void
     {
         $folder = $this->pluginsPath . '/' . self::PLUGIN_ID;
-        $this->createFixtureFile($folder, 'config.php', "<?php\n\$plg_greeting = 'Servus';\n");
-        chmod($folder . '/config.php', 0000);
-        if (is_readable($folder . '/config.php')) {
-            chmod($folder . '/config.php', 0644);
+        $file = $folder . '/' . LegacyConfig::CARRIED_FILE;
+        $this->createFixtureFile($folder, LegacyConfig::CARRIED_FILE, "<?php\n\$plg_greeting = 'Servus';\n");
+        chmod($file, 0000);
+        if (is_readable($file)) {
+            chmod($file, 0644);
             $this->markTestSkipped('The tests run as a user that can read every file.');
         }
         $this->writeUpdateScript('1_2', array(30 => 'updateStep30ImportLegacyConfig'));
@@ -1063,13 +1261,13 @@ class PluginInstallerTest extends FilesystemTestCase
             PluginInstaller::enable($this->plugin());
             $this->fail('The installation was expected to stop at the config.php it may not read.');
         } catch (Exception $exception) {
-            $this->assertStringContainsString('config.php', $exception->getMessage());
+            $this->assertStringContainsString(LegacyConfig::CARRIED_FILE, $exception->getMessage());
         } finally {
             restore_error_handler();
-            chmod($folder . '/config.php', 0644);
+            chmod($file, 0644);
         }
 
-        $this->assertFileExists($folder . '/config.php', 'The old configuration must be kept.');
+        $this->assertFileExists($file, 'The old configuration must be kept.');
         $this->assertFalse((bool)$this->component()['com_update_completed']);
     }
 
@@ -1149,7 +1347,7 @@ class PluginInstallerTest extends FilesystemTestCase
         FileSystemUtils::copyDirectory(ADMIDIO_PATH . '/plugins/birthday', $this->pluginsPath . '/birthday');
         $this->createFixtureFile(
             $this->pluginsPath . '/birthday',
-            'config.php',
+            LegacyConfig::CARRIED_FILE,
             "<?php\n\$plg_show_age = 1;\n\$plg_show_hinweis_keiner = 0;\n\$plg_show_zeitraum = 5;\n"
             . "\$plg_rolle_sql = array(2, 3);\n\$plg_birthday_roles_view_plugin = array();\n"
         );
@@ -1208,13 +1406,187 @@ class PluginInstallerTest extends FilesystemTestCase
 
         $this->writeUpdateScript('1_2', array(40 => 'updateStep40TakeOverMenuEntry'));
 
-        PluginInstaller::enable($this->plugin());
+        PluginInstaller::install($this->plugin(), takeOver: true);
 
         $this->assertSame(array(), $this->menuEntry(), 'The plugin got a second menu entry.');
         $entry = $this->menuEntry('hello_legacy');
         $this->assertSame((int)$this->component()['com_id'], (int)$entry['men_com_id']);
         $this->assertSame('My greeting', $entry['men_name']);
         $this->assertSame('/plugins/' . self::PLUGIN_ID . '/modules/index.php', $entry['men_url']);
+    }
+
+    /**
+     * Test that the menu entries of a plugin that no longer has modules/index.php are removed,
+     * while an entry an administrator pointed somewhere else stays
+     *
+     * @testdox An update that drops modules/index.php removes the menu entries that led to the plugin
+     */
+    public function testUpdateWithoutIndexPageRemovesTheOwnMenuEntries(): void
+    {
+        PluginInstaller::enable($this->plugin());
+        $componentId = (int)$this->component()['com_id'];
+        $this->assertNotSame(array(), $this->menuEntry(), 'The plugin did not get a menu entry.');
+
+        $entryFileId = $this->createPluginMenuEntry($componentId, '/plugins/' . self::PLUGIN_ID . '/plugin.php');
+        $customId = $this->createPluginMenuEntry($componentId, '/modules/announcements/announcements.php');
+
+        unlink($this->pluginsPath . '/' . self::PLUGIN_ID . '/modules/index.php');
+        $this->writeManifestVersion('1.3.0');
+        $plugin = $this->plugin();
+        $this->assertFalse($plugin->hasIndexPage());
+
+        PluginInstaller::update($plugin);
+
+        $this->assertSame(array(), $this->menuEntry(), 'The entry that led to modules/index.php is still there.');
+        $remaining = $this->getDatabase()
+            ->queryPrepared('SELECT men_id FROM ' . TBL_MENU . ' WHERE men_com_id = ?', array($componentId))
+            ->fetchAll(\PDO::FETCH_COLUMN);
+        $this->assertNotContains($entryFileId, array_map('intval', $remaining), 'The entry that led to plugin.php is still there.');
+        $this->assertSame(array($customId), array_map('intval', $remaining), 'An entry pointed elsewhere was removed.');
+    }
+
+    /**
+     * Create a menu entry below "Extensions" that belongs to the component of a plugin.
+     * @param int $componentId ID of the component of the plugin the entry belongs to.
+     * @param string $url The URL the entry stores, relative to the Admidio root.
+     * @return int The ID of the new menu entry.
+     * @throws Exception
+     */
+    private function createPluginMenuEntry(int $componentId, string $url): int
+    {
+        $entry = new MenuEntry($this->getDatabase());
+        $entry->setValue('men_men_id_parent', self::EXTENSIONS_NODE_ID);
+        $entry->setValue('men_com_id', $componentId);
+        $entry->setValue('men_name', 'Entry for ' . $url);
+        $entry->setValue('men_url', $url);
+        $entry->save();
+
+        return (int)$entry->getValue('men_id');
+    }
+
+    /**
+     * Test that the menu entries install.php creates with the ID of the plugin as prefix are linked
+     * to the plugin, and removed together with it, while the plugin still gets its own entry
+     *
+     * @testdox Menu entries install.php names after the plugin are linked to it and removed with it
+     */
+    public function testInstallLinksTheMenuEntriesInstallPhpCreated(): void
+    {
+        $this->writeLifecycleFile('install.php', <<<'PHP'
+            <?php
+            if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
+                exit('This page may not be called directly!');
+            }
+
+            global $gDb;
+
+            $entry = new \Admidio\Menu\Entity\MenuEntry($gDb);
+            $entry->setValue('men_men_id_parent', 3);
+            $entry->setValue('men_name', 'Hello list');
+            $entry->setValue('men_url', '/plugins/hello/modules/list.php');
+            $entry->save();
+            $entry->readDataById((int)$entry->getValue('men_id'));
+            $entry->setValue('men_name_intern', 'hello-list');
+            $entry->save();
+            PHP);
+
+        // an entry of another plugin whose ID merely starts with the same letters
+        $foreign = new MenuEntry($this->getDatabase());
+        $foreign->setValue('men_men_id_parent', self::EXTENSIONS_NODE_ID);
+        $foreign->setValue('men_name', 'Hello world list');
+        $foreign->setValue('men_url', '/plugins/helloworld/modules/index.php');
+        $foreign->save();
+        $foreign->readDataById((int)$foreign->getValue('men_id'));
+        $foreign->setValue('men_name_intern', 'helloworld-list');
+        $foreign->save();
+
+        // and one of a plugin whose ID continues "hello-", which is that plugin's and not this one's
+        FileSystemUtils::createDirectoryIfNotExists($this->pluginsPath . '/hello-extra');
+        PluginRegistry::reset();
+        $continued = new MenuEntry($this->getDatabase());
+        $continued->setValue('men_men_id_parent', self::EXTENSIONS_NODE_ID);
+        $continued->setValue('men_name', 'Hello extra list');
+        $continued->setValue('men_url', '/plugins/hello-extra/modules/index.php');
+        $continued->save();
+        $continued->readDataById((int)$continued->getValue('men_id'));
+        $continued->setValue('men_name_intern', 'hello-extra-list');
+        $continued->save();
+
+        PluginInstaller::enable($this->plugin());
+        $componentId = (int)$this->component()['com_id'];
+
+        $this->assertSame($componentId, (int)$this->menuEntry('hello-list')['men_com_id'], 'The entry of install.php was not linked.');
+        $this->assertSame($componentId, (int)$this->menuEntry()['men_com_id'], 'The plugin did not get its own entry.');
+        $this->assertSame(0, (int)$this->menuEntry('helloworld-list')['men_com_id'], 'The entry of another plugin was linked.');
+        $this->assertSame(0, (int)$this->menuEntry('hello-extra-list')['men_com_id'], 'The entry of the plugin "hello-extra" was linked.');
+
+        $this->assertTrue(PluginInstaller::remove($this->plugin()));
+
+        $this->assertSame(array(), $this->menuEntry('hello-list'), 'The entry of install.php outlived the plugin.');
+        $this->assertNotSame(array(), $this->menuEntry('helloworld-list'), 'The entry of another plugin was removed.');
+        $this->assertNotSame(array(), $this->menuEntry('hello-extra-list'), 'The entry of the plugin "hello-extra" was removed.');
+    }
+
+    /**
+     * Test that enabling and disabling announce a change of the state, and only a change
+     *
+     * The plugin is installed in an earlier request, so it is not loaded when it is enabled: it has
+     * to be loaded before the action, or it could not receive it about itself.
+     *
+     * @testdox Enabling and disabling a plugin fire plugin_enabled and plugin_disabled once per change
+     */
+    public function testEnableAndDisableAnnounceTheChange(): void
+    {
+        global $gCurrentOrgId;
+
+        $plugin = $this->plugin();
+        PluginInstaller::install($plugin);
+        PluginLoader::reset();
+
+        $calls = array();
+        foreach (array('plugin_enabled', 'plugin_disabled') as $action) {
+            Hooks::addAction($action, static function (Plugin $changed) use ($action, &$calls, $gCurrentOrgId): void {
+                $calls[] = array($action, $changed->id, PluginLoader::isLoaded($changed->id),
+                    PluginRegistry::isEnabled($changed->id), (int)$gCurrentOrgId);
+            });
+        }
+
+        PluginInstaller::enable($plugin);
+        PluginInstaller::enable($plugin);
+        PluginInstaller::disable($plugin);
+        PluginInstaller::disable($plugin);
+
+        $this->assertSame(array(
+            array('plugin_enabled', self::PLUGIN_ID, true, true, (int)$gCurrentOrgId),
+            array('plugin_disabled', self::PLUGIN_ID, true, false, (int)$gCurrentOrgId)
+        ), $calls);
+    }
+
+    /**
+     * Test that a callback of plugin_enabled that throws refuses the change
+     *
+     * @testdox A plugin_enabled callback that throws leaves the plugin disabled
+     */
+    public function testAPluginEnabledCallbackThatThrowsLeavesThePluginDisabled(): void
+    {
+        global $gCurrentOrgId;
+
+        $plugin = $this->plugin();
+        Hooks::addAction('plugin_enabled', static function (): void {
+            throw new RuntimeException('The organization cannot be prepared.');
+        });
+
+        try {
+            PluginInstaller::enable($plugin);
+            $this->fail('The throwing callback was expected to refuse enabling the plugin.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('The organization cannot be prepared.', $exception->getMessage());
+        }
+
+        // the installation stays, only the decision of the organization is taken back
+        $this->assertTrue(PluginRegistry::isInstalled(self::PLUGIN_ID));
+        $this->assertFalse(PluginRegistry::isEnabled(self::PLUGIN_ID));
+        $this->assertSame('0', $this->preferences((int)$gCurrentOrgId, $plugin)[$plugin->getEnabledSettingName()]);
     }
 
     /**
@@ -1396,12 +1768,12 @@ class PluginInstallerTest extends FilesystemTestCase
     }
 
     /**
-     * Test that an installation records the update steps it ran
+     * Test that an installation records the last update step of its version
      *
-     * Installing runs the update scripts, and records the last step of each. Without that the next
-     * update would run the update file of the installed version again.
+     * install.sql already created what the update file of the installed version describes. Without
+     * its last step recorded the next update would run that file.
      *
-     * @testdox Installing a plugin records the steps it ran, so the next update skips them
+     * @testdox Installing a plugin records the last step of its version, so the next update skips it
      */
     public function testAnUpdateDoesNotRepeatTheStepsOfTheInstalledVersion(): void
     {
@@ -1410,12 +1782,12 @@ class PluginInstallerTest extends FilesystemTestCase
 
         PluginInstaller::enable($this->plugin());
         $this->assertSame(10, (int)$this->component()['com_update_step']);
-        $this->assertSame(1, (int)$this->component()['com_beta'], 'Installing runs the update steps.');
+        $this->assertSame(0, (int)$this->component()['com_beta'], 'A new installation does not run the update steps.');
 
         $this->writeManifestVersion('1.3.0');
         PluginInstaller::update($this->plugin());
 
-        $this->assertSame(1, (int)$this->component()['com_beta'], 'The steps of the installed version must not run again.');
+        $this->assertSame(0, (int)$this->component()['com_beta'], 'The steps of the installed version must not run.');
         $this->assertSame('step of 1.3 ran', $this->component()['com_name'], 'The steps of the new version did run.');
         $this->assertSame('1.3.0', $this->component()['com_version']);
     }
@@ -1423,7 +1795,7 @@ class PluginInstallerTest extends FilesystemTestCase
     /**
      * Test that a plugin below version 2 has update steps at all
      *
-     * @testdox The update steps of a plugin with a version below 2.0 run and are recorded too
+     * @testdox The update steps of a plugin with a version below 2.0 are recorded too
      */
     public function testTheStepsOfAVersionBelowTwoAreRecorded(): void
     {
@@ -1433,7 +1805,7 @@ class PluginInstallerTest extends FilesystemTestCase
         PluginInstaller::enable($this->plugin());
 
         $this->assertSame(10, (int)$this->component()['com_update_step']);
-        $this->assertSame(4, (int)$this->component()['com_beta'], 'Installing runs the update steps.');
+        $this->assertSame(0, (int)$this->component()['com_beta'], 'A new installation does not run the update steps.');
     }
 
     /**
@@ -1545,6 +1917,194 @@ class PluginInstallerTest extends FilesystemTestCase
                 ->queryPrepared($sql, array((int)$gCurrentOrgId, 'plugin_hello_enabled'))
                 ->fetchColumn()
         );
+    }
+
+    /**
+     * Test that install.php runs after install.sql and before the component record exists
+     *
+     * The plugin is only installed, not enabled, so its entry file has not been included when the
+     * script runs; the classes of the plugin can be used all the same.
+     *
+     * @testdox install.php runs after install.sql, before the plugin has a component record, without its entry file
+     */
+    public function testInstallPhpRunsAfterInstallSql(): void
+    {
+        $this->setCoreBeta(0);
+        $this->writeLifecycleFile('install.sql', "UPDATE %PREFIX%_components SET com_beta = 11 WHERE com_type = 'SYSTEM' AND com_name_intern = 'CORE'");
+        $this->writeLifecycleScript('install.php');
+        $GLOBALS['helloPluginEntryFileRuns'] = 0;
+
+        PluginInstaller::install($this->plugin());
+
+        $this->assertSame(array(array(
+            'script' => 'install.php',
+            'plugin' => self::PLUGIN_ID,
+            'coreBeta' => 11,
+            'components' => 0,
+            'menuEntries' => 0,
+            'entryFileRuns' => 0,
+            'greeterLoadable' => true
+        )), $GLOBALS['helloPluginLifecycleRuns']);
+        $this->assertTrue(PluginRegistry::isInstalled(self::PLUGIN_ID));
+        $this->assertFalse(PluginRegistry::isEnabled(self::PLUGIN_ID));
+    }
+
+    /**
+     * Test that a failing install.php leaves the plugin uninstalled, and the next attempt starts over
+     *
+     * @testdox A failing install.php leaves no component record, and installing again runs install.sql and install.php again
+     */
+    public function testFailingInstallPhpLeavesThePluginUninstalled(): void
+    {
+        $this->setCoreBeta(0);
+        $this->writeLifecycleFile('install.sql', "UPDATE %PREFIX%_components SET com_beta = com_beta + 1 WHERE com_type = 'SYSTEM' AND com_name_intern = 'CORE'");
+        $this->writeLifecycleScript('install.php');
+        $GLOBALS['helloPluginLifecycleShouldFail'] = true;
+
+        try {
+            PluginInstaller::enable($this->plugin());
+            $this->fail('The failing install.php was expected to stop the installation.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('The test plugin lifecycle script failed.', $exception->getMessage());
+        }
+
+        $this->assertSame(array(), $this->component());
+        $this->assertSame(array(), $this->menuEntry());
+        $this->assertFalse(PluginRegistry::isInstalled(self::PLUGIN_ID));
+
+        $GLOBALS['helloPluginLifecycleShouldFail'] = false;
+        PluginRegistry::reset();
+        PluginInstaller::enable($this->plugin());
+
+        $this->assertCount(2, $GLOBALS['helloPluginLifecycleRuns']);
+        $this->assertSame(2, $this->getCoreBeta());
+        $this->assertTrue(PluginRegistry::isEnabled(self::PLUGIN_ID));
+    }
+
+    /**
+     * Test that uninstall.php runs first, for a plugin that is not enabled anywhere
+     *
+     * @testdox uninstall.php runs before anything is removed, also for a plugin that is not enabled
+     */
+    public function testUninstallPhpRunsFirstEvenWhenNotEnabled(): void
+    {
+        $this->setCoreBeta(0);
+        $this->writeLifecycleFile('uninstall.sql', "UPDATE %PREFIX%_components SET com_beta = 21 WHERE com_type = 'SYSTEM' AND com_name_intern = 'CORE'");
+        $this->writeLifecycleScript('uninstall.php');
+
+        $plugin = $this->plugin();
+        PluginInstaller::install($plugin);
+        $this->assertFalse(PluginRegistry::isEnabled(self::PLUGIN_ID));
+        $this->assertNotSame(array(), $this->menuEntry());
+        $GLOBALS['helloPluginEntryFileRuns'] = 0;
+
+        $this->assertTrue(PluginInstaller::remove($plugin));
+
+        $this->assertSame(array(array(
+            'script' => 'uninstall.php',
+            'plugin' => self::PLUGIN_ID,
+            'coreBeta' => 0,
+            'components' => 1,
+            'menuEntries' => 1,
+            'entryFileRuns' => 0,
+            'greeterLoadable' => true
+        )), $GLOBALS['helloPluginLifecycleRuns']);
+        $this->assertSame(21, $this->getCoreBeta());
+        $this->assertSame(array(), $this->component());
+    }
+
+    /**
+     * Test that a failing uninstall.php stops the removal before anything is taken away
+     *
+     * @testdox A failing uninstall.php keeps the plugin with its data, and removing it again runs the script again
+     */
+    public function testFailingUninstallPhpKeepsThePlugin(): void
+    {
+        $this->setCoreBeta(0);
+        $this->writeLifecycleFile('uninstall.sql', "UPDATE %PREFIX%_components SET com_beta = 21 WHERE com_type = 'SYSTEM' AND com_name_intern = 'CORE'");
+        $this->writeLifecycleScript('uninstall.php');
+
+        $plugin = $this->plugin();
+        PluginInstaller::enable($plugin);
+        $menuEntry = $this->menuEntry();
+        $GLOBALS['helloPluginLifecycleShouldFail'] = true;
+
+        try {
+            PluginInstaller::remove($plugin);
+            $this->fail('The failing uninstall.php was expected to stop the removal.');
+        } catch (PluginUninstallScriptException $exception) {
+            $this->assertSame(self::PLUGIN_ID, $exception->pluginId);
+            $this->assertSame('The test plugin lifecycle script failed.', $exception->getReason());
+        }
+
+        $this->assertNotSame(array(), $this->component());
+        $this->assertSame($menuEntry, $this->menuEntry());
+        $this->assertSame(0, $this->getCoreBeta(), 'uninstall.sql must not have run.');
+        $this->assertDirectoryExists($this->pluginsPath . '/' . self::PLUGIN_ID);
+        $this->assertTrue(PluginRegistry::isEnabled(self::PLUGIN_ID));
+
+        $GLOBALS['helloPluginLifecycleShouldFail'] = false;
+        $this->assertTrue(PluginInstaller::remove($plugin));
+
+        $this->assertCount(2, $GLOBALS['helloPluginLifecycleRuns']);
+        $this->assertSame(21, $this->getCoreBeta());
+        $this->assertSame(array(), $this->component());
+    }
+
+    /**
+     * Test that a plugin whose uninstall.php fails can be removed without it
+     *
+     * @testdox A plugin can be removed without its failing uninstall.php, and everything else of the removal still runs
+     */
+    public function testRemoveWithoutTheFailingUninstallPhp(): void
+    {
+        $this->setCoreBeta(0);
+        $this->writeLifecycleFile('uninstall.sql', "UPDATE %PREFIX%_components SET com_beta = 21 WHERE com_type = 'SYSTEM' AND com_name_intern = 'CORE'");
+        $this->writeLifecycleScript('uninstall.php');
+
+        $plugin = $this->plugin();
+        PluginInstaller::enable($plugin);
+        $GLOBALS['helloPluginLifecycleShouldFail'] = true;
+
+        $this->assertTrue(PluginInstaller::remove($plugin, true));
+
+        $this->assertArrayNotHasKey('helloPluginLifecycleRuns', $GLOBALS, 'uninstall.php must not run.');
+        $this->assertSame(21, $this->getCoreBeta(), 'uninstall.sql still runs.');
+        $this->assertSame(array(), $this->component());
+        $this->assertSame(array(), $this->menuEntry());
+        $this->assertDirectoryDoesNotExist($this->pluginsPath . '/' . self::PLUGIN_ID);
+    }
+
+    /**
+     * Test that plugin:remove only skips a failing uninstall.php when it is told to
+     *
+     * --yes confirms the removal, not leaving behind what the script should have cleaned up.
+     *
+     * @testdox plugin:remove --yes keeps a plugin whose uninstall.php fails and points to --skip-uninstall-script, which removes it
+     */
+    public function testCliRemoveSkipsAFailingUninstallPhpOnlyWhenTold(): void
+    {
+        $this->writeLifecycleScript('uninstall.php');
+        PluginInstaller::enable($this->plugin());
+        $GLOBALS['helloPluginLifecycleShouldFail'] = true;
+
+        try {
+            CoreTasks::pluginRemove(array(self::PLUGIN_ID), array_merge(self::CLI_OPTIONS, array('yes' => true)));
+            $this->fail('plugin:remove was expected to fail.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('The test plugin lifecycle script failed.', $exception->getMessage());
+            $this->assertStringContainsString('--skip-uninstall-script', $exception->getMessage());
+        }
+        $this->assertNotSame(array(), $this->component());
+
+        PluginRegistry::reset();
+        $this->assertSame(0, CoreTasks::pluginRemove(
+            array(self::PLUGIN_ID),
+            array_merge(self::CLI_OPTIONS, array('yes' => true, 'skip-uninstall-script' => true))
+        ));
+
+        $this->assertCount(1, $GLOBALS['helloPluginLifecycleRuns'], 'The second run must not run uninstall.php again.');
+        $this->assertSame(array(), $this->component());
     }
 
     /**
@@ -1764,6 +2324,85 @@ class PluginInstallerTest extends FilesystemTestCase
             . '    <step>stop</step>' . "\n"
             . '</update>' . "\n"
         );
+        PluginRegistry::reset();
+    }
+
+    /**
+     * Write a file into db_scripts/ of the copied plugin.
+     */
+    private function writeLifecycleFile(string $fileName, string $contents): void
+    {
+        $directory = $this->pluginsPath . '/' . self::PLUGIN_ID . '/db_scripts';
+        FileSystemUtils::createDirectoryIfNotExists($directory);
+
+        $this->createFixtureFile($directory, $fileName, $contents);
+    }
+
+    /**
+     * Write install.php or uninstall.php of the fixture plugin. The script records what it found
+     * in $GLOBALS['helloPluginLifecycleRuns'], and throws while
+     * $GLOBALS['helloPluginLifecycleShouldFail'] is set.
+     */
+    private function writeLifecycleScript(string $fileName): void
+    {
+        $this->writeLifecycleFile($fileName, <<<'PHP'
+            <?php
+            if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
+                exit('This page may not be called directly!');
+            }
+
+            global $gDb;
+
+            $GLOBALS['helloPluginLifecycleRuns'][] = array(
+                'script' => basename(__FILE__),
+                'plugin' => $plugin->id,
+                'coreBeta' => (int)$gDb->queryPrepared('SELECT com_beta FROM ' . TBL_COMPONENTS
+                    . " WHERE com_type = 'SYSTEM' AND com_name_intern = 'CORE'")->fetchColumn(),
+                'components' => (int)$gDb->queryPrepared('SELECT COUNT(*) FROM ' . TBL_COMPONENTS
+                    . " WHERE com_type = 'PLUGIN' AND com_name_intern = 'hello'")->fetchColumn(),
+                'menuEntries' => (int)$gDb->queryPrepared('SELECT COUNT(*) FROM ' . TBL_MENU
+                    . " WHERE men_name_intern = 'hello'")->fetchColumn(),
+                'entryFileRuns' => (int)($GLOBALS['helloPluginEntryFileRuns'] ?? 0),
+                'greeterLoadable' => class_exists(\AdmidioPlugin\Hello\Greeter::class)
+            );
+
+            if (!empty($GLOBALS['helloPluginLifecycleShouldFail'])) {
+                throw new RuntimeException('The test plugin lifecycle script failed.');
+            }
+            PHP);
+    }
+
+    /**
+     * com_beta of the core component, which the SQL files of the lifecycle tests write to: a column
+     * that exists in every installation and that no test reads otherwise.
+     */
+    private function setCoreBeta(int $value): void
+    {
+        $this->getDatabase()->queryPrepared(
+            'UPDATE ' . TBL_COMPONENTS . " SET com_beta = ? WHERE com_type = 'SYSTEM' AND com_name_intern = 'CORE'",
+            array($value)
+        );
+    }
+
+    private function getCoreBeta(): int
+    {
+        return (int)$this->getDatabase()->queryPrepared(
+            'SELECT com_beta FROM ' . TBL_COMPONENTS . " WHERE com_type = 'SYSTEM' AND com_name_intern = 'CORE'"
+        )->fetchColumn();
+    }
+
+    /**
+     * Put the folder of the fixture plugin as it was before the plugin system: no manifest, only
+     * its code and its config.php.
+     */
+    private function writeLegacyFolder(bool $withConfig = true): void
+    {
+        $folder = $this->pluginsPath . '/' . self::PLUGIN_ID;
+        FileSystemUtils::createDirectoryIfNotExists($folder);
+        $this->createFixtureFile($folder, 'index.php', "<?php\n");
+        if ($withConfig) {
+            $this->createFixtureFile($folder, LegacyConfig::FILE, "<?php\n\$plg_greeting = 'Servus';\n");
+        }
         PluginRegistry::reset();
     }
 

@@ -90,6 +90,17 @@ final class PluginLoaderTest extends PluginTestCase
     }
 
     /**
+     * @testdox A plugin without an entry file is loaded all the same
+     */
+    public function testPluginWithoutEntryFileIsLoaded(): void
+    {
+        $this->assertTrue(PluginLoader::load(PluginRegistry::get('no-entry')));
+
+        $this->assertTrue(PluginLoader::isLoaded('no-entry'));
+        $this->assertArrayNotHasKey('no-entry', PluginLoader::getFailures());
+    }
+
+    /**
      * @testdox Loading the same plugin again does not run its entry file again
      */
     public function testLoadingIsIdempotent(): void
@@ -122,7 +133,7 @@ final class PluginLoaderTest extends PluginTestCase
             'hello' => array('comId' => 1, 'version' => '1.2.0'),
             'no-entry' => array('comId' => 2, 'version' => '1.0.0')
         ));
-        // "hello" is installed but switched off here, and "no-entry" cannot be loaded at all.
+        // "hello" is switched off here, and "no-entry" has never been switched on.
         $GLOBALS['gSettingsManager'] = new PluginSettingsDouble(array('plugin_hello_enabled' => '0'));
 
         PluginLoader::loadEnabled();

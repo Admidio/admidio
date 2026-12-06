@@ -3,10 +3,20 @@
     <ul class="nav admidio-menu-function-node">
         {foreach $menuFunctions as $menuItem}
             {if {array_key_exists array=$menuItem key="items"}}
+                {* An entry with an own URL is a split button: the entry itself opens the URL, the arrow the menu. *}
+                {if $menuItem.url|substr:-1 !== '#'}
+                <li class="nav-item btn-group admidio-menu-function-split">
+                    <a id="{$menuItem.id}" class="nav-link btn btn-primary" href="{$menuItem.url}">
+                        <i class="{$menuItem.icon}"></i>{$menuItem.name}
+                    </a>
+                    <button type="button" class="nav-link btn btn-primary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false"
+                        aria-label="{$l10n->get('SYS_MORE')}" title="{$l10n->get('SYS_MORE')}"></button>
+                {else}
                 <li class="nav-item dropdown">
                     <a id="{$menuItem.id}" class="nav-link btn btn-primary dropdown-toggle" data-bs-toggle="dropdown" href="#" role="button" aria-expanded="false">
                         <i class="{$menuItem.icon}"></i>{$menuItem.name}
                     </a>
+                {/if}
                     <ul class="dropdown-menu">
                         {foreach $menuItem.items as $subItem}
                             <li>

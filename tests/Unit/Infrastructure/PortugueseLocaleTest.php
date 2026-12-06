@@ -6,7 +6,7 @@ use Admidio\Infrastructure\Language;
 use Admidio\Preferences\Service\PreferenceDefinitions;
 use Admidio\Tests\Support\AdmidioTestCase;
 use Admidio\UI\Component\DataTables;
-use HtmlPage;
+use Admidio\UI\Presenter\PagePresenter;
 use Psr\Log\NullLogger;
 use ReflectionProperty;
 
@@ -89,7 +89,12 @@ class PortugueseLocaleTest extends AdmidioTestCase
         );
     }
 
-    /** @dataProvider dataTablesLocales */
+    /**
+     * Verify that DataTables loads the expected translation asset for each locale.
+     * @param string $locale The requested Admidio locale.
+     * @param string $asset The expected locale suffix in the DataTables translation filename.
+     * @dataProvider dataTablesLocales
+     */
     public function testDataTablesLoadsTheRegionalAssetWithABaseLanguageFallback(string $locale, string $asset): void
     {
         $previousLanguage = $GLOBALS['gL10n'] ?? null;
@@ -103,7 +108,7 @@ class PortugueseLocaleTest extends AdmidioTestCase
         };
         try {
             $scripts = array();
-            $page = $this->createMock(HtmlPage::class);
+            $page = $this->createMock(PagePresenter::class);
             $page->method('addJavascript')->willReturnCallback(static function ($script) use (&$scripts): void {
                 $scripts[] = $script;
             });
