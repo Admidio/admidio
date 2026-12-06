@@ -18,16 +18,18 @@
  *             assign_user   - Assign registration to a user who is NOT yet a member of the organization
  *             delete_user   - Delete user account
  *             create_user   - Create new user and assign roles automatically without dialog
- *             send_login    - Registration does not need to be assigned, simply send login data
+ *             send_login    - Send new login data to an existing account
+ *             resolve_registration - Close the pending registration after assigning roles to an existing account
  ***********************************************************************************************
  */
-use Admidio\UI\Presenter\ContactsPresenter;
 use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\Service\RegistrationService;
 use Admidio\Infrastructure\Utils\SecurityUtils;
+use Admidio\UI\Presenter\ContactsPresenter;
 use Admidio\UI\Presenter\RegistrationPresenter;
-use Admidio\Users\Entity\User;
 use Admidio\Users\Entity\UserRegistration;
+
+$deleteRequest = ($_GET['mode'] ?? null) === 'delete_user';
 
 try {
     require_once(__DIR__ . '/../system/common.php');
@@ -38,13 +40,17 @@ try {
     }
 
     // Initialize and check the parameters
-    $getMode = admFuncVariableIsValid($_GET, 'mode', 'string', array('validValues' => array('show_list', 'show_similar', 'assign_member', 'assign_user', 'delete_user', 'create_user', 'send_login')));
+    $getMode = admFuncVariableIsValid($_GET, 'mode', 'string', array('validValues' => array('show_list', 'show_similar', 'assign_member', 'assign_user', 'delete_user', 'create_user', 'send_login', 'resolve_registration')));
+    $deleteRequest = $getMode === 'delete_user';
     $getUserUUID = admFuncVariableIsValid($_GET, 'user_uuid', 'uuid');
     $getUserUUIDAssigned = admFuncVariableIsValid($_GET, 'user_uuid_assigned', 'uuid');
     $getRegistrationId = admFuncVariableIsValid($_GET, 'id', 'string');
 
-    if ($getRegistrationId === '') {
+    if ($getRegistrationId === '' || $deleteRequest) {
         if (!$gValidLogin) {
+            if ($deleteRequest) {
+                throw new Exception('SYS_NO_RIGHTS');
+            }
             // if there is no login then show a profile form where the user can register himself
             admRedirect(ADMIDIO_URL . FOLDER_MODULES . '/profile/profile_new.php');
             // => EXIT
@@ -63,22 +69,49 @@ try {
         // => EXIT
     }
 
-    if ($getUserUUID === '') {
+    if ($getUserUUID === '' && ($getMode === '' || $getMode === 'show_list')) {
         // show list with all registrations that should be approved
         $page = new RegistrationPresenter();
         $page->setContentFullWidth();
         $page->createRegistrationList();
         $gNavigation->addStartUrl(CURRENT_URL, $page->getHeadline(), 'bi-card-checklist');
         $page->show();
+        exit();
     }
 
-    if (in_array($getMode, array('assign_member', 'assign_user', 'delete_user', 'create_user', 'send_login'), true)) {
+    if (in_array($getMode, array('assign_member', 'assign_user', 'delete_user', 'create_user', 'send_login', 'resolve_registration'), true)) {
         SecurityUtils::validateCsrfToken($_POST['adm_csrf_token'] ?? '');
     }
 
-    $registrationUser = new UserRegistration($gDb, $gProfileFields);
-    if (!$registrationUser->readDataByUuid($getUserUUID) || !$registrationUser->isPendingRegistration()) {
+    if ($getUserUUID === '') {
         throw new Exception('SYS_INVALID_PAGE_VIEW');
+    }
+
+    $registrationService = new RegistrationService($gDb, $getUserUUID);
+    if ($deleteRequest) {
+        $registrationService->closeRegistration();
+        echo json_encode(array('status' => 'success'));
+        exit();
+    }
+
+    if ($getMode === 'send_login' || $getMode === 'resolve_registration') {
+        if ($getUserUUIDAssigned === '') {
+            throw new Exception('SYS_INVALID_PAGE_VIEW');
+        }
+        $registrationService->closeRegistration($getUserUUIDAssigned, $getMode === 'send_login');
+
+        if ($getMode === 'resolve_registration') {
+            $gMessage->setForwardUrl(ADMIDIO_URL . FOLDER_MODULES . '/registration.php');
+            $gMessage->show($gL10n->get('SYS_ASSIGN_REGISTRATION_SUCCESSFUL'));
+        }
+        admRedirect(ADMIDIO_URL . FOLDER_MODULES . '/registration.php');
+    }
+
+    if ($getMode === 'show_similar' || $getMode === 'create_user') {
+        $registrationUser = new UserRegistration($gDb, $gProfileFields);
+        if (!$registrationUser->readDataByUuid($getUserUUID) || !$registrationUser->isPendingRegistration()) {
+            throw new Exception('SYS_INVALID_PAGE_VIEW');
+        }
     }
 
     if ($getMode === 'show_similar') {
@@ -89,22 +122,14 @@ try {
 
         // create html page object
         $page = new ContactsPresenter('adm_registration_assign', $headline);
-        $registrationUser = new User($gDb, $gProfileFields);
-        $registrationUser->readDataByUuid($getUserUUID);
         $page->createContentAssignUser($registrationUser, true);
         $page->show();
     } elseif (in_array($getMode, array('assign_member', 'assign_user'))) {
-        $registrationService = new RegistrationService($gDb, $getUserUUID);
         $message = $registrationService->assignRegistration($getUserUUIDAssigned, $getMode === 'assign_member');
 
         $gMessage->setForwardUrl($message['forwardUrl']);
         $gMessage->show($message['message']);
         // => EXIT
-    } elseif ($getMode === 'delete_user') {
-        // delete registration
-        $registrationUser->delete();
-        echo json_encode(array('status' => 'success'));
-        exit();
     } elseif ($getMode === 'create_user') {
         // accept a registration, assign necessary roles and send a notification email
 
@@ -120,23 +145,7 @@ try {
             $gMessage->show($gL10n->get('SYS_ASSIGN_REGISTRATION_SUCCESSFUL'));
             // => EXIT
         }
-    } elseif ($getMode === 'send_login') {
-        // User already exists and has a login than sent access data with a new password
-
-        $user = new User($gDb, $gProfileFields);
-        if (!$user->readDataByUuid($getUserUUIDAssigned) || !$user->getValue('usr_valid')
-            || $user->getValue('usr_login_name', 'database') === '' || !$user->isMemberOfOrganization()
-            || !$gCurrentUser->hasRightEditProfile($user)) {
-            throw new Exception('SYS_NO_RIGHTS');
-        }
-        $user->sendNewPassword();
-
-        // delete the registration because it isn't necessary anymore
-        $registrationUser->notSendEmail();
-        $registrationUser->delete();
-        admRedirect(ADMIDIO_URL.FOLDER_MODULES.'/registration.php');
-        // => EXIT
     }
 } catch (Throwable $e) {
-    handleException($e);
+    handleException($e, $deleteRequest);
 }
