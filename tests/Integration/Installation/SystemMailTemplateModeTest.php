@@ -13,16 +13,24 @@ use Admidio\Users\Entity\User;
 class SystemMailTemplateModeTest extends DatabaseTestCase
 {
     private mixed $previousSession;
+    private string $previousMailSenderEmail;
+    private string $previousMailSenderName;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->previousSession = $GLOBALS['gCurrentSession'];
         $GLOBALS['gCurrentSession'] = new \Admidio\Session\Entity\Session($this->getDatabase(), COOKIE_PREFIX);
+        $this->previousMailSenderEmail = $GLOBALS['gSettingsManager']->getString('mail_sender_email');
+        $this->previousMailSenderName = $GLOBALS['gSettingsManager']->getString('mail_sender_name');
+        $GLOBALS['gSettingsManager']->set('mail_sender_email', 'admin@example.org');
+        $GLOBALS['gSettingsManager']->set('mail_sender_name', 'Admidio Test');
     }
 
     protected function tearDown(): void
     {
+        $GLOBALS['gSettingsManager']->set('mail_sender_email', $this->previousMailSenderEmail);
+        $GLOBALS['gSettingsManager']->set('mail_sender_name', $this->previousMailSenderName);
         $GLOBALS['gCurrentSession'] = $this->previousSession;
         parent::tearDown();
     }
