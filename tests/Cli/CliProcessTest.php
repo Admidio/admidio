@@ -1144,6 +1144,13 @@ class CliProcessTest extends DatabaseTestCase
             $participants = $this->adminCliJson(array('event:participants', $eventUuid));
             $this->assertSame(array('first-' . $suffix), array_column($participants, 'comment'));
 
+            // seeing the event is not enough to see its participants and their comments
+            $this->adminCliFails(
+                array('--as=' . $guest, 'event:participants', $eventUuid),
+                5,
+                (new Language('en'))->get('SYS_NO_RIGHTS')
+            );
+
             // the second one does not, and nothing of the refused sign-up is written
             $this->adminCliFails(
                 array('--as=' . $guest, 'event:participate', $eventUuid, '--comment=second-' . $suffix),
