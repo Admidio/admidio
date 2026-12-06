@@ -13,6 +13,10 @@ switch (parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH)) {
         error_log(str_repeat('x', 8192));
         echo 'noise';
         break;
+    case '/fragment':
+        // A UTF-8 fragment without a charset declaration.
+        echo '<p class="greeting">Grüße aus Österreich</p>';
+        break;
     case '/cookie':
         setcookie('http_test', 'browser-state', ['httponly' => true, 'path' => '/']);
         break;

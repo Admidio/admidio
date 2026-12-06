@@ -157,6 +157,31 @@ class HttpClientTest extends AdmidioTestCase
         ];
     }
 
+    /**
+     * A fragment without a charset declaration is read as UTF-8, so text queries with umlauts match
+     *
+     * @testdox An HTML fragment is parsed as UTF-8
+     */
+    public function testHtmlFragmentIsParsedAsUtf8(): void
+    {
+        $xpath = (new HttpClient(self::$url))->request('/fragment')->xpath();
+        $this->assertSame('Grüße aus Österreich', $xpath->query('//p[@class="greeting"]')->item(0)->textContent);
+        $this->assertSame(1, $xpath->query('//p[contains(., "Grüße")]')->length);
+    }
+
+    /**
+     * An empty body fails with a clear message instead of a ValueError from DOMDocument
+     *
+     * @testdox An empty body is not parsed as HTML
+     */
+    public function testEmptyBodyIsNotParsedAsHtml(): void
+    {
+        $response = (new HttpClient(self::$url))->request('/echo', [], 'HEAD');
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('empty body of an HTTP 200 response');
+        $response->xpath();
+    }
+
     public function testHeadersAreCaseInsensitiveAndDoNotLeakBetweenRequests(): void
     {
         $browser = new HttpClient(self::$url);
