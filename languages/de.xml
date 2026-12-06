@@ -312,6 +312,7 @@
   <string name="SYS_CALENDAR_FEED_ADD">Kalender-Feed anlegen</string>
   <string name="SYS_CALENDAR_FEED_CALENDAR_MISSING">Kalender existiert nicht mehr</string>
   <string name="SYS_CALENDAR_FEED_CREATED">Kalender-Feed angelegt</string>
+  <string name="SYS_CALENDAR_FEED_ERROR">Der Kalender-Feed konnte nicht erzeugt werden.</string>
   <string name="SYS_CALENDAR_FEED_EXISTING">Deine Kalender-Feeds</string>
   <string name="SYS_CALENDAR_FEED_EXPIRED_STATUS">Abgelaufen</string>
   <string name="SYS_CALENDAR_FEED_EXPIRES">Gültig bis</string>

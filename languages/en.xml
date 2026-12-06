@@ -313,6 +313,7 @@
   <string name="SYS_CALENDAR_FEED_ADD">Create calendar feed</string>
   <string name="SYS_CALENDAR_FEED_CALENDAR_MISSING">Calendar no longer exists</string>
   <string name="SYS_CALENDAR_FEED_CREATED">Calendar feed created</string>
+  <string name="SYS_CALENDAR_FEED_ERROR">The calendar feed could not be generated.</string>
   <string name="SYS_CALENDAR_FEED_EXISTING">Your calendar feeds</string>
   <string name="SYS_CALENDAR_FEED_EXPIRED_STATUS">Expired</string>
   <string name="SYS_CALENDAR_FEED_EXPIRES">Expires on</string>

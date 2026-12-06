@@ -92,7 +92,7 @@ try {
         }
 
         $eventService = new EventService($gDb);
-        $eventService->exportICal('', $feedCategoryUuid, $getDateFrom, $getDateTo, true);
+        $eventService->exportICal('', $feedCategoryUuid, $getDateFrom, $getDateTo, true, true);
         exit();
     }
 
@@ -240,9 +240,15 @@ try {
     }
 } catch (Throwable $e) {
     if (($getMode ?? '') === 'feed') {
-        http_response_code(400);
+        $gLogger->error('Calendar feed request failed', array(
+            'exception' => get_class($e),
+            'message' => $e->getMessage()
+        ));
+
+        http_response_code(500);
         header('Content-Type: text/plain; charset=utf-8');
-        echo strip_tags($e->getMessage());
+        header('Cache-Control: no-store');
+        echo $gL10n->get('SYS_CALENDAR_FEED_ERROR');
     } elseif (in_array($getMode, array('participation_form', 'recurrence_scope_form'), true)) {
         $gMessage->showInModalWindow();
         handleException($e);
