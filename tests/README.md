@@ -148,9 +148,10 @@ If the entire PHP process is forcibly killed, the random prefix and
 temporary files can remain and require removal; a subsequent run uses a new prefix.
 
 If setup or cleanup fails, the error names the private runtime directory and a diagnostic file
-under `tests/reports/http/`. Reports identify the phase (`setup`, `test` or `cleanup`) and give
-a recovery command with the engine and file path. Setup still attempts automatic cleanup;
-if that succeeds, there is nothing left to remove. A cleanup failure retains the installation.
+under `tests/reports/http/`. Reports identify the phase (`setup`, `test` or `cleanup`) and, while
+an installation is left over, give a recovery command with the engine and file path. A failed
+setup is cleaned up automatically before its report is written; if that succeeds, the report says
+that there is nothing left to remove. A cleanup failure retains the installation.
 
 To recover a retained installation after PHPUnit has exited:
 
@@ -228,7 +229,8 @@ composer test:http -- --log-junit tests/reports/http/junit.xml
 ```
 
 Failing route tests and setup/cleanup failures also save diagnostics under `tests/reports/http/`.
-These contain phase, private runtime path, recovery command and server request statuses/paths.
+These contain phase, private runtime path, recovery command (if anything is left over) and
+server request statuses/paths.
 They omit query strings, cookies, response bodies, raw PHP logs and configuration contents.
 GitHub Actions prints the sanitized diagnostic files directly in the workflow log when the
 HTTP suite fails. It does not upload artifacts or generate JUnit reports automatically;

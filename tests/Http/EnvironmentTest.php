@@ -83,6 +83,12 @@ class EnvironmentTest extends AdmidioTestCase
         $this->assertDirectoryDoesNotExist($environment->directory);
     }
 
+    /**
+     * A setup failure is reported with a diagnostic file; the partial copy is removed, so the report
+     * offers no recovery command
+     *
+     * @testdox A setup failure produces diagnostics and removes the partial copy
+     */
     public function testSetupFailureProducesDiagnosticsAndRemovesPartialCopy(): void
     {
         // Fail copying before installation, without adding a test hook to the environment.
@@ -99,7 +105,9 @@ class EnvironmentTest extends AdmidioTestCase
             $this->assertFileExists($report);
             $diagnostics = file_get_contents($report);
             $this->assertStringContainsString('Phase: setup', $diagnostics);
-            $this->assertStringContainsString('cleanup-http-test.php', $diagnostics);
+            // The partial copy was removed, so there is nothing a recovery command could do.
+            $this->assertStringNotContainsString('cleanup-http-test.php', $diagnostics);
+            $this->assertStringContainsString('nothing left to remove', $diagnostics);
             $this->assertSame(1, preg_match('/Runtime directory: ([^\r\n]+)/', $diagnostics, $directory));
             $this->assertDirectoryDoesNotExist($directory[1]);
         } finally {

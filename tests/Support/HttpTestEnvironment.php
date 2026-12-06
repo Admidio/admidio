@@ -71,13 +71,17 @@ final class HttpTestEnvironment
             $this->prepared = true;
             $this->fixture('install');
         } catch (Throwable $exception) {
-            $failure = $this->failure('setup', $exception);
+            // Clean up before writing the report, so it only offers a recovery command for what is
+            // really left over. The server log is read first, the cleanup removes it.
+            $diagnostics = $this->diagnostics();
+            $cleanupFailure = '';
             try {
-                $this->close();
+                $this->release();
             } catch (Throwable $cleanupException) {
-                throw new RuntimeException($failure->getMessage() . "\nHTTP cleanup also failed: " . $cleanupException->getMessage(), 0, $exception);
+                $cleanupFailure = "\nHTTP cleanup also failed: " . $cleanupException->getMessage();
             }
-            throw $failure;
+            $failure = $this->failure('setup', $exception, $diagnostics);
+            throw new RuntimeException($failure->getMessage() . $cleanupFailure, 0, $exception);
         }
     }
 
@@ -193,25 +197,46 @@ final class HttpTestEnvironment
         return $output;
     }
 
-    public function writeDiagnostics(string $name, string $phase): string
+    /**
+     * Write a diagnostic report under tests/reports/http/
+     *
+     * The report names a recovery command only while the runtime directory or the tables of the
+     * installation may still exist.
+     *
+     * @param string $name Name of the report file, without extension; unsafe characters are replaced.
+     * @param string $phase Phase that failed: setup, test or cleanup.
+     * @param string|null $diagnostics Server diagnostics read earlier, or null to read them now.
+     * @return string Returns the path of the report file.
+     */
+    public function writeDiagnostics(string $name, string $phase, ?string $diagnostics = null): string
     {
         $directory = dirname(__DIR__) . '/reports/http';
         if (!is_dir($directory)) {
             mkdir($directory, 0700, true);
         }
         $file = $directory . '/' . preg_replace('/[^a-zA-Z0-9_.-]/', '_', $name) . '.log';
+        $recovery = $this->created || $this->prepared
+            ? 'Recovery (same test database settings): TEST_DATABASE_ENGINE=' . escapeshellarg(admidioTestEnv('TEST_DATABASE_ENGINE'))
+                . ' TEST_FILES_PATH=' . escapeshellarg(dirname($this->directory))
+                . ' php tests/bin/cleanup-http-test.php ' . escapeshellarg($this->directory)
+            : 'Recovery: nothing left to remove, the runtime directory and tables were already cleaned up.';
         file_put_contents($file, 'Phase: ' . $phase . "\nRuntime directory: " . $this->directory
-            . "\nRecovery (same test database settings): TEST_DATABASE_ENGINE=" . escapeshellarg(admidioTestEnv('TEST_DATABASE_ENGINE'))
-            . ' TEST_FILES_PATH=' . escapeshellarg(dirname($this->directory))
-            . ' php tests/bin/cleanup-http-test.php ' . escapeshellarg($this->directory)
-            . "\n" . $this->diagnostics());
+            . "\n" . $recovery . "\n" . ($diagnostics ?? $this->diagnostics()));
         return $file;
     }
 
-    private function failure(string $phase, Throwable $exception): RuntimeException
+    /**
+     * Write a diagnostic report and wrap the failure with its location
+     *
+     * @param string $phase Phase that failed: setup or cleanup.
+     * @param Throwable $exception The original failure.
+     * @param string|null $diagnostics Server diagnostics read before a cleanup, or null to read them now.
+     * @return RuntimeException Returns the exception to throw.
+     */
+    private function failure(string $phase, Throwable $exception, ?string $diagnostics = null): RuntimeException
     {
         try {
-            $report = $this->writeDiagnostics($phase . '-' . $this->prefix, $phase);
+            $report = $this->writeDiagnostics($phase . '-' . $this->prefix, $phase, $diagnostics);
         } catch (Throwable $reportException) {
             $report = 'could not write HTTP diagnostics (' . get_class($reportException) . ')';
         }
@@ -236,25 +261,46 @@ final class HttpTestEnvironment
         self::removeDirectory($site);
     }
 
+    /**
+     * Stop the server, drop the tables and remove the runtime directory
+     *
+     * A failure retains the installation and writes a cleanup report; calling close() again
+     * retries the cleanup. Closing an environment that is already removed is harmless.
+     */
     public function close(): void
     {
         try {
-            $this->server?->stop();
-            if ($this->prepared) {
-                // Retain the bootstrap and configuration on failure so cleanup can be retried.
-                $this->fixture('drop');
-                $this->prepared = false;
-            }
-            if ($this->created) {
-                self::removeDirectory($this->directory);
-                $this->created = false;
-            }
-            $this->server = null;
+            $this->release();
         } catch (Throwable $exception) {
             throw $this->failure('cleanup', $exception);
         }
     }
 
+    /**
+     * Release every resource of the environment that is still held
+     *
+     * The flags are only reset after a step succeeded, so a failed step is retried by the next call.
+     */
+    private function release(): void
+    {
+        $this->server?->stop();
+        if ($this->prepared) {
+            // Retain the bootstrap and configuration on failure so cleanup can be retried.
+            $this->fixture('drop');
+            $this->prepared = false;
+        }
+        if ($this->created) {
+            self::removeDirectory($this->directory);
+            $this->created = false;
+        }
+        $this->server = null;
+    }
+
+    /**
+     * Remove a runtime directory without following its symbolic links
+     *
+     * @param string $directory Runtime directory of the test site.
+     */
     private static function removeDirectory(string $directory): void
     {
         if (is_dir($directory)) {
