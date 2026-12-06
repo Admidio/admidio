@@ -197,8 +197,9 @@ announcement. Runtime files always come from the checkout being tested.
 it is visible, rejects an ordinary member's forged update, and deletes it through the real
 action. Invalid CSRF tokens must leave the data unchanged on both create and delete. The test
 reads the category and form token from the edit form and the distinct session token from the
-rendered delete confirmation action. It restores its data through HTTP, with class cleanup as
-a fallback if an earlier assertion fails.
+rendered delete confirmation action. It restores its data through HTTP. If an earlier assertion
+fails, it still tries to delete the announcement but reports the original failure; the class
+cleanup is the fallback.
 
 To add a route test, extend `HttpTestCase` and assert both status and meaningful response content:
 
