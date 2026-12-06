@@ -72,9 +72,14 @@ try {
         $page->show();
     }
 
-    // create user objects
+    if (in_array($getMode, array('assign_member', 'assign_user', 'delete_user', 'create_user', 'send_login'), true)) {
+        SecurityUtils::validateCsrfToken($_POST['adm_csrf_token'] ?? '');
+    }
+
     $registrationUser = new UserRegistration($gDb, $gProfileFields);
-    $registrationUser->readDataByUuid($getUserUUID);
+    if (!$registrationUser->readDataByUuid($getUserUUID) || !$registrationUser->isPendingRegistration()) {
+        throw new Exception('SYS_INVALID_PAGE_VIEW');
+    }
 
     if ($getMode === 'show_similar') {
         // set headline of the script
@@ -89,9 +94,6 @@ try {
         $page->createContentAssignUser($registrationUser, true);
         $page->show();
     } elseif (in_array($getMode, array('assign_member', 'assign_user'))) {
-        // check the CSRF token of the form against the session token
-        SecurityUtils::validateCsrfToken($_POST['adm_csrf_token']);
-
         $registrationService = new RegistrationService($gDb, $getUserUUID);
         $message = $registrationService->assignRegistration($getUserUUIDAssigned, $getMode === 'assign_member');
 
@@ -99,18 +101,12 @@ try {
         $gMessage->show($message['message']);
         // => EXIT
     } elseif ($getMode === 'delete_user') {
-        // check the CSRF token of the form against the session token
-        SecurityUtils::validateCsrfToken($_POST['adm_csrf_token']);
-
         // delete registration
         $registrationUser->delete();
         echo json_encode(array('status' => 'success'));
         exit();
     } elseif ($getMode === 'create_user') {
         // accept a registration, assign necessary roles and send a notification email
-
-        // check the CSRF token of the form against the session token
-        SecurityUtils::validateCsrfToken($_POST['adm_csrf_token']);
 
         $registrationUser->acceptRegistration();
 
@@ -127,11 +123,12 @@ try {
     } elseif ($getMode === 'send_login') {
         // User already exists and has a login than sent access data with a new password
 
-        // check the CSRF token of the form against the session token
-        SecurityUtils::validateCsrfToken($_POST['adm_csrf_token']);
-
         $user = new User($gDb, $gProfileFields);
-        $user->readDataByUuid($getUserUUIDAssigned);
+        if (!$user->readDataByUuid($getUserUUIDAssigned) || !$user->getValue('usr_valid')
+            || $user->getValue('usr_login_name', 'database') === '' || !$user->isMemberOfOrganization()
+            || !$gCurrentUser->hasRightEditProfile($user)) {
+            throw new Exception('SYS_NO_RIGHTS');
+        }
         $user->sendNewPassword();
 
         // delete the registration because it isn't necessary anymore
