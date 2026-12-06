@@ -7471,9 +7471,18 @@ final class CoreTasks
         return 0;
     }
 
+    /**
+     * Lists the participants of an event with their guest count and registration comment.
+     * Requires the same rights as the participant column of the event list. The registration
+     * comment is only listed when the event has no comment privacy or the user may manage the event.
+     * @param array<int,string> $arguments Positional arguments; the first one is the UUID of the event.
+     * @param array<string,mixed> $options Command options, e.g. the output format.
+     * @return int Exit status of the command.
+     * @throws Exception SYS_NO_RIGHTS if the user may not see the event or its participants.
+     */
     public static function eventParticipants(array $arguments, array $options): int
     {
-        global $gDb;
+        global $gDb, $gCurrentUser;
 
         $event = self::resolveEvent(CliApplication::requireArgument($arguments, 0, 'event'));
         if (!$event->isVisible()) {
@@ -7484,6 +7493,15 @@ final class CoreTasks
             return 0;
         }
 
+        // the same rights the participant column of the event list requires
+        $eventRoleId = (int)$event->getValue('dat_rol_id');
+        if (!$gCurrentUser->hasRightViewRole($eventRoleId)
+            && !$gCurrentUser->isLeaderOfRole($eventRoleId)
+            && !$gCurrentUser->isAdministratorEvents()) {
+            throw new Exception('SYS_NO_RIGHTS');
+        }
+
+        // the comments of an event with comment privacy stay hidden from users who may not manage it
         $canManageEvent = $event->canManageEvent();
         $showComments = !(bool)$event->getValue('dat_comment_privacy') || $canManageEvent;
 
