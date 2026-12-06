@@ -37,6 +37,7 @@ try {
     }
 
     header('Content-type: text/html; charset=utf-8');
+    header('Cache-Control: no-store, no-cache, must-revalidate');
 
     $getMode = admFuncVariableIsValid($_GET, 'mode', 'string', array(
         'defaultValue' => 'html',
