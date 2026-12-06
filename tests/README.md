@@ -126,8 +126,12 @@ php admidio cli:defaultconfig --output=adm_my_files/cli-config.php
 
 Run `composer test:http` or `TEST_DATABASE_ENGINE=postgres composer test:http`.
 The suite validates the test environment, copies runtime files to a private temporary directory
-inside `TEST_FILES_PATH`, installs Admidio through its production installer with a random
-`ht...` table prefix, and starts PHP's built-in server on `127.0.0.1` with a temporary port.
+inside `TEST_FILES_PATH`, starts PHP's built-in server on `127.0.0.1` with a temporary port, and
+installs Admidio through its production installer with a random `ht...` table prefix. Files that
+git ignores, such as locally installed plugins and themes, are not copied, so every checkout tests
+the same application; this needs `git`. The Composer packages are symbolic links into the
+checkout's `vendor/` (copied where symbolic links are not available); only `vendor/autoload.php`
+and `vendor/composer/` are copied.
 The checkout's configuration, uploaded files and CLI policy are never changed. Existing test
 tables under other prefixes remain untouched. Fixtures are committed because HTTP requests use
 separate database connections; these tests do not use `DatabaseTestCase` transaction rollback.

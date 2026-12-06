@@ -2,15 +2,20 @@
 
 namespace Admidio\Tests\Support;
 
+use RecursiveCallbackFilterIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use RuntimeException;
+use SplFileInfo;
 use Symfony\Component\Process\Process;
 use Throwable;
 
 /** A disposable installation served by the real PHP HTTP SAPI, without application bypasses. */
 final class HttpTestEnvironment
 {
+    /** Checkout directories the test site needs; vendor/ is handled on its own. */
+    private const RUNTIME_DIRECTORIES = ['src', 'system', 'modules', 'install', 'languages', 'libs', 'themes', 'plugins', 'hooks', 'rss'];
+
     public readonly string $directory;
     public readonly string $url;
     private string $prefix;
@@ -42,19 +47,14 @@ final class HttpTestEnvironment
                 throw new RuntimeException('Cannot create the private HTTP runtime directory.');
             }
             $this->created = true;
-            // Copy runtime files, never the checkout's config, uploads, .git or test secrets.
-            foreach (['src', 'system', 'modules', 'install', 'languages', 'libs', 'themes', 'plugins', 'hooks', 'rss', 'vendor'] as $name) {
-                $source = $root . '/' . $name;
-                mkdir($this->directory . '/' . $name);
-                foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($source, RecursiveDirectoryIterator::SKIP_DOTS), RecursiveIteratorIterator::SELF_FIRST) as $entry) {
-                    $target = $this->directory . '/' . $name . '/' . substr($entry->getPathname(), strlen($source) + 1);
-                    if ($entry->isDir()) {
-                        mkdir($target);
-                    } elseif (!copy($entry->getPathname(), $target)) {
-                        throw new RuntimeException('Cannot copy HTTP runtime file: ' . $entry->getPathname());
-                    }
-                }
+            // Copy runtime files, never the checkout's config, uploads, .git or test secrets. Files that
+            // git ignores, such as locally installed plugins and themes, would make the result depend
+            // on the developer's machine.
+            $ignored = self::ignoredPaths($root);
+            foreach (self::RUNTIME_DIRECTORIES as $name) {
+                self::copyTree($root, $name, $this->directory, $ignored);
             }
+            self::linkVendor($root, $this->directory);
             copy($root . '/index.php', $this->directory . '/index.php');
             mkdir($this->directory . '/adm_my_files', 0700);
             foreach (['templates', 'temp', 'logs', 'sessions'] as $name) {
@@ -78,6 +78,85 @@ final class HttpTestEnvironment
                 throw new RuntimeException($failure->getMessage() . "\nHTTP cleanup also failed: " . $cleanupException->getMessage(), 0, $exception);
             }
             throw $failure;
+        }
+    }
+
+    /**
+     * List the paths below the runtime directories that git ignores
+     *
+     * @param string $root Root directory of the checkout.
+     * @return array<string,true> Returns the paths relative to the checkout as keys; directories end with a slash.
+     */
+    private static function ignoredPaths(string $root): array
+    {
+        $process = new Process(['git', 'ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '-z', '--', ...self::RUNTIME_DIRECTORIES], $root);
+        $process->run();
+        if (!$process->isSuccessful()) {
+            throw new RuntimeException('HTTP tests need git to leave ignored local plugins and themes out of the test site: '
+                . trim($process->getErrorOutput()));
+        }
+        return array_fill_keys(array_filter(explode("\0", $process->getOutput())), true);
+    }
+
+    /**
+     * Copy one directory of the checkout into the test site
+     *
+     * @param string $root Root directory of the checkout.
+     * @param string $name Directory to copy, relative to the checkout.
+     * @param string $site Runtime directory of the test site.
+     * @param array<string,true> $ignored Paths relative to the checkout that are left out, see ignoredPaths().
+     */
+    private static function copyTree(string $root, string $name, string $site, array $ignored): void
+    {
+        // git lists an ignored directory with a trailing slash, but a link to one without.
+        $relative = static fn (SplFileInfo $entry): string
+            => str_replace('\\', '/', substr($entry->getPathname(), strlen($root) + 1))
+                . ($entry->isDir() && !$entry->isLink() ? '/' : '');
+        $entries = new RecursiveIteratorIterator(
+            new RecursiveCallbackFilterIterator(
+                new RecursiveDirectoryIterator($root . '/' . $name, RecursiveDirectoryIterator::SKIP_DOTS),
+                static fn (SplFileInfo $entry): bool => !isset($ignored[$relative($entry)])
+            ),
+            RecursiveIteratorIterator::SELF_FIRST
+        );
+        mkdir($site . '/' . $name);
+        foreach ($entries as $entry) {
+            $target = $site . '/' . rtrim($relative($entry), '/');
+            if ($entry->isDir()) {
+                mkdir($target);
+            } elseif (!copy($entry->getPathname(), $target)) {
+                throw new RuntimeException('Cannot copy HTTP runtime file: ' . $entry->getPathname());
+            }
+        }
+    }
+
+    /**
+     * Give the test site the checkout's Composer packages without copying them
+     *
+     * The packages are symbolic links into the checkout. The autoloader is copied, so it resolves
+     * Admidio's own classes inside the test site and a test can break it without touching the
+     * checkout. Without symbolic link support, e.g. on Windows without developer mode, the
+     * packages are copied.
+     *
+     * @param string $root Root directory of the checkout.
+     * @param string $site Runtime directory of the test site.
+     */
+    private static function linkVendor(string $root, string $site): void
+    {
+        mkdir($site . '/vendor');
+        foreach (new \FilesystemIterator($root . '/vendor', \FilesystemIterator::SKIP_DOTS) as $entry) {
+            $name = 'vendor/' . $entry->getFilename();
+            if ($name === 'vendor/autoload.php') {
+                if (!copy($entry->getPathname(), $site . '/' . $name)) {
+                    throw new RuntimeException('Cannot copy HTTP runtime file: ' . $entry->getPathname());
+                }
+            } elseif ($name === 'vendor/composer' || !@symlink($entry->getPathname(), $site . '/' . $name)) {
+                if ($entry->isDir()) {
+                    self::copyTree($root, $name, $site, []);
+                } elseif (!copy($entry->getPathname(), $site . '/' . $name)) {
+                    throw new RuntimeException('Cannot copy HTTP runtime file: ' . $entry->getPathname());
+                }
+            }
         }
     }
 
@@ -180,7 +259,12 @@ final class HttpTestEnvironment
     {
         if (is_dir($directory)) {
             foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($directory, RecursiveDirectoryIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $entry) {
-                if ($entry->isDir() && !$entry->isLink()) {
+                // Remove symbolic links themselves, never what they point to in the checkout.
+                if ($entry->isLink()) {
+                    if (!@unlink($entry->getPathname())) {
+                        rmdir($entry->getPathname()); // a directory link on Windows
+                    }
+                } elseif ($entry->isDir()) {
                     rmdir($entry->getPathname());
                 } else {
                     unlink($entry->getPathname());

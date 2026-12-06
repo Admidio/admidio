@@ -9,13 +9,39 @@ use RuntimeException;
 use Symfony\Component\Process\Exception\ProcessFailedException;
 use Symfony\Component\Process\Process;
 
+/**
+ * Setup, diagnostics and cleanup of the disposable HTTP test installation
+ */
 class EnvironmentTest extends AdmidioTestCase
 {
+    /**
+     * A failed cleanup keeps the installation for a retry, and a successful one removes only the
+     * test site; ignored local plugins of the checkout never become part of the site
+     *
+     * @testdox A failed cleanup retains the installation and can be retried
+     */
     public function testFailedCleanupRetainsInstallationAndCanBeRetried(): void
     {
-        $environment = new HttpTestEnvironment();
+        // Ignored local plugins of the checkout, also linked ones, must not become part of the test site.
+        $localPlugin = dirname(__DIR__, 2) . '/plugins/http-test-local-' . bin2hex(random_bytes(4));
+        mkdir($localPlugin);
+        file_put_contents($localPlugin . '/index.php', '<?php');
+        $linkedPlugin = $localPlugin . '-link';
+        $linked = @symlink($localPlugin, $linkedPlugin);
+        try {
+            $environment = new HttpTestEnvironment();
+        } finally {
+            if ($linked) {
+                unlink($linkedPlugin);
+            }
+            unlink($localPlugin . '/index.php');
+            rmdir($localPlugin);
+        }
         $autoload = $environment->directory . '/vendor/autoload.php';
         try {
+            $this->assertDirectoryDoesNotExist($environment->directory . '/plugins/' . basename($localPlugin));
+            $this->assertFalse(file_exists($environment->directory . '/plugins/' . basename($linkedPlugin)));
+            $this->assertFileExists($environment->directory . '/plugins/birthday/plugin.php');
             $response = (new HttpClient($environment->url))->request('/system/login.php?secret=private-test-value');
             $this->assertSame(200, $response->status);
             $response = (new HttpClient($environment->url))->request('/modules/does-not-exist.php?secret=private-test-value');
@@ -50,6 +76,8 @@ class EnvironmentTest extends AdmidioTestCase
             }
         }
         $this->assertDirectoryDoesNotExist($environment->directory);
+        // The cleanup removes the links to the checkout's packages, never the packages themselves.
+        $this->assertFileExists(dirname(__DIR__, 2) . '/vendor/symfony/process/Process.php');
         // Teardown must be safe even if a caller has already closed the environment.
         $environment->close();
         $this->assertDirectoryDoesNotExist($environment->directory);
