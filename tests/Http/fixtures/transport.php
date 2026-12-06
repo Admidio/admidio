@@ -1,10 +1,17 @@
 <?php
 
 // Isolated HTTP transport fixture; never loaded by the Admidio runtime router.
+require dirname(__DIR__) . '/probe.php';
+
 switch (parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH)) {
     case '/redirect':
         header('Location: /echo', true, 303);
         echo 'Redirect response';
+        break;
+    case '/noise':
+        // Server output larger than a pipe buffer must never block the server.
+        error_log(str_repeat('x', 8192));
+        echo 'noise';
         break;
     case '/cookie':
         setcookie('http_test', 'browser-state', ['httponly' => true, 'path' => '/']);

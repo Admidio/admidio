@@ -4,51 +4,43 @@ namespace Admidio\Tests\Http;
 
 use Admidio\Tests\Support\AdmidioTestCase;
 use Admidio\Tests\Support\HttpClient;
+use Admidio\Tests\Support\LoopbackServer;
 use RuntimeException;
-use Symfony\Component\Process\Process;
 
+/**
+ * The HTTP client against a small transport fixture on its own loopback server, without Admidio
+ */
 class HttpClientTest extends AdmidioTestCase
 {
-    private static ?Process $server = null;
+    private static ?LoopbackServer $server = null;
     private static string $url;
 
+    /**
+     * Start the transport fixture on its own loopback server, without an Admidio installation
+     */
     public static function setUpBeforeClass(): void
     {
         parent::setUpBeforeClass();
-        $socket = stream_socket_server('tcp://127.0.0.1:0', $errorCode, $error);
-        if ($socket === false) {
-            throw new RuntimeException('Cannot reserve transport test port: ' . $error);
-        }
-        $address = stream_socket_get_name($socket, false);
-        fclose($socket);
-        self::$url = 'http://' . $address;
-        self::$server = new Process([PHP_BINARY, '-S', $address, __DIR__ . '/fixtures/transport.php']);
-        self::$server->setTimeout(null);
-        self::$server->start();
+        $log = tempnam(sys_get_temp_dir(), 'admidio-http-transport-');
         try {
-            $deadline = microtime(true) + 10;
-            do {
-                if (!self::$server->isRunning()) {
-                    throw new RuntimeException('Transport server exited: ' . self::$server->getErrorOutput());
-                }
-                $connection = @stream_socket_client('tcp://' . $address, $errorCode, $error, 0.1);
-                if ($connection !== false) {
-                    fclose($connection);
-                    return;
-                }
-                usleep(50000);
-            } while (microtime(true) < $deadline);
-            throw new RuntimeException('Transport server did not become ready.');
+            self::$server = LoopbackServer::start(__DIR__ . '/fixtures/transport.php', __DIR__ . '/fixtures', $log);
         } catch (\Throwable $exception) {
-            self::$server->stop();
+            unlink($log);
             throw $exception;
         }
+        self::$url = self::$server->url;
     }
 
+    /**
+     * Stop the transport server and remove its log
+     */
     public static function tearDownAfterClass(): void
     {
-        self::$server?->stop();
-        self::$server = null;
+        if (self::$server !== null) {
+            self::$server->stop();
+            unlink(self::$server->logFile);
+            self::$server = null;
+        }
         parent::tearDownAfterClass();
     }
 
@@ -58,6 +50,20 @@ class HttpClientTest extends AdmidioTestCase
         $this->assertSame(303, $response->status);
         $this->assertSame('/echo', $response->header('Location'));
         $this->assertSame('Redirect response', $response->body);
+    }
+
+    /**
+     * The server writes its output into a file, so more output than a pipe buffer holds never blocks it
+     *
+     * @testdox The server keeps answering after its output exceeds a pipe buffer
+     */
+    public function testServerKeepsAnsweringAfterItsOutputExceedsAPipeBuffer(): void
+    {
+        $browser = new HttpClient(self::$url);
+        for ($request = 1; $request <= 20; $request++) {
+            $this->assertSame('noise', $browser->request('/noise')->body, 'Request ' . $request);
+        }
+        $this->assertGreaterThan(128 * 1024, strlen(self::$server->log()));
     }
 
     public function testCookiesPersistOnlyWithinTheirBrowser(): void

@@ -1,5 +1,7 @@
 <?php
 
+require __DIR__ . '/probe.php';
+
 // Record every response, including routes handled directly by this router. PHP's built-in
 // access log omits status lines for those responses. Keep queries out of this diagnostic line.
 register_shutdown_function(static function (): void {

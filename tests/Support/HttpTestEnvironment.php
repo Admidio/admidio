@@ -14,10 +14,15 @@ final class HttpTestEnvironment
     public readonly string $directory;
     public readonly string $url;
     private string $prefix;
-    private ?Process $server = null;
+    private ?LoopbackServer $server = null;
     private bool $prepared = false;
     private bool $created = false;
 
+    /**
+     * Copy the runtime files, start the server and install Admidio with a random table prefix
+     *
+     * A failed setup removes what it created and reports the failure with a diagnostic file.
+     */
     public function __construct()
     {
         require_once dirname(__DIR__) . '/env.php';
@@ -33,12 +38,6 @@ final class HttpTestEnvironment
         $this->directory = $data . '/' . $this->prefix;
 
         try {
-            $socket = stream_socket_server('tcp://127.0.0.1:0', $errorCode, $error);
-            if ($socket === false) {
-                throw new RuntimeException('Cannot reserve a loopback port: ' . $error);
-            }
-            $this->url = 'http://' . stream_socket_get_name($socket, false);
-            fclose($socket);
             if (!mkdir($this->directory, 0700)) {
                 throw new RuntimeException('Cannot create the private HTTP runtime directory.');
             }
@@ -61,28 +60,16 @@ final class HttpTestEnvironment
             foreach (['templates', 'temp', 'logs', 'sessions'] as $name) {
                 mkdir($this->directory . '/adm_my_files/' . $name, 0700);
             }
+            // Hold the port before the installation stores its URL, so no other process can take it.
+            $this->server = LoopbackServer::start(
+                $root . '/tests/Http/router.php',
+                $this->directory,
+                $this->directory . '/adm_my_files/logs/http-server.log',
+                ['session.save_path' => $this->directory . '/adm_my_files/sessions']
+            );
+            $this->url = $this->server->url;
             $this->prepared = true;
             $this->fixture('install');
-            $address = substr($this->url, strlen('http://'));
-            $this->server = new Process([
-                PHP_BINARY, '-d', 'session.save_path=' . $this->directory . '/adm_my_files/sessions',
-                '-S', $address, '-t', $this->directory, $root . '/tests/Http/router.php',
-            ], $this->directory);
-            $this->server->setTimeout(null);
-            $this->server->start();
-            $deadline = microtime(true) + 10;
-            do {
-                if (!$this->server->isRunning()) {
-                    throw new RuntimeException('HTTP server exited: ' . $this->server->getErrorOutput());
-                }
-                $connection = @stream_socket_client('tcp://' . $address, $errorCode, $error, 0.1);
-                if ($connection !== false) {
-                    fclose($connection);
-                    return;
-                }
-                usleep(50000);
-            } while (microtime(true) < $deadline);
-            throw new RuntimeException('HTTP server did not become ready.');
         } catch (Throwable $exception) {
             $failure = $this->failure('setup', $exception);
             try {
@@ -109,11 +96,17 @@ final class HttpTestEnvironment
         $process->mustRun();
     }
 
-    /** Only report request paths/statuses, never raw logs, query strings, cookies or configuration. */
+    /**
+     * Summarize the server's state and the requests it answered
+     *
+     * Only request paths and statuses are reported, never raw logs, query strings, cookies or configuration.
+     *
+     * @return string Returns one line for the server state and one line per request.
+     */
     public function diagnostics(): string
     {
         $output = 'HTTP test server: ' . ($this->server?->isRunning() ? 'running' : 'stopped') . "\n";
-        foreach (explode("\n", $this->server?->getErrorOutput() ?? '') as $line) {
+        foreach (explode("\n", $this->server?->log() ?? '') as $line) {
             if (preg_match('/ADMIDIO_HTTP (\d{3}) ([A-Z]+) (\S+)/', $line, $matches)) {
                 $output .= $matches[1] . ' ' . $matches[2] . ' ' . parse_url($matches[3], PHP_URL_PATH) . "\n";
             }
