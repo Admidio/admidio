@@ -16,11 +16,14 @@
                     {if $similarUser.data->getValue('EMAIL') ne ''}
                         <a href="{$similarUser.emailUrl}">{$similarUser.data->getValue('EMAIL')}</a><br />
                     {/if}
-                    {if {array_key_exists array=$similarUser key='button'}}
+                    {foreach $similarUser.buttons as $button}
                         <br />
-                        <p>{$similarUser.button.description}</p>
-                        <button class="btn btn-primary admidio-send-csrf-token" data-url="{$similarUser.button.url}" data-csrf-token="{$similarUser.button.csrfToken}">
-                            <i class="bi {$similarUser.button.icon}"></i>{$similarUser.button.label}</button>
+                        <p>{$button.description}</p>
+                        <button class="btn btn-primary admidio-send-csrf-token" data-url="{$button.url}" data-csrf-token="{$button.csrfToken}">
+                            <i class="bi {$button.icon}"></i>{$button.label}</button>
+                    {/foreach}
+                    {if isset($similarUser.actionUnavailable)}
+                        <p>{$similarUser.actionUnavailable}</p>
                     {/if}
                 </li>
             {/foreach}

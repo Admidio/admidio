@@ -14,12 +14,14 @@
  *
  * user_uuid : UUID of the user whose roles should be edited
  * accept_registration : If set to true, another forward url to role assignment will be set.
+ * registration_uuid : Pending registration to close after assigning roles to an existing account.
  * new_user  : If set to true, edit roles of a new user and set other forward url
  * inline    : false - wird als eigene Seite angezeigt
  *             true  - nur "body" HTML Code
  *
  *****************************************************************************/
 use Admidio\Infrastructure\Exception;
+use Admidio\Infrastructure\Utils\SecurityUtils;
 use Admidio\Roles\Entity\Role;
 use Admidio\UI\Presenter\PagePresenter;
 use Admidio\Users\Entity\User;
@@ -33,6 +35,7 @@ try {
     $getNewUser = admFuncVariableIsValid($_GET, 'new_user', 'bool');
     $getInline = admFuncVariableIsValid($_GET, 'inline', 'bool');
     $getAcceptRegistration = admFuncVariableIsValid($_GET, 'accept_registration', 'bool');
+    $getRegistrationUuid = admFuncVariableIsValid($_GET, 'registration_uuid', 'uuid');
 
     $html = '';
     $setRoleId = 0;
@@ -43,7 +46,11 @@ try {
     }
 
     $user = new User($gDb, $gProfileFields);
-    $user->readDataByUuid($getUserUuid);
+    $userFound = $user->readDataByUuid($getUserUuid);
+    if ($getRegistrationUuid !== '' && ($getInline || !$gCurrentUser->isAdministratorRegistration()
+        || !$userFound || !$user->getValue('usr_valid') || $user->getValue('usr_login_name', 'database') === '')) {
+        throw new Exception('SYS_INVALID_PAGE_VIEW');
+    }
 
     // set headline of the script
     $headline = $gL10n->get('SYS_ROLE_ASSIGNMENT_FOR', array($user->getValue('FIRST_NAME'), $user->getValue('LAST_NAME')));
@@ -64,6 +71,7 @@ try {
     $smarty = $page->createSmartyObject();
 
     $javascript = '
+    var pendingRoleChanges = 0;
     // if checkbox of role is clicked then change membership
     $("#adm_role_assignment_table input[type=checkbox]").click(function() {
         var checkbox = $(this);
@@ -83,6 +91,10 @@ try {
             $("input[type=checkbox]#leader-" + roleUuid).prop("checked", false);
             leaderChecked = false;
         }
+
+        // Wait for membership writes before closing a registration.
+        pendingRoleChanges++;
+        $("#btn-resolve-registration").prop("disabled", true);
 
         // change data in database
         $.post(gRootPath + "/modules/groups-roles/members_assignment.php?mode=assign&role_uuid=" + roleUuid + "&user_uuid=' . $getUserUuid . '",
@@ -108,7 +120,10 @@ try {
                 }
                 return true;
             }
-        );
+        ).always(function() {
+            pendingRoleChanges--;
+            $("#btn-resolve-registration").prop("disabled", pendingRoleChanges > 0);
+        });
     });';
 
     if ($getInline) {
@@ -334,8 +349,22 @@ try {
 
     if ($getInline) {
         echo $html . '</div>';
+    } elseif ($getRegistrationUuid !== '') {
+        $resolveUrl = SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/registration.php', array(
+            'mode' => 'resolve_registration',
+            'user_uuid' => $getRegistrationUuid,
+            'user_uuid_assigned' => $getUserUuid
+        ), '', true);
+        $html .= '<form method="post" action="' . $resolveUrl . '">
+            <input type="hidden" name="adm_csrf_token" value="' . SecurityUtils::encodeHTML($gCurrentSession->getCsrfToken()) . '">
+            <button class="btn-primary btn admidio-margin-bottom" id="btn-resolve-registration" type="submit">
+                <i class="bi bi-check-lg"></i>' . $gL10n->get('SYS_CONFIRM_REGISTRATION') . '</button>
+            </form>';
     } else {
         $html .= '<button class="btn-primary btn admidio-margin-bottom" id="btn-next" type="submit"><i class="bi bi-check-lg"></i>' . $gL10n->get('SYS_NEXT') . '</button>';
+    }
+
+    if (!$getInline) {
         $page->addHtml($html);
         $page->show();
     }
