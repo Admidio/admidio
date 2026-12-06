@@ -1577,15 +1577,15 @@ class User extends Entity
                      WHERE ses_usr_id = ? -- $userId ';
             $queryParams = array($userId);
         }
-        $this->db->queryPrepared($sql, $queryParams);
+        if ($this->db->queryPrepared($sql, $queryParams) === false) {
+            return false;
+        }
 
         // remove all auto logins of this user
         $sql = 'DELETE FROM ' . TBL_AUTO_LOGIN . '
                  WHERE atl_usr_id = ? -- $userId ';
         $queryParams = array($userId);
-        $this->db->queryPrepared($sql, $queryParams);
-
-        return true;
+        return $this->db->queryPrepared($sql, $queryParams) !== false;
     }
 
     /**
@@ -2139,8 +2139,9 @@ class User extends Entity
         ) {
             // Generate new secure-random password and save it
             $password = SecurityUtils::getRandomString(PASSWORD_GEN_LENGTH, PASSWORD_GEN_CHARS);
-            $this->setPassword($password);
-            $this->save();
+            if (!$this->setPassword($password) || !$this->save()) {
+                throw new Exception('SYS_INVALID_PAGE_VIEW');
+            }
 
             // Send mail with login data to user
             $sysMail = new SystemMail($this->db);
