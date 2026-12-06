@@ -399,9 +399,9 @@ final class UpdateStepsCode
     /**
      * This method will check if there are still plugins in the old adm_plugins folder. If yes, it will try to move
      * them to the new plugins' folder. If there are old overview plugins, it will try to delete them because they
-     * are no longer supported. If there are 3rd party plugins, it will try to move them to the new plugins folder
-     * and update the menu entries if necessary. If there are problems with the file system operations, it will set
-     * a cookie to show a warning after the update process.
+     * are no longer supported. If there are 3rd party plugins, it will try to move them to the new plugins folder.
+     * Their menu entries have already been changed by step 40 of update 5.1. If there are problems with the file
+     * system operations, it will set a cookie to show a warning after the update process.
      */
     public static function updateStep51CheckFor3rdPartyPlugins(): void
     {
@@ -446,9 +446,6 @@ final class UpdateStepsCode
                 $newPluginPath = ADMIDIO_PATH . FOLDER_PLUGINS . DIRECTORY_SEPARATOR . $folderName;
                 try {
                     FileSystemUtils::moveDirectory($oldPluginPath, $newPluginPath);
-                    // now we need to check if there is a menu entry for this plugin and if yes we need to update the path by replacing adm_plugins with plugins
-                    $sql = 'UPDATE ' . TBL_MENU . ' SET men_url = REPLACE(men_url, \'adm_plugins/' . $folderName . '\', \'' . DIRECTORY_SEPARATOR . FOLDER_PLUGINS . DIRECTORY_SEPARATOR . $folderName . '\') WHERE men_url LIKE \'%adm_plugins/' . $folderName . '%\' ';
-                    self::$db->queryPrepared($sql);
                     $gInfo3rdPartyPlugins = true;
                 } catch (Exception|PDOException|RuntimeException|UnexpectedValueException) {
                     // no rights to move the old folder, then continue the update process
