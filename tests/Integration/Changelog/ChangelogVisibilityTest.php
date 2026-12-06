@@ -42,6 +42,12 @@ class ChangelogVisibilityTest extends AdministratorTestCase
     private bool $hadChangeNotification = false;
     private ?ChangeNotification $previousChangeNotification = null;
 
+    /**
+     * Creates the roles, profile fields and users of the tests and registers the changelog rule of
+     * the events module, as system/common.php does in every request. Saves the static callbacks,
+     * hooks and change notification so that tearDown() can restore them.
+     * @return void
+     */
     protected function setUp(): void
     {
         parent::setUp();
@@ -104,6 +110,11 @@ class ChangelogVisibilityTest extends AdministratorTestCase
         }
     }
 
+    /**
+     * Restores the profile fields, changelog callbacks, hook registrations and change notification
+     * that setUp() and the tests replaced.
+     * @return void
+     */
     protected function tearDown(): void
     {
         $GLOBALS['gProfileFields'] = $this->previousProfileFields;
@@ -647,15 +658,39 @@ class ChangelogVisibilityTest extends AdministratorTestCase
             $this->assertFalse($GLOBALS['gCurrentUser']->isLeaderOfRole($event['rol_id']));
             $this->assertFalse((new Event($this->getDatabase(), $event['dat_id']))->canManageEvent());
 
-            // ... so the private-comment filter hides the comment for them ...
-            [$condition, $params] = ChangelogService::getVisibilityRestriction($this->member, $this->member);
-            $this->assertNotContains($commentId, $this->visibleLogIds($condition, $params));
+            // ... so the private-comment filter applies to them ...
+            [, $params] = ChangelogService::getVisibilityRestriction($this->member, $this->member);
+            $this->assertContains($event['rol_uuid'], $params);
 
             // ... while the given user leads the participation role and therefore manages the
             // event, so the filter must not hide the comment for them.
             [$condition, $params] = ChangelogService::getVisibilityRestriction($this->leader, $this->member);
             $this->assertContains($commentId, $this->visibleLogIds($condition, $params));
         });
+    }
+
+    /**
+     * A participant who may not manage the event still sees the history of their own comment, which
+     * the participation form shows them anyway, but not the comments of other participants.
+     */
+    public function testParticipantsSeeTheHistoryOfTheirOwnPrivateComments(): void
+    {
+        $event = $this->createEventWithPrivateComments();
+        // addEntry() records the entry for the member
+        $ownCommentId = $this->addEntry('members', 'mem_comment', $event['rol_uuid'], 'Own decline reason');
+
+        $entry = new LogChanges($this->getDatabase());
+        $entry->setLogModification('members', 1, $this->leader->getValue('usr_uuid'), 'Leader',
+            'mem_comment', 'Field', '', 'Other decline reason');
+        $entry->setLogRelated($event['rol_uuid'], 'Role');
+        $this->assertTrue($entry->save());
+        $otherCommentId = (int) $entry->getValue('log_id');
+        $this->logIds[] = $otherCommentId;
+
+        [$condition, $params] = EventChangelog::getCommentRestriction($this->member);
+        $visible = $this->visibleLogIds(' AND (' . $condition . ')', $params);
+        $this->assertContains($ownCommentId, $visible);
+        $this->assertNotContains($otherCommentId, $visible);
     }
 
     /**

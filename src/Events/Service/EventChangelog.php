@@ -2,7 +2,6 @@
 namespace Admidio\Events\Service;
 
 use Admidio\Changelog\Service\ChangelogService;
-use Admidio\Events\Entity\Event;
 use Admidio\Infrastructure\Database;
 use Admidio\Infrastructure\Exception;
 use Admidio\Users\Entity\User;
@@ -34,37 +33,66 @@ class EventChangelog
 
     /**
      * The condition that hides the participation comments the user may not see, for the entries of
-     * the members table. Administrators, event administrators and the leaders of the event role
-     * may manage the event and see them, see Event::canManageEvent(). It is decided for the given
-     * user, not for the current one, like every other visibility rule of the change history.
+     * the members table. Administrators, the leaders of the event role and users who may edit the
+     * event see them, as in Event::canManageEvent(); the rule is evaluated in one query instead of
+     * reading every private event. Every user keeps seeing the history of their own comments, which
+     * the participation form shows them anyway. It is decided for the given user, not for the
+     * current one, like every other visibility rule of the change history.
      * @param User $user The user who reads the change history.
-     * @param User|null $subject The user whose history is shown, if any.
-     * @return array{0:string,1:array<int,string>}|null Condition and parameters, or **null** if the
-     *                                                  user may see every comment.
+     * @param User|null $subject The user whose history is shown, if any. Not needed by this rule.
+     * @return array{0:string,1:array<int,string|int>}|null Condition and parameters, or **null** if
+     *                                                      the user may see every comment.
      * @throws Exception
      */
     public static function getCommentRestriction(User $user, ?User $subject = null): ?array
     {
-        global $gDb, $gCurrentOrgId;
+        global $gDb, $gCurrentOrgId, $gCurrentOrganization;
 
-        // Roles are not scoped by organization, so the category has to be joined; otherwise an
-        // event of another organization is read here and Event::readData() throws SYS_NO_RIGHTS.
-        $hiddenRoleReferences = array();
-        $eventRoles = $gDb->queryPrepared(
-            'SELECT rol_id, rol_uuid FROM ' . TBL_ROLES . '
-         INNER JOIN ' . TBL_CATEGORIES . ' ON cat_id = rol_cat_id
-              WHERE rol_id IN (SELECT dat_rol_id FROM ' . TBL_EVENTS . ' WHERE dat_comment_privacy = true)
-                AND (cat_org_id = ? OR cat_org_id IS NULL)',
-            array($gCurrentOrgId)
-        );
-        while ($eventRole = $eventRoles->fetch()) {
-            $event = new Event($gDb);
-            $event->readDataByRoleId((int) $eventRole['rol_id']);
-            if (!$event->canManageEvent($user)) {
-                // Current entries use UUIDs; older entries may reference the numeric ID.
-                $hiddenRoleReferences[] = (string) $eventRole['rol_id'];
-                $hiddenRoleReferences[] = $eventRole['rol_uuid'];
+        if ($user->isAdministrator()) {
+            return null;
+        }
+
+        $userId = (int) $user->getValue('usr_id');
+
+        // Event::isEditable(): a child organization may not edit the events of all organizations
+        $editableOrganizationSql = $gCurrentOrganization->isChildOrganization()
+            ? 'COALESCE(cat_org_id, 0) = ?'
+            : '(cat_org_id = ? OR cat_org_id IS NULL)';
+
+        // private events of this organization whose role the user does not lead
+        $sql = 'SELECT rol_id, rol_uuid
+                  FROM ' . TBL_EVENTS . '
+            INNER JOIN ' . TBL_ROLES . ' ON rol_id = dat_rol_id
+            INNER JOIN ' . TBL_CATEGORIES . ' ON cat_id = dat_cat_id
+                 WHERE dat_comment_privacy = true
+                   AND (cat_org_id = ? OR cat_org_id IS NULL)
+                   AND NOT EXISTS (SELECT 1 FROM ' . TBL_MEMBERS . '
+                                    WHERE mem_rol_id = dat_rol_id
+                                      AND mem_usr_id = ?
+                                      AND mem_leader = true
+                                      AND mem_begin <= ?
+                                      AND mem_end    > ?)';
+        $params = array($gCurrentOrgId, $userId, DATE_NOW, DATE_NOW);
+
+        // ... and that the user may not edit
+        if ($user->isAdministratorEvents()) {
+            $sql .= ' AND NOT ' . $editableOrganizationSql;
+            $params[] = $gCurrentOrgId;
+        } else {
+            $categoryIds = $user->getAllEditableCategories('EVT');
+            if ($categoryIds !== array()) {
+                $sql .= ' AND NOT (' . $editableOrganizationSql . '
+                              AND COALESCE(dat_usr_id_create, 0) = ?
+                              AND dat_cat_id IN (' . Database::getQmForValues($categoryIds) . '))';
+                $params = array_merge($params, array($gCurrentOrgId, $userId), $categoryIds);
             }
+        }
+
+        $hiddenRoleReferences = array();
+        foreach ($gDb->queryPrepared($sql, $params)->fetchAll() as $eventRole) {
+            // Current entries use UUIDs; older entries may reference the numeric ID.
+            $hiddenRoleReferences[] = (string) $eventRole['rol_id'];
+            $hiddenRoleReferences[] = (string) $eventRole['rol_uuid'];
         }
 
         if ($hiddenRoleReferences === array()) {
@@ -72,8 +100,9 @@ class EventChangelog
         }
 
         return array(
-            "log_field <> 'mem_comment' OR log_related_id NOT IN (" . Database::getQmForValues($hiddenRoleReferences) . ')',
-            $hiddenRoleReferences
+            "log_field <> 'mem_comment' OR log_record_uuid = ? OR log_related_id NOT IN ("
+                . Database::getQmForValues($hiddenRoleReferences) . ')',
+            array_merge(array((string) $user->getValue('usr_uuid')), $hiddenRoleReferences)
         );
     }
 }

@@ -85,8 +85,9 @@ try {
     $showCountGuests = true;
 
     // read information about the roles
-    $sql = 'SELECT rol_id, rol_name, rol_valid
+    $sql = 'SELECT rol_id, rol_name, rol_valid, dat_comment_privacy
           FROM ' . TBL_ROLES . '
+     LEFT JOIN ' . TBL_EVENTS . ' ON dat_rol_id = rol_id
          WHERE rol_uuid IN (' . Database::getQmForValues($roleUuidList) . ')';
     $rolesStatement = $gDb->queryPrepared($sql, $roleUuidList);
     $rolesData = $rolesStatement->fetchAll();
@@ -117,15 +118,14 @@ try {
             $hasRightViewFormerMembers = false;
         }
 
-        // if one of the roles is an event with private comments then hide the comments
-        // unless the current user is allowed to manage this event
-        // (use a dedicated variable so $event stays unset for the multi-role checks below)
-        $roleEvent = new Role($gDb, $roleId);
-        if ($roleEvent->getValue('cat_name_intern') === 'EVENTS') {
+        // if one of several roles is an event with private comments then hide the comments
+        // unless the current user is allowed to manage this event; a single event role is
+        // checked below (use a dedicated variable so $event stays unset for the multi-role checks)
+        if ($numberRoles > 1 && (bool)$role['dat_comment_privacy']) {
             $eventOfRole = new Event($gDb);
             $eventOfRole->readDataByRoleId($roleId);
 
-            if ((bool)$eventOfRole->getValue('dat_comment_privacy') && !$eventOfRole->canManageEvent()) {
+            if (!$eventOfRole->canManageEvent()) {
                 $showComment = false;
             }
         }
