@@ -24,7 +24,6 @@
     <coverage processUncoveredFiles="true">
         <include>
             <directory suffix=".php">src</directory>
-            <directory suffix=".php">system/classes</directory>
         </include>
         <exclude>
             <directory suffix="Test.php">tests</directory>

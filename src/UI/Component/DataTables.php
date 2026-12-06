@@ -2,7 +2,6 @@
 namespace Admidio\UI\Component;
 
 use Admidio\UI\Presenter\PagePresenter;
-use HtmlPage;
 
 /**
  * @brief Creates the Javascript output for the jQuery DataTables plugin
@@ -73,9 +72,9 @@ class DataTables
      */
     protected array $datatablesColumnDefs = array();
     /**
-     * @var HtmlPage|PagePresenter A HtmlPage object that will be used to add javascript code or files to the html output page.
+     * @var PagePresenter The page used to add JavaScript code and assets.
      */
-    protected HtmlPage|PagePresenter $htmlPage;
+    protected PagePresenter $htmlPage;
     /**
      * @var bool A flag that set the server-side processing for datatables.
      */
@@ -92,10 +91,10 @@ class DataTables
 
     /**
      * Constructor creates the table element
-     * @param HtmlPage|PagePresenter $htmlPage An object of the current HtmlPage where the HTML table is integrated.
+     * @param PagePresenter $htmlPage The page containing the HTML table.
      * @param string $tableID The HTML ID of the table which should be converted in a DataTables.
      */
-    public function __construct(HtmlPage|PagePresenter $htmlPage, string $tableID)
+    public function __construct(PagePresenter $htmlPage, string $tableID)
     {
         $this->htmlPage = $htmlPage;
         $this->id = $tableID;
@@ -127,7 +126,7 @@ class DataTables
 
         // the print view loads no additional javascript files and should show the whole table without paging,
         // so the table stays a normal HTML table
-        if ($this->htmlPage instanceof PagePresenter && $this->htmlPage->isPrintMode()) {
+        if ($this->htmlPage->isPrintMode()) {
             return;
         }
 
