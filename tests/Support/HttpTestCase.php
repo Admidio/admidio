@@ -2,9 +2,11 @@
 
 namespace Admidio\Tests\Support;
 
-use DOMDocument;
 use DOMXPath;
 
+/**
+ * Base class for route tests against a disposable installation, one per test class
+ */
 abstract class HttpTestCase extends AdmidioTestCase
 {
     protected static ?HttpTestEnvironment $http = null;
@@ -60,16 +62,18 @@ abstract class HttpTestCase extends AdmidioTestCase
         return $tokens->item(0)->nodeValue;
     }
 
+    /**
+     * Parse a page for XPath queries
+     *
+     * An empty body, e.g. of a redirect after a permission regression, fails as an assertion
+     * instead of ending the test with an error.
+     *
+     * @param HttpResponse $page The response with the HTML page.
+     * @return DOMXPath Returns the XPath object of the parsed page.
+     */
     protected function xpath(HttpResponse $page): DOMXPath
     {
-        $document = new DOMDocument();
-        $previous = libxml_use_internal_errors(true);
-        try {
-            $document->loadHTML($page->body);
-            return new DOMXPath($document);
-        } finally {
-            libxml_clear_errors();
-            libxml_use_internal_errors($previous);
-        }
+        $this->assertNotSame('', $page->body, 'Expected an HTML page, got an empty HTTP ' . $page->status . ' response.');
+        return $page->xpath();
     }
 }

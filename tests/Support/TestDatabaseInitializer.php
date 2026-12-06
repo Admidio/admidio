@@ -114,6 +114,39 @@ class TestDatabaseInitializer
     }
 
     /**
+     * List the tables of one table prefix
+     *
+     * @param Database $database Connection to the test database.
+     * @param array $config Test database configuration, see admidioTestDatabaseConfig().
+     * @param string $prefix Table prefix of the installation, without the separating underscore.
+     * @param bool $baseTablesOnly False to include views and other objects, e.g. to check that nothing is left.
+     * @return list<string> Returns the names of the tables that start with the prefix and an underscore.
+     */
+    public static function tablesWithPrefix(Database $database, array $config, string $prefix, bool $baseTablesOnly = true): array
+    {
+        $result = $baseTablesOnly
+            ? $database->queryPrepared(
+                'SELECT table_name FROM information_schema.tables WHERE table_schema = ? AND table_type = ?',
+                [self::schemaName($config), 'BASE TABLE']
+            )
+            : $database->queryPrepared(
+                'SELECT table_name FROM information_schema.tables WHERE table_schema = ?',
+                [self::schemaName($config)]
+            );
+
+        // read the whole list before returning, a caller may reuse the statement for drops
+        $tables = [];
+        while ($row = $result->fetch()) {
+            $tableName = (string)($row['table_name'] ?? $row['TABLE_NAME']);
+            // Never touch unrelated tables just because they share a dedicated test database.
+            if (str_starts_with($tableName, $prefix . '_')) {
+                $tables[] = $tableName;
+            }
+        }
+        return $tables;
+    }
+
+    /**
      * Drop every Admidio table of one table prefix
      *
      * The test database is shared, so only the tables of the installation that is replaced are
@@ -133,25 +166,8 @@ class TestDatabaseInitializer
                 $database->queryPrepared('SET FOREIGN_KEY_CHECKS = 0');
             }
 
-            // Get list of all tables
-            $result = $database->queryPrepared(
-                'SELECT table_name FROM information_schema.tables WHERE table_schema = ? AND table_type = ?',
-                [self::schemaName($config), 'BASE TABLE']
-            );
-
-            // read the whole list before dropping anything, the statement is reused for the drops
-            $tables = [];
-            while ($row = $result->fetch()) {
-                $tables[] = $row['table_name'] ?? $row['TABLE_NAME'];
-            }
-
             $count = 0;
-            foreach ($tables as $tableName) {
-                // Never delete unrelated tables just because they share a dedicated test database.
-                if (!str_starts_with((string)$tableName, $prefix . '_')) {
-                    continue;
-                }
-
+            foreach (self::tablesWithPrefix($database, $config, $prefix) as $tableName) {
                 // PostgreSQL does not know backticks and needs the dependent constraints dropped too
                 $sql = $postgres
                     ? 'DROP TABLE IF EXISTS "' . $tableName . '" CASCADE'

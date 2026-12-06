@@ -126,8 +126,12 @@ php admidio cli:defaultconfig --output=adm_my_files/cli-config.php
 
 Run `composer test:http` or `TEST_DATABASE_ENGINE=postgres composer test:http`.
 The suite validates the test environment, copies runtime files to a private temporary directory
-inside `TEST_FILES_PATH`, installs Admidio through its production installer with a random
-`ht...` table prefix, and starts PHP's built-in server on `127.0.0.1` with a temporary port.
+inside `TEST_FILES_PATH`, starts PHP's built-in server on `127.0.0.1` with a temporary port, and
+installs Admidio through its production installer with a random `ht...` table prefix. Files that
+git ignores, such as locally installed plugins and themes, are not copied, so every checkout tests
+the same application; this needs `git`. The Composer packages are symbolic links into the
+checkout's `vendor/` (copied where symbolic links are not available); only `vendor/autoload.php`
+and `vendor/composer/` are copied.
 The checkout's configuration, uploaded files and CLI policy are never changed. Existing test
 tables under other prefixes remain untouched. Fixtures are committed because HTTP requests use
 separate database connections; these tests do not use `DatabaseTestCase` transaction rollback.
@@ -144,9 +148,10 @@ If the entire PHP process is forcibly killed, the random prefix and
 temporary files can remain and require removal; a subsequent run uses a new prefix.
 
 If setup or cleanup fails, the error names the private runtime directory and a diagnostic file
-under `tests/reports/http/`. Reports identify the phase (`setup`, `test` or `cleanup`) and give
-a recovery command with the engine and file path. Setup still attempts automatic cleanup;
-if that succeeds, there is nothing left to remove. A cleanup failure retains the installation.
+under `tests/reports/http/`. Reports identify the phase (`setup`, `test` or `cleanup`) and, while
+an installation is left over, give a recovery command with the engine and file path. A failed
+setup is cleaned up automatically before its report is written; if that succeeds, the report says
+that there is nothing left to remove. A cleanup failure retains the installation.
 
 To recover a retained installation after PHPUnit has exited:
 
@@ -170,8 +175,9 @@ tables were created; remove only that exact private directory after confirming t
 occurred before installation. A pre-existing directory is never removed by a failed setup.
 
 `HttpClientTest` checks the transport against a separate loopback server without installing
-Admidio: redirect handling, cookie isolation, form encoding, method reset, repeated headers and
-external URL rejection. `EnvironmentTest` checks sanitized diagnostics and forces a cleanup
+Admidio: redirect handling, cookie isolation, form encoding, request bodies for every method with
+a body, HEAD requests, method reset, repeated headers, external URL rejection and a server whose
+output exceeds a pipe buffer. `EnvironmentTest` checks sanitized diagnostics and forces a cleanup
 subprocess failure to verify that the installation survives and a subsequent cleanup succeeds.
 It also checks setup failure reporting, recovery in a separate process, and rejection of
 unrelated directories or mismatched database settings.
@@ -191,8 +197,9 @@ announcement. Runtime files always come from the checkout being tested.
 it is visible, rejects an ordinary member's forged update, and deletes it through the real
 action. Invalid CSRF tokens must leave the data unchanged on both create and delete. The test
 reads the category and form token from the edit form and the distinct session token from the
-rendered delete confirmation action. It restores its data through HTTP, with class cleanup as
-a fallback if an earlier assertion fails.
+rendered delete confirmation action. It restores its data through HTTP. If an earlier assertion
+fails, it still tries to delete the announcement but reports the original failure; the class
+cleanup is the fallback.
 
 To add a route test, extend `HttpTestCase` and assert both status and meaningful response content:
 
@@ -224,7 +231,8 @@ composer test:http -- --log-junit tests/reports/http/junit.xml
 ```
 
 Failing route tests and setup/cleanup failures also save diagnostics under `tests/reports/http/`.
-These contain phase, private runtime path, recovery command and server request statuses/paths.
+These contain phase, private runtime path, recovery command (if anything is left over) and
+server request statuses/paths.
 They omit query strings, cookies, response bodies, raw PHP logs and configuration contents.
 GitHub Actions prints the sanitized diagnostic files directly in the workflow log when the
 HTTP suite fails. It does not upload artifacts or generate JUnit reports automatically;

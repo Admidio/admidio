@@ -5,6 +5,9 @@ namespace Admidio\Tests\Http;
 use Admidio\Tests\Support\HttpClient;
 use Admidio\Tests\Support\HttpTestCase;
 
+/**
+ * Public pages, login, permissions, CSRF and routing through real HTTP requests
+ */
 class RoutesTest extends HttpTestCase
 {
     public function testGuestCanReadPublicAnnouncements(): void
@@ -95,6 +98,18 @@ class RoutesTest extends HttpTestCase
         ], 'POST');
         $this->assertSame('error', $response->json()['status']);
         $this->assertSame(303, $this->browser->request('/modules/preferences.php')->status);
+    }
+
+    /**
+     * The theme loads Bootstrap from vendor/, whose packages are symbolic links into the checkout
+     *
+     * @testdox Theme assets from the linked vendor packages are served
+     */
+    public function testThemeAssetsFromVendorPackagesAreServed(): void
+    {
+        $response = $this->browser->request('/vendor/twbs/bootstrap/dist/css/bootstrap.min.css');
+        $this->assertSame(200, $response->status);
+        $this->assertStringContainsString('Bootstrap', $response->body);
     }
 
     public function testUnknownRouteReturns404(): void

@@ -4,9 +4,19 @@ namespace Admidio\Tests\Http;
 
 use Admidio\Tests\Support\HttpClient;
 use Admidio\Tests\Support\HttpTestCase;
+use Throwable;
 
+/**
+ * Writes through the real announcement forms, in a class of its own because it changes data
+ */
 class AnnouncementsTest extends HttpTestCase
 {
+    /**
+     * An editor creates and deletes an announcement through the real forms; a member's forged
+     * update and requests with invalid CSRF tokens change nothing
+     *
+     * @testdox Create and delete enforce permissions and CSRF tokens
+     */
     public function testCreateAndDeleteEnforcesPermissionsAndCsrf(): void
     {
         $this->assertSame('success', $this->login('httpeditor', 'test_editor_123')->json()['status']);
@@ -59,11 +69,18 @@ class AnnouncementsTest extends HttpTestCase
             $rejected = $this->browser->request($delete, ['adm_csrf_token' => 'invalid'], 'POST');
             $this->assertSame('error', $rejected->json()['status']);
             $this->assertStringContainsString($values['ann_headline'], $this->browser->request('/modules/announcements.php')->body);
-        } finally {
-            $deleted = $this->browser->request($delete, ['adm_csrf_token' => $tokens[1]], 'POST');
-            $this->assertSame(200, $deleted->status);
-            $this->assertSame('success', $deleted->json()['status']);
+        } catch (Throwable $exception) {
+            // Remove the announcement without assertions, they would replace the original failure.
+            try {
+                $this->browser->request($delete, ['adm_csrf_token' => $tokens[1]], 'POST');
+            } catch (Throwable) {
+                // The class teardown drops the whole installation anyway.
+            }
+            throw $exception;
         }
+        $deleted = $this->browser->request($delete, ['adm_csrf_token' => $tokens[1]], 'POST');
+        $this->assertSame(200, $deleted->status);
+        $this->assertSame('success', $deleted->json()['status']);
         $this->assertStringNotContainsString($values['ann_headline'], $this->browser->request('/modules/announcements.php')->body);
     }
 }

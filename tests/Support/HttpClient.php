@@ -15,11 +15,26 @@ final class HttpClient
         $this->handle = curl_init();
     }
 
-    /** @param array<string,mixed> $form Form fields, including nested arrays. */
+    /**
+     * Send one request with the cookies of this browser
+     *
+     * @param string $path Path and query below the test installation, starting with a single slash.
+     * @param array<string,mixed> $form Form fields, including nested arrays, sent url-encoded as the
+     *                                  request body. GET and HEAD take their parameters in the path.
+     * @param string $method HTTP method, in any case: GET, HEAD, POST, PUT, PATCH or DELETE.
+     * @return HttpResponse Returns status, headers and body; redirects are not followed.
+     */
     public function request(string $path, array $form = [], string $method = 'GET'): HttpResponse
     {
         if (!str_starts_with($path, '/') || str_starts_with($path, '//')) {
             throw new RuntimeException('HTTP tests accept only paths within the test installation.');
+        }
+        $method = strtoupper($method);
+        if (!in_array($method, ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'], true)) {
+            throw new RuntimeException('Unsupported HTTP test method: ' . $method);
+        }
+        if ($form !== [] && in_array($method, ['GET', 'HEAD'], true)) {
+            throw new RuntimeException($method . ' requests take their parameters in the path, not as a form.');
         }
         $headers = [];
         // curl_reset retains the handle's in-memory cookie engine, including HttpOnly cookies.
@@ -42,10 +57,14 @@ final class HttpClient
                 return strlen($line);
             },
         ]);
-        if ($method === 'POST') {
-            curl_setopt($this->handle, CURLOPT_POSTFIELDS, http_build_query($form));
+        if ($method === 'HEAD') {
+            // Without NOBODY curl waits for a body that never comes.
+            curl_setopt($this->handle, CURLOPT_NOBODY, true);
         } elseif ($method !== 'GET') {
-            curl_setopt($this->handle, CURLOPT_CUSTOMREQUEST, $method);
+            curl_setopt($this->handle, CURLOPT_POSTFIELDS, http_build_query($form));
+            if ($method !== 'POST') {
+                curl_setopt($this->handle, CURLOPT_CUSTOMREQUEST, $method);
+            }
         }
         $body = curl_exec($this->handle);
         if ($body === false) {
