@@ -321,8 +321,6 @@
   <string name="SYS_CALENDAR_FEED_HTTPS_REQUIRED">Kalender-Feeds sind nur über HTTPS verfügbar.</string>
   <string name="SYS_CALENDAR_FEED_INVALID_TOKEN">Ungültiges oder fehlendes Kalender-Feed-Token.</string>
   <string name="SYS_CALENDAR_FEED_LAST_USED">Zuletzt verwendet</string>
-  <string name="SYS_CALENDAR_FEED_NAME">Bezeichnung</string>
-  <string name="SYS_CALENDAR_FEED_NEVER">Nie</string>
   <string name="SYS_CALENDAR_FEED_NO_FEEDS">Du hast noch keinen Kalender-Feed angelegt.</string>
   <string name="SYS_CALENDAR_FEED_REVOKE">Widerrufen</string>
   <string name="SYS_CALENDAR_FEED_REVOKED">Der Kalender-Feed wurde widerrufen.</string>
@@ -332,7 +330,6 @@
   <string name="SYS_CALENDAR_FEED_TOKEN">Token</string>
   <string name="SYS_CALENDAR_FEED_TOKEN_ONCE">Kopiere das Token jetzt. Aus Sicherheitsgründen wird es nur einmal angezeigt und kann nicht erneut abgerufen werden.</string>
   <string name="SYS_CALENDAR_FEED_URL">Feed-URL</string>
-  <string name="SYS_CALENDAR_FEED_USERNAME">Benutzername</string>
   <string name="SYS_CANCEL">Abbrechen</string>
   <string name="SYS_CANCELLED">Abgesagt</string>
   <string name="SYS_CANCEL_ALL">Alle verwerfen</string>
