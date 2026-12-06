@@ -4,6 +4,7 @@ namespace Admidio\UI\Presenter;
 use Admidio\Hooks\Hooks;
 use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\Language;
+use Admidio\Infrastructure\Utils\FileSystemUtils;
 use Admidio\Infrastructure\Utils\SecurityUtils;
 use Admidio\Menu\ValueObject\MenuNode;
 use Admidio\Preferences\Service\PreferencesService;
@@ -340,6 +341,7 @@ class PagePresenter
         $this->smarty->assign('urlAdmidio', ADMIDIO_URL);
         $this->smarty->assign('coreJavascriptVersion', max(
             filemtime(ADMIDIO_PATH . FOLDER_SYSTEM . '/js/common_functions.js'),
+            filemtime(ADMIDIO_PATH . FOLDER_SYSTEM . '/js/file-preview.js'),
             filemtime(ADMIDIO_PATH . FOLDER_SYSTEM . '/js/page-load.js')
         ));
         $this->smarty->assign('urlTheme', THEME_URL);
@@ -724,6 +726,7 @@ class PagePresenter
         $this->smarty->assign('headerItems', $hasFrame ? PageExtensions::getHeaderItems($this) : array());
         $this->smarty->assign('userMenuItems', $hasFrame && $gValidLogin ? PageExtensions::getUserMenuItems($this) : array());
         $this->smarty->assign('pageNotices', $hasFrame ? PageExtensions::getNotices($this) : array());
+        $this->smarty->assign('filePreviewMimeTypes', FileSystemUtils::getViewableFileMimeTypes());
 
         $this->smarty->assign('id', $this->id);
         $this->smarty->assign('title', $this->title);

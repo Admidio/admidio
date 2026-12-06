@@ -1194,6 +1194,22 @@ final class FileSystemUtils
     }
 
     /**
+     * List the MIME types that may be served inline, indexed by file extension.
+     * @return array<string,string> MIME types available for browser previews.
+     */
+    public static function getViewableFileMimeTypes(): array
+    {
+        $mimeTypes = array();
+        foreach (self::$iconFileExtension as $extension => $fileType) {
+            if ($fileType['viewable']) {
+                $mimeTypes[$extension] = $fileType['mime-type'];
+            }
+        }
+
+        return $mimeTypes;
+    }
+
+    /**
      * Check if the current file format could be viewed within a browser.
      * @return bool Return true if the file could be viewed in the browser otherwise false.
      */
