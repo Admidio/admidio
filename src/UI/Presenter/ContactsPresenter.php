@@ -131,24 +131,19 @@ class ContactsPresenter extends PagePresenter
                     $button['csrfToken'] = $gCurrentSession->getCsrfToken();
                 }
             } else {
-                // found user is NOT a member of this organization yet
-                $button['label'] = $gL10n->get('SYS_ASSIGN_MEMBERSHIP');
-                $button['icon'] = 'bi-person-check-fill';
-                $button['csrfToken'] = $gCurrentSession->getCsrfToken();
-
-                if($assignRegistration) {
+                if ($assignRegistration && $similarUser->getValue('usr_login_name') === '') {
                     $button['url'] = SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/registration.php', array('user_uuid' => $userUuid, 'user_uuid_assigned' => $similarUser->getValue('usr_uuid'), 'mode' => 'assign_user'));
-
-                    if ($similarUser->getValue('usr_login_name') !== '') {
-                        // Login data are already available
-                        $button['description'] = $gL10n->get('SYS_USER_NO_MEMBERSHIP_LOGIN', array($gCurrentOrganization->getValue('org_longname')));
-                    } else {
-                        // NO login data available
-                        $button['description'] = $gL10n->get('SYS_USER_NO_MEMBERSHIP_NO_LOGIN', array($gCurrentOrganization->getValue('org_longname')));
-                    }
-                } else {
+                    $button['description'] = $gL10n->get('SYS_USER_NO_MEMBERSHIP_NO_LOGIN', array($gCurrentOrganization->getValue('org_longname')));
+                } elseif (!$assignRegistration || $gCurrentUser->isAdministratorRoles()) {
+                    // Assign roles to an existing account without merging the registration.
                     $button['url'] = SecurityUtils::encodeUrl(ADMIDIO_URL.FOLDER_MODULES.'/profile/roles.php', array('user_uuid' => $similarUser->getValue('usr_uuid'), 'new_user' => false));
                     $button['description'] = $gL10n->get('SYS_USER_NO_MEMBERSHIP', array($gCurrentOrganization->getValue('org_shortname')));
+                }
+
+                if (isset($button['url'])) {
+                    $button['label'] = $gL10n->get('SYS_ASSIGN_MEMBERSHIP');
+                    $button['icon'] = 'bi-person-check-fill';
+                    $button['csrfToken'] = $gCurrentSession->getCsrfToken();
                 }
             }
 
