@@ -52,7 +52,7 @@ class CalendarFeedService
     ): array {
         $label = trim(StringUtils::strStripTags($label));
         if ($label === '') {
-            throw new Exception('SYS_FIELD_EMPTY', array('SYS_CALENDAR_FEED_NAME'));
+            throw new Exception('SYS_FIELD_EMPTY', array('SYS_NAME'));
         }
 
         $organization = new Organization($this->database, $orgId);
