@@ -4,23 +4,33 @@ namespace Admidio\Tests\Integration\Installation;
 
 use Admidio\Infrastructure\Entity\Text;
 use Admidio\Infrastructure\Language;
+use Admidio\Infrastructure\SystemMail;
 use Admidio\Preferences\Service\PreferencesService;
 use Admidio\Tests\Support\DatabaseTestCase;
 use Admidio\UI\Presenter\PreferencesPresenter;
+use Admidio\Users\Entity\User;
 
 class SystemMailTemplateModeTest extends DatabaseTestCase
 {
     private mixed $previousSession;
+    private string $previousMailSenderEmail;
+    private string $previousMailSenderName;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->previousSession = $GLOBALS['gCurrentSession'];
         $GLOBALS['gCurrentSession'] = new \Admidio\Session\Entity\Session($this->getDatabase(), COOKIE_PREFIX);
+        $this->previousMailSenderEmail = $GLOBALS['gSettingsManager']->getString('mail_sender_email');
+        $this->previousMailSenderName = $GLOBALS['gSettingsManager']->getString('mail_sender_name');
+        $GLOBALS['gSettingsManager']->set('mail_sender_email', 'admin@example.org');
+        $GLOBALS['gSettingsManager']->set('mail_sender_name', 'Admidio Test');
     }
 
     protected function tearDown(): void
     {
+        $GLOBALS['gSettingsManager']->set('mail_sender_email', $this->previousMailSenderEmail);
+        $GLOBALS['gSettingsManager']->set('mail_sender_name', $this->previousMailSenderName);
         $GLOBALS['gCurrentSession'] = $this->previousSession;
         parent::tearDown();
     }
@@ -115,7 +125,7 @@ class SystemMailTemplateModeTest extends DatabaseTestCase
         $dom = new \DOMDocument();
         @$dom->loadHTML('<?xml encoding="utf-8" ?>' . $html);
         $xpath = new \DOMXPath($dom);
-        $this->assertSame(6, $xpath->query('//input[contains(@class,"admidio-system-mail-default")]')->length);
+        $this->assertSame(count(Text::SYSTEM_MAIL_DEFAULTS), $xpath->query('//input[contains(@class,"admidio-system-mail-default")]')->length);
         foreach (Text::SYSTEM_MAIL_DEFAULTS as $name => $id) {
             $this->assertSame(1, $xpath->query('//textarea[@id="' . $name . '_DEFAULT" and @disabled]')->length);
             $this->assertSame(1, $xpath->query('//div[@id="' . $name . '_custom_panel" and @hidden]')->length);
@@ -131,7 +141,7 @@ class SystemMailTemplateModeTest extends DatabaseTestCase
         $text = $this->template($name);
         $this->assertSame(Text::SYSTEM_MAIL_DEFAULTS[$name], $text->getValue('txt_text', 'database'));
         $this->assertSame('Saved personal draft', $text->getSystemMailCustomText());
-        $this->assertSame(6, (int)$this->getDatabase()->queryPrepared('SELECT COUNT(*) FROM ' . TBL_TEXTS . ' WHERE txt_org_id = ?', array($GLOBALS['gCurrentOrgId']))->fetchColumn());
+        $this->assertSame(count(Text::SYSTEM_MAIL_DEFAULTS), (int)$this->getDatabase()->queryPrepared('SELECT COUNT(*) FROM ' . TBL_TEXTS . ' WHERE txt_org_id = ?', array($GLOBALS['gCurrentOrgId']))->fetchColumn());
 
         $html = $this->renderForm();
         @$dom->loadHTML('<?xml encoding="utf-8" ?>' . $html);
@@ -168,6 +178,76 @@ class SystemMailTemplateModeTest extends DatabaseTestCase
         $this->assertSame($payload, $xpath->query('//textarea[@id="' . $name . '"]')->item(0)->textContent);
         $this->assertSame(0, $xpath->query('//script[contains(text(), "alert(1)")]')->length);
     }
+    public function testEventReminderNamedPlaceholdersAreReplaced(): void
+    {
+        $name = 'SYSMAIL_EVENT_REMINDER';
+        $text = $this->template($name);
+        $text->setSystemMailTemplate(false, "#subject# Reminder\n#content# #event_name# | #event_period# | #event_calendar# | #event_location# | #event_room# | #event_timezone# | #event_url#");
+        $text->save();
+
+        $userId = (int) $this->getDatabase()->queryPrepared(
+            "SELECT usr_id FROM " . TBL_USERS . " WHERE usr_login_name = 'admin'"
+        )->fetchColumn();
+        $user = new User($this->getDatabase(), $GLOBALS['gProfileFields'], $userId);
+
+        $mail = new SystemMail($this->getDatabase());
+        $mail->setCustomVariable('event_name', 'Summer party');
+        $mail->setCustomVariable('event_period', '2030-07-01 18:00');
+        $mail->setCustomVariable('event_calendar', 'Club calendar');
+        $mail->setCustomVariable('event_location', 'Main hall');
+        $mail->setCustomVariable('event_room', 'Room 1');
+        $mail->setCustomVariable('event_timezone', 'Europe/Berlin');
+        $mail->setCustomVariable('event_url', 'https://example.org/events/42');
+
+        $body = $mail->getMailText($name, $user);
+        $this->assertStringContainsString('Summer party', $body);
+        $this->assertStringContainsString('2030-07-01 18:00', $body);
+        $this->assertStringContainsString('Club calendar', $body);
+        $this->assertStringContainsString('Main hall', $body);
+        $this->assertStringContainsString('Room 1', $body);
+        $this->assertStringContainsString('Europe/Berlin', $body);
+        $this->assertStringContainsString('https://example.org/events/42', $body);
+    }
+
+    public function testHtmlSystemMailEscapesValuesAndKeepsSubjectAsText(): void
+    {
+        $name = 'SYSMAIL_EVENT_REMINDER';
+        $text = $this->template($name);
+        $text->setSystemMailTemplate(false, "#subject# #event_name# & #user_first_name#\n#content# #user_first_name#|#event_name#|#event_url#");
+        $text->save();
+
+        $userId = (int) $this->getDatabase()->queryPrepared(
+            "SELECT usr_id FROM " . TBL_USERS . " WHERE usr_login_name = 'admin'"
+        )->fetchColumn();
+        $firstNameFieldId = (int) $this->getDatabase()->queryPrepared(
+            'SELECT usf_id FROM ' . TBL_USER_FIELDS . ' WHERE usf_name_intern = ?',
+            ['FIRST_NAME']
+        )->fetchColumn();
+        $this->getDatabase()->queryPrepared(
+            'UPDATE ' . TBL_USER_DATA . ' SET usd_value = ? WHERE usd_usr_id = ? AND usd_usf_id = ?',
+            ['<a href="https://example.org">Click</a>', $userId, $firstNameFieldId]
+        );
+        $user = new User($this->getDatabase(), $GLOBALS['gProfileFields'], $userId);
+
+        $mail = new SystemMail($this->getDatabase());
+        $mail->setHtmlMail();
+        $mail->setCustomVariable('event_name', 'Tom & #content# Jerry');
+        $mail->setCustomVariable('event_url', '<a href="https://example.org/events/42">Event</a>', true);
+        $body = $mail->getMailText($name, $user);
+
+        $this->assertStringContainsString('&lt;a href=&quot;https://example.org&quot;&gt;Click&lt;/a&gt;', $body);
+        $this->assertStringContainsString('Tom &amp; #content# Jerry', $body);
+        $this->assertStringContainsString('<a href="https://example.org/events/42">Event</a>', $body);
+
+        $headerProperty = new \ReflectionProperty(SystemMail::class, 'smMailHeader');
+        $headerProperty->setAccessible(true);
+        $header = (string) $headerProperty->getValue($mail);
+        $this->assertStringContainsString('Tom & #content# Jerry', $header);
+        $this->assertStringContainsString('Click', $header);
+        $this->assertStringNotContainsString('&amp;', $header);
+        $this->assertStringNotContainsString('<a href', $header);
+    }
+
     public function testUpgradeCopiesExistingCustomTemplatesButNotDefaultIds(): void
     {
         $name = 'SYSMAIL_PASSWORD_RESET';

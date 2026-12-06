@@ -130,5 +130,9 @@
     <step id="500" database="mysql">ALTER TABLE %PREFIX%_components MODIFY COLUMN com_update_version varchar(32) NOT NULL DEFAULT ''</step>
     <step id="510" database="pgsql">ALTER TABLE %PREFIX%_components ALTER COLUMN com_update_version TYPE varchar(32)</step>
     <step id="520">UpdateStepsCode::updateStep60ConvertSystemUserEntries</step>
+    <step id="530">ALTER TABLE %PREFIX%_events ADD COLUMN dat_reminder_days smallint NOT NULL DEFAULT 0</step>
+    <step id="540">ALTER TABLE %PREFIX%_events ADD COLUMN dat_reminder_sent timestamp NULL DEFAULT NULL</step>
+    <step id="550">UpdateStepsCode::updateStep60AddEventReminderText</step>
+    <step id="560">CREATE INDEX %PREFIX%_idx_dat_begin ON %PREFIX%_events (dat_begin)</step>
     <step>stop</step>
 </update>
