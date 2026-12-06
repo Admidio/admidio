@@ -57,6 +57,10 @@ class RegistrationService
         $user = new User($this->db, $gProfileFields);
         $user->readDataByUuid($assignUserUUID);
 
+        if ($user->getValue('usr_login_name') !== '' && ($memberOfOrganization || $user->isMemberOfOrganization())) {
+            throw new Exception('SYS_NO_RIGHTS');
+        }
+
         try {
             $registrationUser = new UserRegistration($this->db, $gProfileFields);
             $registrationUser->readDataByUuid($this->registrationUserUUID);

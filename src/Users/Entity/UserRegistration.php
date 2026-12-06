@@ -123,16 +123,17 @@ class UserRegistration extends User
     /**
      * Method will adopt the profile fields data of this user object to the user object of the parameters.
      * If the system setting **registration_adopt_all_data** is set than all data of the registration process will
-     * be adopted otherwise only username and password will be added to the existing user. The adopted data of the
-     * user will not be saved. That must be done in the calling method because of duplicate **usr_login_name**.
+     * be adopted. Login name and password are only assigned if the existing user has no login name.
+     * The adopted data must be saved by the caller because of duplicate **usr_login_name**.
      * @param User $user Object of the existing user that should be adopted.
      * @throws Exception
      */
     public function adoptUser(User $user)
     {
-        // always adopt login name and password to the destination user
-        $user->setValue('usr_login_name', $this->getValue('usr_login_name'));
-        $user->setPassword($this->getValue('usr_password'), false);
+        if ($user->getValue('usr_login_name') === '') {
+            $user->setValue('usr_login_name', $this->getValue('usr_login_name'));
+            $user->setPassword($this->getValue('usr_password'), false);
+        }
 
         // adopt all registration fields to the user if this is enabled in the settings
         if ($GLOBALS['gSettingsManager']->getBool('registration_adopt_all_data')) {
