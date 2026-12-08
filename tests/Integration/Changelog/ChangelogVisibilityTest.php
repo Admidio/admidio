@@ -4,8 +4,13 @@ namespace Admidio\Tests\Integration\Changelog;
 
 use Admidio\Changelog\Entity\LogChanges;
 use Admidio\Changelog\Service\ChangelogService;
+use Admidio\Infrastructure\Cli\CliApplication;
 use Admidio\Infrastructure\Cli\CoreTasks;
 use Admidio\Infrastructure\Database;
+use Admidio\Events\Entity\Event;
+use Admidio\Events\Service\EventChangelog;
+use Admidio\Hooks\Hooks;
+use Admidio\Infrastructure\ChangeNotification;
 use Admidio\Infrastructure\Exception;
 use Admidio\ProfileFields\Entity\ProfileField;
 use Admidio\ProfileFields\ValueObjects\ProfileFields;
@@ -15,6 +20,7 @@ use Admidio\Tests\Support\AdministratorTestCase;
 use Admidio\Tests\Support\AdmidioTestFixture;
 use Admidio\Tests\Support\PermissionContext;
 use Admidio\Users\Entity\User;
+use Ramsey\Uuid\Uuid;
 
 class ChangelogVisibilityTest extends AdministratorTestCase
 {
@@ -32,12 +38,33 @@ class ChangelogVisibilityTest extends AdministratorTestCase
     private User $member;
     private ProfileFields $profileFields;
     private ?array $savedCallbacks = null;
+    private ?array $savedHooks = null;
+    private bool $hadChangeNotification = false;
+    private ?ChangeNotification $previousChangeNotification = null;
 
+    /**
+     * Creates the roles, profile fields and users of the tests and registers the changelog rule of
+     * the events module, as system/common.php does in every request. Saves the static callbacks,
+     * hooks and change notification so that tearDown() can restore them.
+     * @return void
+     */
     protected function setUp(): void
     {
         parent::setUp();
 
         $this->previousProfileFields = $GLOBALS['gProfileFields'];
+        // as in every request (system/common.php), the events module adds its rule
+        $this->savedCallbacks = (new \ReflectionProperty(ChangelogService::class, 'customCallbacks'))->getValue();
+        // testCommandLineBootstrapRegistersTheEventRule() runs the bootstrap of the command line.
+        // It registers the listeners of the change notification and of the single sign-on module
+        // in the static hook registry. The test environment has none of them, and a listener that
+        // stays changes how EntityHookQueue merges the operations of one transaction, which breaks
+        // the following tests of the suite. The registrations and the change notification object
+        // are therefore put back in tearDown().
+        $this->savedHooks = (new \ReflectionProperty(Hooks::class, 'registrations'))->getValue();
+        $this->hadChangeNotification = array_key_exists('gChangeNotification', $GLOBALS);
+        $this->previousChangeNotification = $this->hadChangeNotification ? $GLOBALS['gChangeNotification'] : null;
+        EventChangelog::register();
         $db = $this->getDatabase();
         $fixture = new AdmidioTestFixture($db);
         $orgId = (int)$GLOBALS['gCurrentOrgId'];
@@ -83,12 +110,25 @@ class ChangelogVisibilityTest extends AdministratorTestCase
         }
     }
 
+    /**
+     * Restores the profile fields, changelog callbacks, hook registrations and change notification
+     * that setUp() and the tests replaced.
+     * @return void
+     */
     protected function tearDown(): void
     {
         $GLOBALS['gProfileFields'] = $this->previousProfileFields;
         if ($this->savedCallbacks !== null) {
             (new \ReflectionProperty(ChangelogService::class, 'customCallbacks'))->setValue(null, $this->savedCallbacks);
             ChangelogService::resetCache();
+        }
+        if ($this->savedHooks !== null) {
+            (new \ReflectionProperty(Hooks::class, 'registrations'))->setValue(null, $this->savedHooks);
+        }
+        if ($this->hadChangeNotification) {
+            $GLOBALS['gChangeNotification'] = $this->previousChangeNotification;
+        } else {
+            unset($GLOBALS['gChangeNotification']);
         }
         parent::tearDown();
     }
@@ -273,6 +313,23 @@ class ChangelogVisibilityTest extends AdministratorTestCase
         );
     }
 
+    /**
+     * Run the visibility condition of getVisibilityRestriction() over the recorded log entries
+     * and return the log ids that stay visible.
+     * @param string $condition SQL condition as returned by getVisibilityRestriction()
+     * @param array<int,mixed> $params Parameters as returned by getVisibilityRestriction()
+     * @return array<int,string> Visible log ids
+     */
+    private function visibleLogIds(string $condition, array $params): array
+    {
+        return $this->getDatabase()->queryPrepared(
+            'SELECT log_id FROM ' . TBL_LOG_CHANGES
+            . ' WHERE log_id IN (' . \Admidio\Infrastructure\Database::getQmForValues($this->logIds) . ')' . $condition
+            . ' ORDER BY log_id',
+            array_merge($this->logIds, $params)
+        )->fetchAll(\PDO::FETCH_COLUMN);
+    }
+
     public function testLeaderHistoryFiltersFieldsAndRolesBeforeSearchAndGrouping(): void
     {
         $publicId = $this->addEntry('user_data', (string) $this->profileFields->getProperty(self::PUBLIC_FIELD, 'usf_id'));
@@ -357,6 +414,325 @@ class ChangelogVisibilityTest extends AdministratorTestCase
             $count = $this->getDatabase()->queryPrepared('SELECT COUNT(*) FROM (' . $sql . ') AS matches', array_merge(array($id), $params))->fetchColumn();
             $this->assertSame(in_array($term, array('50_', 'A%B', 'missing'), true) ? 0 : 1, (int) $count, $term);
         }
+    }
+
+    /**
+     * Create an event whose participation comments are private to the event managers.
+     *
+     * The installed organization already has both categories: cat_type EVT holds the events and
+     * the category with cat_name_intern EVENTS holds their participation roles. They are reused
+     * instead of creating a category that is then rewritten into an EVENTS category.
+     *
+     * @return array{dat_id: int, rol_id: int, rol_uuid: string}
+     */
+    private function createEventWithPrivateComments(): array
+    {
+        $db = $this->getDatabase();
+        $orgId = (int)$GLOBALS['gCurrentOrgId'];
+        $eventCategoryId = (int)$db->queryPrepared(
+            'SELECT cat_id FROM ' . TBL_CATEGORIES . ' WHERE cat_type = ? AND cat_org_id = ? ORDER BY cat_id',
+            array('EVT', $orgId)
+        )->fetchColumn();
+        $eventRoleCategoryId = (int)$db->queryPrepared(
+            'SELECT cat_id FROM ' . TBL_CATEGORIES . " WHERE cat_name_intern = 'EVENTS' AND cat_org_id = ?",
+            array($orgId)
+        )->fetchColumn();
+        $this->assertGreaterThan(0, $eventCategoryId);
+        $this->assertGreaterThan(0, $eventRoleCategoryId);
+
+        return $this->createEventWithPrivateCommentsIn($eventCategoryId, $eventRoleCategoryId);
+    }
+
+    /**
+     * Create an event with private participation comments in the given categories.
+     *
+     * @param int $categoryId Category (EVT) the event belongs to; decides its organization
+     * @param int $roleCategoryId Category (EVENTS) the participation role belongs to
+     * @return array{dat_id: int, rol_id: int, rol_uuid: string}
+     */
+    private function createEventWithPrivateCommentsIn(int $categoryId, int $roleCategoryId): array
+    {
+        $db = $this->getDatabase();
+
+        $event = new Event($db);
+        $event->saveChangesWithoutRights();
+        $event->setValue('dat_cat_id', $categoryId);
+        $event->setValue('dat_headline', 'Private comment event');
+        $event->setValue('dat_begin', DATE_NOW . ' 09:00:00');
+        $event->setValue('dat_end', DATE_NOW . ' 17:00:00');
+        $event->setValue('dat_allow_comments', 1);
+        $event->setValue('dat_comment_privacy', 1);
+        $event->save();
+
+        $role = new Role($db);
+        $role->saveChangesWithoutRights();
+        $role->setType(Role::ROLE_EVENT);
+        $role->setValue('rol_cat_id', $roleCategoryId);
+        $role->setValue('rol_name', 'Private comment participants');
+        $role->save();
+
+        $event->setValue('dat_rol_id', (int)$role->getValue('rol_id'));
+        $event->save();
+
+        return array(
+            'dat_id' => (int)$event->getValue('dat_id'),
+            'rol_id' => (int)$role->getValue('rol_id'),
+            'rol_uuid' => (string)$role->getValue('rol_uuid'),
+        );
+    }
+
+    /**
+     * Create an event with private participation comments of another organization.
+     *
+     * Event::readData() refuses to read an event of another organization, so Event::save() cannot
+     * create one either: it re-reads the record after saving, and its role synchronization would
+     * save the participation role under the rights of the current user. The event row is therefore
+     * inserted directly, while the participation role is created through the entity.
+     *
+     * @param int $categoryId Category (EVT) of the other organization the event belongs to
+     * @param int $roleCategoryId Category (ROL) of the other organization for the participation role
+     * @return array{dat_id: int, rol_id: int, rol_uuid: string}
+     */
+    private function createForeignEventWithPrivateComments(int $categoryId, int $roleCategoryId): array
+    {
+        $db = $this->getDatabase();
+
+        $role = new Role($db);
+        $role->saveChangesWithoutRights();
+        $role->setType(Role::ROLE_EVENT);
+        $role->setValue('rol_cat_id', $roleCategoryId);
+        $role->setValue('rol_name', 'Private comment participants');
+        $role->save();
+
+        $eventUuid = (string) Uuid::uuid4();
+        $db->queryPrepared(
+            'INSERT INTO ' . TBL_EVENTS . '
+                    (dat_uuid, dat_cat_id, dat_headline, dat_begin, dat_end, dat_rol_id, dat_allow_comments, dat_comment_privacy)
+             VALUES (?, ?, ?, ?, ?, ?, true, true)',
+            array(
+                $eventUuid,
+                $categoryId,
+                'Private comment event',
+                DATE_NOW . ' 09:00:00',
+                DATE_NOW . ' 17:00:00',
+                (int)$role->getValue('rol_id')
+            )
+        );
+        $datId = (int)$db->queryPrepared(
+            'SELECT dat_id FROM ' . TBL_EVENTS . ' WHERE dat_uuid = ?',
+            array($eventUuid)
+        )->fetchColumn();
+        $this->assertGreaterThan(0, $datId);
+
+        return array(
+            'dat_id' => $datId,
+            'rol_id' => (int)$role->getValue('rol_id'),
+            'rol_uuid' => (string)$role->getValue('rol_uuid'),
+        );
+    }
+
+    public function testPrivateEventCommentsStayHiddenFromUsersWhoCannotManageTheEvent(): void
+    {
+        $event = $this->createEventWithPrivateComments();
+        $commentId = $this->addEntry('members', 'mem_comment', $event['rol_uuid'], 'Private decline reason');
+        $beginId = $this->addEntry('members', 'mem_begin', $event['rol_uuid'], 'Private decline reason');
+
+        // The reader may view the event role, so the generic role condition lets its entries
+        // through. Only the private-comment filter below may still hide the comment.
+        $role = new Role($this->getDatabase(), $event['rol_id']);
+        $role->saveChangesWithoutRights();
+        $role->setValue('rol_view_memberships', Role::VIEW_LOGIN_USERS);
+        $role->save();
+
+        // A User object caches its role data when the rights are first read, so it has to be read
+        // again after the role has been changed.
+        $leader = new User($this->getDatabase(), $this->profileFields, (int)$this->leader->getValue('usr_id'));
+        $leader->checkRolesRight();
+
+        $this->withCurrentUser($leader, (int) $GLOBALS['gCurrentOrgId'], true, function () use ($commentId, $beginId, $event, $leader) {
+            $this->assertTrue($leader->hasRightViewRole($event['rol_id']));
+            $this->assertFalse((new Event($this->getDatabase(), $event['dat_id']))->canManageEvent());
+            [$condition, $params] = ChangelogService::getVisibilityRestriction($leader, $this->member);
+            $visible = $this->visibleLogIds($condition, $params);
+            $this->assertContains($beginId, $visible);
+            $this->assertNotContains($commentId, $visible);
+        });
+    }
+
+    /**
+     * The command line does not run system/common.php. Its bootstrap registers the rule of the
+     * events module itself, so that changelog:list and changelog:show hide the comments as well.
+     */
+    public function testCommandLineBootstrapRegistersTheEventRule(): void
+    {
+        // the callbacks as they were before setUp() registered the rule
+        (new \ReflectionProperty(ChangelogService::class, 'customCallbacks'))->setValue(null, $this->savedCallbacks);
+
+        $event = $this->createEventWithPrivateComments();
+        $commentId = $this->addEntry('members', 'mem_comment', $event['rol_uuid'], 'Private decline reason');
+        $role = new Role($this->getDatabase(), $event['rol_id']);
+        $role->saveChangesWithoutRights();
+        $role->setValue('rol_view_memberships', Role::VIEW_LOGIN_USERS);
+        $role->save();
+        $leader = new User($this->getDatabase(), $this->profileFields, (int)$this->leader->getValue('usr_id'));
+        $leader->checkRolesRight();
+
+        [$condition, $params] = ChangelogService::getVisibilityRestriction($leader, $this->member);
+        $this->assertContains($commentId, $this->visibleLogIds($condition, $params));
+
+        CliApplication::ensureAnonymousActor();
+
+        [$condition, $params] = ChangelogService::getVisibilityRestriction($leader, $this->member);
+        $this->assertNotContains($commentId, $this->visibleLogIds($condition, $params));
+    }
+
+    public function testPrivateEventCommentsStayVisibleToEventManagers(): void
+    {
+        $event = $this->createEventWithPrivateComments();
+        $commentId = $this->addEntry('members', 'mem_comment', $event['rol_uuid'], 'Private decline reason');
+
+        // isLeaderOfRole() only counts memberships with the leader flag, so the leader has to be
+        // created as leader of the participation role, not as a plain member
+        (new AdmidioTestFixture($this->getDatabase()))->assignUserToRolePeriod(
+            (int)$this->leader->getValue('usr_id'),
+            $event['rol_id'],
+            DATE_NOW,
+            DATE_MAX,
+            true
+        );
+        $leaderId = (int)$this->leader->getValue('usr_id');
+        $this->leader = new User($this->getDatabase(), $this->profileFields, $leaderId);
+
+        $this->withCurrentUser($this->leader, (int) $GLOBALS['gCurrentOrgId'], true, function () use ($commentId, $event) {
+            $this->assertTrue($this->leader->isLeaderOfRole($event['rol_id']));
+            $this->assertTrue((new Event($this->getDatabase(), $event['dat_id']))->canManageEvent());
+            [$condition, $params] = ChangelogService::getVisibilityRestriction($this->leader, $this->member);
+            $visible = $this->visibleLogIds($condition, $params);
+            $this->assertContains($commentId, $visible);
+        });
+    }
+
+    /**
+     * getVisibilityRestriction() must evaluate the private comments against its $user parameter,
+     * not against the current user. Here the current user is an administrator, who may manage every
+     * event, while the given user may not manage the private one. The comments must stay hidden.
+     */
+    public function testPrivateEventCommentsAreRestrictedForTheGivenUserNotTheCurrentUser(): void
+    {
+        $event = $this->createEventWithPrivateComments();
+        $this->addEntry('members', 'mem_comment', $event['rol_uuid'], 'Private decline reason');
+
+        $this->assertTrue($GLOBALS['gCurrentUser']->isAdministrator());
+        [, $params] = ChangelogService::getVisibilityRestriction($this->leader, $this->member);
+
+        $this->assertContains($event['rol_uuid'], $params);
+        $this->assertContains((string)$event['rol_id'], $params);
+    }
+
+    /**
+     * The inverse case: the given user is the leader of the event role and therefore may manage the
+     * event, while the current user may not. The comments must not be restricted for that user.
+     *
+     * The check runs through the returned condition instead of the merged parameter list, because
+     * that list also contains the roles the user may view.
+     */
+    public function testPrivateEventCommentsStayVisibleForTheGivenUserNotTheCurrentUser(): void
+    {
+        $event = $this->createEventWithPrivateComments();
+        $commentId = $this->addEntry('members', 'mem_comment', $event['rol_uuid'], 'Private decline reason');
+
+        // isLeaderOfRole() only counts memberships with the leader flag, so the leader has to be
+        // created as leader of the participation role, not as a plain member
+        (new AdmidioTestFixture($this->getDatabase()))->assignUserToRolePeriod(
+            (int)$this->leader->getValue('usr_id'),
+            $event['rol_id'],
+            DATE_NOW,
+            DATE_MAX,
+            true
+        );
+        $leaderId = (int)$this->leader->getValue('usr_id');
+        $this->leader = new User($this->getDatabase(), $this->profileFields, $leaderId);
+
+        $this->withCurrentUser($this->member, (int) $GLOBALS['gCurrentOrgId'], true, function () use ($commentId, $event) {
+            // The current user may not manage the private event ...
+            $this->assertFalse($GLOBALS['gCurrentUser']->isLeaderOfRole($event['rol_id']));
+            $this->assertFalse((new Event($this->getDatabase(), $event['dat_id']))->canManageEvent());
+
+            // ... so the private-comment filter applies to them ...
+            [, $params] = ChangelogService::getVisibilityRestriction($this->member, $this->member);
+            $this->assertContains($event['rol_uuid'], $params);
+
+            // ... while the given user leads the participation role and therefore manages the
+            // event, so the filter must not hide the comment for them.
+            [$condition, $params] = ChangelogService::getVisibilityRestriction($this->leader, $this->member);
+            $this->assertContains($commentId, $this->visibleLogIds($condition, $params));
+        });
+    }
+
+    /**
+     * A participant who may not manage the event still sees the history of their own comment, which
+     * the participation form shows them anyway, but not the comments of other participants.
+     */
+    public function testParticipantsSeeTheHistoryOfTheirOwnPrivateComments(): void
+    {
+        $event = $this->createEventWithPrivateComments();
+        // addEntry() records the entry for the member
+        $ownCommentId = $this->addEntry('members', 'mem_comment', $event['rol_uuid'], 'Own decline reason');
+
+        $entry = new LogChanges($this->getDatabase());
+        $entry->setLogModification('members', 1, $this->leader->getValue('usr_uuid'), 'Leader',
+            'mem_comment', 'Field', '', 'Other decline reason');
+        $entry->setLogRelated($event['rol_uuid'], 'Role');
+        $this->assertTrue($entry->save());
+        $otherCommentId = (int) $entry->getValue('log_id');
+        $this->logIds[] = $otherCommentId;
+
+        [$condition, $params] = EventChangelog::getCommentRestriction($this->member);
+        $visible = $this->visibleLogIds(' AND (' . $condition . ')', $params);
+        $this->assertContains($ownCommentId, $visible);
+        $this->assertNotContains($otherCommentId, $visible);
+    }
+
+    /**
+     * A private event of another organization must neither break nor leak into this changelog.
+     *
+     * Roles are not scoped by organization, so the private-comment query sees events of every
+     * organization. Reading one of them throws SYS_NO_RIGHTS, which used to abort the changelog.
+     */
+    public function testPrivateEventCommentsOfAnotherOrganizationAreIgnored(): void
+    {
+        $db = $this->getDatabase();
+        $fixture = new AdmidioTestFixture($db);
+        $organization = $fixture->createAndSaveOrganization('Changelog other org', 'cholorg');
+        $otherOrgId = $organization['org_id'];
+        $this->assertNotSame((int)$GLOBALS['gCurrentOrgId'], $otherOrgId);
+        $eventCategory = $fixture->createAndSaveCategory('Other events', 'EVT', $otherOrgId);
+        $eventRoleCategory = $fixture->createAndSaveCategory('Other event roles', 'ROL', $otherOrgId);
+
+        // Event::readData() refuses to read an event of another organization, so the fixture
+        // inserts the foreign event row directly (see createForeignEventWithPrivateComments()).
+        $foreignEvent = $this->createForeignEventWithPrivateComments($eventCategory['cat_id'], $eventRoleCategory['cat_id']);
+        try {
+            (new Event($db))->readDataByRoleId($foreignEvent['rol_id']);
+            $this->fail('Reading an event of another organization must throw SYS_NO_RIGHTS.');
+        } catch (Exception $exception) {
+            $this->assertSame('SYS_NO_RIGHTS', $exception->getTranslationId());
+        }
+
+        // The restriction of this organization's own private event is still applied. The event is
+        // created as the administrator, because the leader may not edit events.
+        $ownEvent = $this->createEventWithPrivateComments();
+
+        $this->withCurrentUser($this->leader, (int)$GLOBALS['gCurrentOrgId'], true, function () use ($foreignEvent, $ownEvent) {
+            // The changelog of this organization is built as usual ...
+            [$condition, $params] = ChangelogService::getVisibilityRestriction($this->leader, $this->member);
+            // ... and the private event of the other organization is not part of its restrictions.
+            $this->assertNotContains($foreignEvent['rol_uuid'], $params);
+            $this->assertNotContains((string)$foreignEvent['rol_id'], $params);
+
+            [, $ownParams] = ChangelogService::getVisibilityRestriction($this->leader, $this->member);
+            $this->assertContains($ownEvent['rol_uuid'], $ownParams);
+        });
     }
 
     public function testMemberWithoutTableFilterCannotProbeAnotherUsersHistory(): void

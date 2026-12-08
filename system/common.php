@@ -3,6 +3,7 @@
 use Admidio\Application\Navigation;
 use Admidio\Changelog\Service\ChangelogService;
 use Admidio\Components\Entity\Component;
+use Admidio\Events\Service\EventChangelog;
 use Admidio\Hooks\Hooks;
 use Admidio\Infrastructure\ChangeNotification;
 use Admidio\Infrastructure\Database;
@@ -87,6 +88,9 @@ $gHtmlPurifierFilter = new HTMLPurifier($gHtmlPurifierConfig);
 // The single sign-on module takes part in the session, login, logout and membership events
 // through hooks, which have to be in place before the session starts
 SSOHooks::register();
+
+// The events module hides the participation comments of private events in the change history
+EventChangelog::register();
 
 // start PHP session
 try {
