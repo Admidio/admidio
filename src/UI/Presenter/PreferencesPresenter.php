@@ -1768,11 +1768,11 @@ class PreferencesPresenter extends PagePresenter
             $selectBoxEntries,
             array('defaultValue' => $formValues['events_weekday_format'] ?? 'short', 'showContextDependentFirstEntry' => false, 'helpTextId' => 'SYS_WEEKDAY_FORMAT_DESC')
         );
-         $formEvents->addInput(
-            'events_clamp_text_lines',
-            $gL10n->get('SYS_CLAMP_TEXT_LINES', array($gL10n->get('SYS_DESCRIPTION'))),
-            $formValues['events_clamp_text_lines'],
-            self::preferenceInputOptions('events_clamp_text_lines', array('helpTextId' => array('SYS_CLAMP_TEXT_LINES_DESC', array('SYS_DESCRIPTION'))))
+        $formEvents->addInput(
+            'events_preview_characters',
+            $gL10n->get('SYS_PREVIEW_CHARACTERS'),
+            $formValues['events_preview_characters'],
+            self::preferenceInputOptions('events_preview_characters', array('helpTextId' => array('SYS_PREVIEW_CHARACTERS_DESC', array(0))))
         );
         $formEvents->addCheckbox(
             'events_ical_export_enabled',

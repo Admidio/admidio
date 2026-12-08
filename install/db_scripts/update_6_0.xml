@@ -133,5 +133,29 @@
     <step id="515">UPDATE %PREFIX%_menu SET men_url = CONCAT('/', men_url) WHERE men_url LIKE 'plugins/%'</step>
     <step id="520">UpdateStepsCode::updateStep60ConvertSystemUserEntries</step>
     <step id="530">ALTER TABLE %PREFIX%_events ADD COLUMN dat_comment_privacy boolean NOT NULL DEFAULT false</step>
+    <!-- The updater may have already seeded the new preference with its default value of 0. -->
+    <step id="540" database="mysql">
+        INSERT INTO %PREFIX%_preferences (prf_org_id, prf_name, prf_value)
+        SELECT legacy.prf_org_id, 'events_preview_characters',
+               CASE WHEN legacy.prf_value REGEXP '^[0-9]{1,19}$'
+                    THEN CONCAT('', LEAST(CAST(legacy.prf_value AS DECIMAL(19, 0)), 184467440737095516) * 50)
+                    ELSE '0' END
+          FROM %PREFIX%_preferences legacy
+         WHERE legacy.prf_name = 'events_clamp_text_lines' AND legacy.prf_org_id IS NOT NULL
+        ON DUPLICATE KEY UPDATE
+            prf_value = IF(%PREFIX%_preferences.prf_value = '0', VALUES(prf_value), %PREFIX%_preferences.prf_value)
+    </step>
+    <step id="550" database="pgsql">
+        INSERT INTO %PREFIX%_preferences (prf_org_id, prf_name, prf_value)
+        SELECT legacy.prf_org_id, 'events_preview_characters',
+               CASE WHEN legacy.prf_value ~ '^[0-9]{1,19}$'
+                    THEN CONCAT('', LEAST(CAST(legacy.prf_value AS DECIMAL(19, 0)), 184467440737095516) * 50)
+                    ELSE '0' END
+          FROM %PREFIX%_preferences legacy
+         WHERE legacy.prf_name = 'events_clamp_text_lines' AND legacy.prf_org_id IS NOT NULL
+        ON CONFLICT (prf_org_id, prf_name) DO UPDATE SET prf_value = EXCLUDED.prf_value
+        WHERE %PREFIX%_preferences.prf_value = '0'
+    </step>
+    <step id="560">DELETE FROM %PREFIX%_preferences WHERE prf_name = 'events_clamp_text_lines' AND prf_org_id IS NOT NULL</step>
     <step>stop</step>
 </update>

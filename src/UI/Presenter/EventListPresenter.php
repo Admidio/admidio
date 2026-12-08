@@ -12,6 +12,7 @@ use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\Language;
 use Admidio\Infrastructure\Utils\DateTimeUtils;
 use Admidio\Infrastructure\Utils\SecurityUtils;
+use Admidio\UI\Component\CollapsibleHtml;
 use Admidio\UI\Component\DataTables;
 
 /**
@@ -114,6 +115,7 @@ class EventListPresenter extends PagePresenter
 
         // data array
         $data = array('headers' => array(), 'rows' => array(), 'column_align' => array(), 'column_width' => array());
+        $previewCharacters = $outputMode === 'html' ? $gSettingsManager->getInt('events_preview_characters') : 0;
 
         if ($outputMode === 'html') {
             $page->assignSmartyVariable('classTable', 'table table-sm table-hover align-middle lh-sm');
@@ -123,17 +125,6 @@ class EventListPresenter extends PagePresenter
             }
 
             $page->addJavascript('
-                $(".clamp-text").each(function(){
-                    var clampHeight = this.offsetHeight;
-                    var fullHeight  = this.scrollHeight;
-
-                    if (fullHeight < clampHeight + 1) {
-                        $(this).next(".clamp-button").hide();
-                    } else {
-                        $(this).next(".clamp-button").show();
-                    }
-                });
-
                 $("#mode").change(function() {
                     self.location.href = "' . SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/events.php', array('date_mode' => $dateMode, 'date_from' => $dateStartFormatted, 'date_to' => $dateEndFormatted, 'cat_uuid' => $getCatUuid)) . '&mode=" + $("#mode").val();
                 });
@@ -347,6 +338,16 @@ class EventListPresenter extends PagePresenter
                 $event->setArray($row);
 
                 $eventUUID = $event->getValue('dat_uuid');
+                $description = '';
+                if ($getView === 'detail' || $getView === 'description') {
+                    $description = CollapsibleHtml::render(
+                        (string)$event->getValue('dat_description'),
+                        $previewCharacters,
+                        'viewdetails-event-' . $eventUUID,
+                        $gL10n->get('SYS_READ_MORE'),
+                        true
+                    );
+                }
                 $eventRolId = $event->getValue('dat_rol_id');
                 $eventRoleUUID = $row['rol_uuid'];
                 $dateHeadline = $event->getValue('dat_headline');
@@ -766,20 +767,8 @@ class EventListPresenter extends PagePresenter
                             <div class="card-body">
                                 ' . $htmlDateElements . '<br />');
 
-                    if ($event->getValue('dat_description') !== '') {
-                        // Show description only if it is not empty
-                        if ($gSettingsManager->getInt('events_clamp_text_lines') > 0) {
-                            $page->addHtml('
-                                <div id="event_description_' . $eventUUID . '" class="clamp-text" style="--admidio-clamp-text-lines: ' . $gSettingsManager->getInt('events_clamp_text_lines') . ';">' . $event->getValue('dat_description') . '</div>
-                                <div class="clamp-button">
-                                    <a id="event_caret_description_' . $eventUUID . '" onclick="showHideMoreText($(this), [\'' . $gL10n->get('SYS_READ_MORE') . '\', \'' . $gL10n->get('SYS_SHOW_LESS') . '\']);" role="button" class="admidio-more-less-button" data-target="event_description_' . $eventUUID . '">
-                                        ' . $gL10n->get('SYS_READ_MORE') . '
-                                    </a>
-                                </div>' . $attentionDeadline . '</br>');
-                        } else {
-                            $page->addHtml('
-                                <p>' . $event->getValue('dat_description') . '</p>' . $attentionDeadline);
-                        }
+                    if ($description !== '') {
+                        $page->addHtml('<div class="mb-3">' . $description . '</div>' . $attentionDeadline);
                     }
 
                     if ($outputButtonParticipation !== '' || $outputButtonParticipants !== '' || $outputButtonParticipantsEmail !== '' || $outputButtonParticipantsAssign !== '') {
@@ -918,18 +907,7 @@ class EventListPresenter extends PagePresenter
                             $columnValues[] = implode(', ', $columnValue);
                             break;
                         case 'description':
-                            if ($gSettingsManager->getInt('events_clamp_text_lines') > 0) {
-                                $descContent = '
-                                    <div id="event_description_' . $eventUUID . '" class="clamp-text" style="--admidio-clamp-text-lines: ' . $gSettingsManager->getInt('events_clamp_text_lines') . ';">' . $event->getValue('dat_description') . '</div>
-                                    <div class="clamp-button">
-                                        <a id="event_caret_description_' . $eventUUID . '" onclick="showHideMoreText($(this), [\'' . $gL10n->get('SYS_READ_MORE') . '\', \'' . $gL10n->get('SYS_SHOW_LESS') . '\']);" role="button" class="admidio-more-less-button" data-target="event_description_' . $eventUUID . '">
-                                            ' . $gL10n->get('SYS_READ_MORE') . '
-                                        </a>
-                                    </div>';
-                            } else {
-                                $descContent = $event->getValue('dat_description');
-                            }
-                            $columnValues[] = $descContent;
+                            $columnValues[] = $description;
                             break;
                     }
 
