@@ -241,7 +241,7 @@
   <string name="SYS_ALLOW_ADDITIONAL_GUESTS">Teilnehmende können anonyme Gäste anmelden</string>
   <string name="SYS_ALLOW_ADDITIONAL_GUESTS_DESC">Teilnehmende können zu ihrer Anmeldung weitere zusätzliche Plätze belegen. Diese werden dann von der maximalen Anzahl an Teilnehmenden abgezogen und die übrigen freien Plätze werden dadurch reduziert. Dies ist z. B. sinnvoll, wenn eine teilnehmende Person weitere Gäste mitbringen kann und dadurch eine Gesamtanzahl von freien Plätzen benötigt.</string>
   <string name="SYS_ALLOW_USER_COMMENTS">Kommentare zur Anmeldung erlauben</string>
-  <string name="SYS_ALLOW_USER_COMMENTS_DESC">Teilnehmende können ihre Teilnahme kommentieren. Die Kommentare können über die Liste der Teilnehmenden eingesehen werden</string>
+  <string name="SYS_ALLOW_USER_COMMENTS_DESC">Teilnehmende können ihre Teilnahme kommentieren. Die Kommentare können über die Liste der Teilnehmenden eingesehen werden, sofern sie nicht durch die Kommentar-Privatsphäre auf die Benutzer beschränkt werden, die diese Veranstaltung verwalten</string>
   <string name="SYS_ALL_CONTACTS">Alle Kontakte</string>
   <string name="SYS_ALL_DAY">Ganztägig</string>
   <string name="SYS_ALL_MEMBERS">Alle Mitglieder</string>
@@ -405,6 +405,8 @@
   <string name="SYS_COMMAND_LINE_UNKNOWN_ACCOUNT">Unbekanntes Konto</string>
   <string name="SYS_COMMA_SEPARATED_FILE">Kommagetrennte Datei (*.csv)</string>
   <string name="SYS_COMMENT">Kommentar</string>
+  <string name="SYS_COMMENT_PRIVACY">Kommentar-Privatsphäre</string>
+  <string name="SYS_COMMENT_PRIVACY_DESC">Wenn aktiviert, können nur die Benutzer, die diese Veranstaltung verwalten, die Anmeldekommentare sehen.</string>
   <string name="SYS_COMMON">Allgemein</string>
   <string name="SYS_COMMUNICATION">Kommunikation</string>
   <string name="SYS_COMPACT">Kompakt</string>
