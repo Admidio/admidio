@@ -264,6 +264,7 @@ class AnnouncementsPresenter extends PagePresenter
 
 
     /**
+     * Prepare announcement cards with their expandable descriptions.
      * @param int $offset Offset of the first record that should be returned.
      * @throws \DateMalformedStringException
      * @throws Exception
@@ -287,7 +288,7 @@ class AnnouncementsPresenter extends PagePresenter
                 (string)$announcement->getValue('ann_description'),
                 $gSettingsManager->getInt('announcements_preview_characters'),
                 'viewdetails-announcement-' . $announcementData['ann_uuid'],
-                $gL10n->get('SYS_SHOW_MORE'),
+                $gL10n->get('SYS_READ_MORE'),
                 true
             );
 

@@ -1697,7 +1697,6 @@
   <string name="SYS_SHOW_MAP_LINK">Vis link til kort</string>
   <string name="SYS_SHOW_MAP_LINK_DESC">Når lokation er sat, bruges Google Maps til at vise lokationen og en rute fra egen lokation til denne. (standard: ja)</string>
   <string name="SYS_SHOW_MAP_LINK_PROFILE_DESC">Hvis adressen gemmes i profilen, vises to links til Google Maps ved siden af adressen. Brugerens bopæl er linket, og ruten fra hans egen bopæl til bopælsstedet for den viste bruger er linket. Når du får adgang til linkene, overføres følgende profilinformation til Google: gade, postnummer, by og land. (Standard: nej)</string>
-  <string name="SYS_SHOW_MORE">Vis mere</string>
   <string name="SYS_SHOW_OBSOLETE_SELECT_FIELD_OPTIONS">Vis forældede valgmuligheder</string>
   <string name="SYS_SHOW_OBSOLETE_SELECT_FIELD_OPTIONS_DESC">Denne indstilling giver dig mulighed for at angive, om forældede valgmuligheder skal vises i profilfeltkonfigurationen. Hvis denne indstilling er indstillet, kan forældede valgmuligheder gendannes.\nDenne indstilling er kun tilgængelig for profilfelter af rullelisten og indstillingsfelttyperne. (Standard: ja)</string>
   <string name="SYS_SHOW_ORGANIZATION_SELECT">Valg af visningsorganisation</string>

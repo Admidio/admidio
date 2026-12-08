@@ -52,6 +52,16 @@ class EventListPresenter extends PagePresenter
 
     /**
      * Create the configured event list/detail view.
+     * @param string $getMode Display mode used to build the event view.
+     * @param string $dateMode Date filter for the events to display.
+     * @param int $getStart Offset of the first event to display.
+     * @param string $getCatUuid UUID of the category filter.
+     * @param string $getEventUuid UUID of the event to display in the detail view.
+     * @param string $getShow Participation filter for the events to display.
+     * @param string $getDateFrom Start date of the selected date range.
+     * @param string $getDateTo End date of the selected date range.
+     * @param string $outputMode Output context for the rendered view.
+     * @param string $getView Name of the selected event view.
      * @throws Exception
      */
     public function createView(string $getMode, string $dateMode, int $getStart, string $getCatUuid, string $getEventUuid, string $getShow, string $getDateFrom, string $getDateTo, string $outputMode, string $getView): void
@@ -762,8 +772,8 @@ class EventListPresenter extends PagePresenter
                             $page->addHtml('
                                 <div id="event_description_' . $eventUUID . '" class="clamp-text" style="--admidio-clamp-text-lines: ' . $gSettingsManager->getInt('events_clamp_text_lines') . ';">' . $event->getValue('dat_description') . '</div>
                                 <div class="clamp-button">
-                                    <a id="event_caret_description_' . $eventUUID . '" onclick="showHideMoreText($(this), [\'' . $gL10n->get('SYS_SHOW_MORE') . '\', \'' . $gL10n->get('SYS_SHOW_LESS') . '\']);" role="button" class="admidio-more-less-button" data-target="event_description_' . $eventUUID . '">
-                                        ' . $gL10n->get('SYS_SHOW_MORE') . '
+                                    <a id="event_caret_description_' . $eventUUID . '" onclick="showHideMoreText($(this), [\'' . $gL10n->get('SYS_READ_MORE') . '\', \'' . $gL10n->get('SYS_SHOW_LESS') . '\']);" role="button" class="admidio-more-less-button" data-target="event_description_' . $eventUUID . '">
+                                        ' . $gL10n->get('SYS_READ_MORE') . '
                                     </a>
                                 </div>' . $attentionDeadline . '</br>');
                         } else {
@@ -912,8 +922,8 @@ class EventListPresenter extends PagePresenter
                                 $descContent = '
                                     <div id="event_description_' . $eventUUID . '" class="clamp-text" style="--admidio-clamp-text-lines: ' . $gSettingsManager->getInt('events_clamp_text_lines') . ';">' . $event->getValue('dat_description') . '</div>
                                     <div class="clamp-button">
-                                        <a id=event_caret_description_' . $eventUUID . '"" onclick="showHideMoreText($(this), ["' . $gL10n->get('SYS_SHOW_MORE') . '", "' . $gL10n->get('SYS_SHOW_LESS') . '"]);" role="button" class="admidio-more-less-button" data-target="event_description_' . $eventUUID . '">
-                                            ' . $gL10n->get('SYS_SHOW_MORE') . '
+                                        <a id="event_caret_description_' . $eventUUID . '" onclick="showHideMoreText($(this), [\'' . $gL10n->get('SYS_READ_MORE') . '\', \'' . $gL10n->get('SYS_SHOW_LESS') . '\']);" role="button" class="admidio-more-less-button" data-target="event_description_' . $eventUUID . '">
+                                            ' . $gL10n->get('SYS_READ_MORE') . '
                                         </a>
                                     </div>';
                             } else {

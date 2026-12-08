@@ -80,7 +80,7 @@ class CollapsibleHtmlTest extends AdmidioTestCase
         );
 
         $this->assertStringContainsString(
-            '<a class="admidio-more-less-button" href="#details-test"',
+            '<a class="admidio-more-less-button ms-2" href="#details-test"',
             $html
         );
         $this->assertStringContainsString('>Show more »</a>', $html);
@@ -99,7 +99,7 @@ class CollapsibleHtmlTest extends AdmidioTestCase
         );
 
         $strongEnd = strpos($html, '</strong>');
-        $showMoreLink = strpos($html, '<a class="admidio-icon-link"');
+        $showMoreLink = strpos($html, '<a class="admidio-icon-link ms-2"');
         $paragraphEnd = strpos($html, '</p>');
         $outerDivEnd = strpos($html, '</div>');
         $collapsedContent = strpos($html, '<div class="collapse" id="details-test">');
@@ -114,6 +114,10 @@ class CollapsibleHtmlTest extends AdmidioTestCase
         $this->assertLessThan($outerDivEnd, $paragraphEnd);
         $this->assertLessThan($collapsedContent, $outerDivEnd);
         $this->assertStringContainsString('title="Show more"', $html);
+        $this->assertStringContainsString(
+            '><i class="bi bi-chevron-double-right" aria-hidden="true"></i></a>',
+            $html
+        );
         $this->assertStringContainsString(
             'onclick="this.closest(\'.admidio-collapsible-html-preview\').classList.add(\'d-none\');"',
             $html

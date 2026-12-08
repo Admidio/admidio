@@ -16,7 +16,7 @@ final class CollapsibleHtml
      * @param int $maxCharacters Maximum number of visible characters in the preview. A value of 0 shows all content.
      * @param string $collapseId Unique HTML id for the collapsible full content.
      * @param string $showMoreText Text for the link title and accessible label.
-     * @param bool $showLinkText Whether the show-more text should be visible before the arrows.
+     * @param bool $showLinkText Whether to display the show-more text with arrows or use an icon-only link.
      * @return string Original HTML or markup containing a shortened preview and the collapsible full content.
      */
     public static function render(
@@ -66,8 +66,10 @@ final class CollapsibleHtml
         $encodedId = htmlspecialchars($collapseId, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8');
         $encodedShowMoreText = htmlspecialchars($showMoreText, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8');
         $linkClass = $showLinkText ? 'admidio-more-less-button' : 'admidio-icon-link';
-        $linkContent = $showLinkText ? $encodedShowMoreText . ' »' : '»';
-        $showMoreLink = ' <a class="' . $linkClass . '" href="#' . $encodedId
+        $linkContent = $showLinkText
+            ? $encodedShowMoreText . ' »'
+            : '<i class="bi bi-chevron-double-right" aria-hidden="true"></i>';
+        $showMoreLink = ' <a class="' . $linkClass . ' ms-2" href="#' . $encodedId
             . '" data-bs-toggle="collapse" aria-expanded="false" aria-controls="' . $encodedId
             . '" title="' . $encodedShowMoreText . '" aria-label="' . $encodedShowMoreText
             . '" onclick="this.closest(\'.admidio-collapsible-html-preview\').classList.add(\'d-none\');">'
