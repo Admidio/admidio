@@ -3,7 +3,6 @@
 namespace Admidio\UI\Presenter;
 
 use Admidio\Categories\Service\CategoryService;
-use Admidio\Forum\Entity\Post;
 use Admidio\Forum\Entity\Topic;
 use Admidio\Forum\Service\ForumTopicService;
 use Admidio\Infrastructure\Exception;
