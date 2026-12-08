@@ -352,8 +352,6 @@
   <string name="SYS_CHILD">子女</string>
   <string name="SYS_CHOOSE_FILE">选择文件</string>
   <string name="SYS_CITY">城市</string>
-  <string name="SYS_CLAMP_TEXT_LINES">限制文本行数</string>
-  <string name="SYS_CLAMP_TEXT_LINES_DESC">此设置用于指定作为 #VAR1# 显示的最大行数。选择 0 时显示完整文本。（默认：0）</string>
   <string name="SYS_CLOCK">时</string>
   <string name="SYS_CLOSE">关闭</string>
   <string name="SYS_CODING">编码</string>

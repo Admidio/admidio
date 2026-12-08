@@ -357,8 +357,6 @@
   <string name="SYS_CHILD">Barn</string>
   <string name="SYS_CHOOSE_FILE">Vælg fil</string>
   <string name="SYS_CITY">By</string>
-  <string name="SYS_CLAMP_TEXT_LINES">Begræns tekstlinjer</string>
-  <string name="SYS_CLAMP_TEXT_LINES_DESC">Denne indstilling giver dig mulighed for at angive det maksimale antal linjer, der skal vises som en #VAR1#. Hvis 0 er valgt, vises hele teksten. (Standard: 0)</string>
   <string name="SYS_CLOCK">idag</string>
   <string name="SYS_CLOSE">Luk</string>
   <string name="SYS_CODING">Tegnsæt</string>

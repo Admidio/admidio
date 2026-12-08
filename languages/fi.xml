@@ -357,8 +357,6 @@
   <string name="SYS_CHILD">Lapsi</string>
   <string name="SYS_CHOOSE_FILE">Valitse tiedosto</string>
   <string name="SYS_CITY">Kaupunki</string>
-  <string name="SYS_CLAMP_TEXT_LINES">Tekstirivien enimmäismäärä</string>
-  <string name="SYS_CLAMP_TEXT_LINES_DESC">Tämän asetuksen avulla voit määrittää, kuinka monta riviä #VAR1#-merkintänä näytetään enintään. Jos valitset arvon 0, koko teksti näytetään. (Oletus: 0)</string>
   <string name="SYS_CLOCK">kello</string>
   <string name="SYS_CLOSE">Sulje</string>
   <string name="SYS_CODING">Koodaus</string>

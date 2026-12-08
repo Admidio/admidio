@@ -355,8 +355,6 @@
   <string name="SYS_CHILD">Laps</string>
   <string name="SYS_CHOOSE_FILE">Valige fail</string>
   <string name="SYS_CITY">Linn</string>
-  <string name="SYS_CLAMP_TEXT_LINES">Limit text lines</string>
-  <string name="SYS_CLAMP_TEXT_LINES_DESC">This setting allows you to specify the maximum number of lines to be displayed as an #VAR1#. If 0 is selected, the complete text will be displayed. (Default: 0)</string>
   <string name="SYS_CLOCK">kell</string>
   <string name="SYS_CLOSE">Sulge</string>
   <string name="SYS_CODING">Kodeerimine</string>

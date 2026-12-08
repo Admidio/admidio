@@ -355,8 +355,6 @@
   <string name="SYS_CHILD">Enfant</string>
   <string name="SYS_CHOOSE_FILE">Sélectionner le fichier</string>
   <string name="SYS_CITY">Ville</string>
-  <string name="SYS_CLAMP_TEXT_LINES">Limit text lines</string>
-  <string name="SYS_CLAMP_TEXT_LINES_DESC">This setting allows you to specify the maximum number of lines to be displayed as an #VAR1#. If 0 is selected, the complete text will be displayed. (Default: 0)</string>
   <string name="SYS_CLOCK">Heures</string>
   <string name="SYS_CLOSE">Fermer</string>
   <string name="SYS_CODING">Codage</string>
