@@ -134,7 +134,8 @@ final class AnnouncementList
     }
 
     /**
-     * @param array<string,mixed> $config
+     * Load announcements and format their descriptions for the overview widget.
+     * @param array<string,mixed> $config Widget settings for category filtering and display.
      * @return array<int,array<string,mixed>>
      * @throws Exception
      */
@@ -164,6 +165,7 @@ final class AnnouncementList
         $plgAnnouncementsList = $pdoStatement->fetchAll();
 
         $announcementArray = array();
+        $moreLabel = SecurityUtils::encodeHTML($gL10n->get('SYS_MORE'));
 
         if ($pdoStatement->rowCount() > 0) {
             // get announcements data
@@ -201,11 +203,11 @@ final class AnnouncementList
                     // read first x chars of text and additional 15 chars. Then search for last space and cut the text there
                     $plgNewDescription = substr($plgNewDescription, 0, $config['announcement_list_show_preview_chars'] + 15);
                     $plgNewDescription = substr($plgNewDescription, 0, strrpos($plgNewDescription, ' ')) . '
-                        <a class="admidio-icon-link" data-bs-toggle="tooltip" title="' . $gL10n->get('SYS_MORE') . '"
+                        <a class="admidio-icon-link" data-bs-toggle="tooltip" title="' . $moreLabel . '" aria-label="' . $moreLabel . '"
                             href="' . SecurityUtils::encodeUrl(
                                 ADMIDIO_URL . FOLDER_MODULES . '/announcements.php',
                                 array('announcement_uuid' => $plgAnnouncement->getValue('ann_uuid'))
-                            ) . '">»</a>';
+                            ) . '"><i class="bi bi-chevron-double-right" aria-hidden="true"></i></a>';
                 }
 
                 $announcementArray[] = array(

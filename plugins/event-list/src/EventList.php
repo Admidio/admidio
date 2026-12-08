@@ -134,7 +134,8 @@ final class EventList
     }
 
     /**
-     * @param array<string,mixed> $config
+     * Load upcoming events and format their descriptions for the overview widget.
+     * @param array<string,mixed> $config Widget settings for category filtering and display.
      * @return array<int,array<string,mixed>>
      * @throws Exception
      */
@@ -165,6 +166,7 @@ final class EventList
         $plgEventsList = $pdoStatement->fetchAll();
 
         $eventsArray = array();
+        $moreLabel = SecurityUtils::encodeHTML($gL10n->get('SYS_MORE'));
 
         if ($pdoStatement->rowCount() > 0) {
             // get events data
@@ -202,11 +204,11 @@ final class EventList
                         // read first x chars of text and additional 15 chars. Then search for last space and cut the text there
                         $plgNewDescription = substr($plgNewDescription, 0, $config['event_list_show_preview_chars'] + 15);
                         $plgNewDescription = substr($plgNewDescription, 0, strrpos($plgNewDescription, ' ')) . '
-                            <a class="admidio-icon-link" data-bs-toggle="tooltip" title="' . $gL10n->get('SYS_MORE') . '"
+                            <a class="admidio-icon-link" data-bs-toggle="tooltip" title="' . $moreLabel . '" aria-label="' . $moreLabel . '"
                                 href="' . SecurityUtils::encodeUrl(
                                 ADMIDIO_URL . FOLDER_MODULES . '/events.php',
                                     array('view' => 'detail', 'dat_uuid' => $plgEvent->getValue('dat_uuid'))
-                                ) . '">»</a>';
+                                ) . '"><i class="bi bi-chevron-double-right" aria-hidden="true"></i></a>';
                 }
 
                 $eventsArray[] = array(
