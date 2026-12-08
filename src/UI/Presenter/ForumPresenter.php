@@ -8,6 +8,7 @@ use Admidio\Forum\Service\ForumService;
 use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\Language;
 use Admidio\Infrastructure\Utils\SecurityUtils;
+use Admidio\Preferences\Service\PreferenceDefinitions;
 use Admidio\UI\Component\CollapsibleHtml;
 
 /**
@@ -218,6 +219,9 @@ class ForumPresenter extends PagePresenter
 
         $forumService = new ForumService($gDb, $this->categoryUUID);
         $data = $forumService->findAll($offset, $gSettingsManager->getInt('forum_topics_per_page'));
+        $previewCharacters = $gSettingsManager->has('forum_preview_characters')
+            ? $gSettingsManager->getInt('forum_preview_characters')
+            : (int)PreferenceDefinitions::definition('forum_preview_characters')['default'];
 
         foreach ($data as $forumTopic) {
             $templateRow = array();
@@ -259,7 +263,7 @@ class ForumPresenter extends PagePresenter
 
             $templateRow['text'] = CollapsibleHtml::render(
                 (string)$forumTopic['fop_text'],
-                250,
+                $previewCharacters,
                 'viewdetails-forum-topic-' . $forumTopic['fot_uuid'],
                 $gL10n->get('SYS_READ_MORE'),
                 true

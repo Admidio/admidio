@@ -2,28 +2,31 @@
 <update>
     <!-- Databases that were already updated to 6.1 don't run step 515 of update 6.0 anymore. -->
     <step id="10">UPDATE %PREFIX%_menu SET men_url = CONCAT('/', men_url) WHERE men_url LIKE 'plugins/%'</step>
-    <!-- Only migrate organizations that still have the legacy preference after the 6.0 update. -->
+    <!-- The updater seeds events_preview_characters before migrating any remaining legacy values. -->
     <step id="20" database="mysql">
-        INSERT INTO %PREFIX%_preferences (prf_org_id, prf_name, prf_value)
-        SELECT legacy.prf_org_id, 'events_preview_characters',
-               CASE WHEN legacy.prf_value REGEXP '^[0-9]{1,19}$'
-                    THEN CONCAT('', LEAST(CAST(legacy.prf_value AS DECIMAL(19, 0)), 184467440737095516) * 50)
-                    ELSE '0' END
-          FROM %PREFIX%_preferences legacy
-         WHERE legacy.prf_name = 'events_clamp_text_lines' AND legacy.prf_org_id IS NOT NULL
-        ON DUPLICATE KEY UPDATE
-            prf_value = IF(%PREFIX%_preferences.prf_value = '0', VALUES(prf_value), %PREFIX%_preferences.prf_value)
+        UPDATE %PREFIX%_preferences AS preview
+        JOIN %PREFIX%_preferences AS legacy
+          ON legacy.prf_org_id = preview.prf_org_id AND legacy.prf_name = 'events_clamp_text_lines'
+        LEFT JOIN %PREFIX%_preferences AS newer
+          ON newer.prf_org_id = legacy.prf_org_id AND newer.prf_name = legacy.prf_name AND newer.prf_id > legacy.prf_id
+        SET preview.prf_value = CASE WHEN legacy.prf_value REGEXP '^[0-9]{1,19}$'
+                                    THEN CONCAT('', LEAST(CAST(legacy.prf_value AS DECIMAL(19, 0)), 184467440737095516) * 50)
+                                    ELSE '0' END
+        WHERE preview.prf_name = 'events_preview_characters' AND preview.prf_value = '0' AND newer.prf_id IS NULL
     </step>
     <step id="30" database="pgsql">
-        INSERT INTO %PREFIX%_preferences (prf_org_id, prf_name, prf_value)
-        SELECT legacy.prf_org_id, 'events_preview_characters',
-               CASE WHEN legacy.prf_value ~ '^[0-9]{1,19}$'
-                    THEN CONCAT('', LEAST(CAST(legacy.prf_value AS DECIMAL(19, 0)), 184467440737095516) * 50)
-                    ELSE '0' END
-          FROM %PREFIX%_preferences legacy
-         WHERE legacy.prf_name = 'events_clamp_text_lines' AND legacy.prf_org_id IS NOT NULL
-        ON CONFLICT (prf_org_id, prf_name) DO UPDATE SET prf_value = EXCLUDED.prf_value
-        WHERE %PREFIX%_preferences.prf_value = '0'
+        UPDATE %PREFIX%_preferences AS preview
+           SET prf_value = CASE WHEN legacy.prf_value ~ '^[0-9]{1,19}$'
+                                THEN CONCAT('', LEAST(CAST(legacy.prf_value AS DECIMAL(19, 0)), 184467440737095516) * 50)
+                                ELSE '0' END
+          FROM (
+              SELECT DISTINCT ON (prf_org_id) prf_org_id, prf_value
+                FROM %PREFIX%_preferences
+               WHERE prf_name = 'events_clamp_text_lines' AND prf_org_id IS NOT NULL
+               ORDER BY prf_org_id, prf_id DESC
+          ) AS legacy
+         WHERE preview.prf_org_id = legacy.prf_org_id
+           AND preview.prf_name = 'events_preview_characters' AND preview.prf_value = '0'
     </step>
     <step id="40">DELETE FROM %PREFIX%_preferences WHERE prf_name = 'events_clamp_text_lines' AND prf_org_id IS NOT NULL</step>
     <step>stop</step>

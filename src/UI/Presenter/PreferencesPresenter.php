@@ -2004,6 +2004,13 @@ class PreferencesPresenter extends PagePresenter
             $formValues['forum_posts_per_page'],
             self::preferenceInputOptions('forum_posts_per_page', array('helpTextId' => array('SYS_NUMBER_OF_ENTRIES_PER_PAGE_DESC', array(15))))
         );
+        $previewDefault = PreferenceDefinitions::definition('forum_preview_characters')['default'];
+        $formForum->addInput(
+            'forum_preview_characters',
+            $gL10n->get('SYS_PREVIEW_CHARACTERS'),
+            $formValues['forum_preview_characters'] ?? $previewDefault,
+            self::preferenceInputOptions('forum_preview_characters', array('helpTextId' => array('SYS_PREVIEW_CHARACTERS_DESC', array($previewDefault))))
+        );
         $formForum->addSubmitButton(
             'adm_button_save_forum',
             $gL10n->get('SYS_SAVE'),

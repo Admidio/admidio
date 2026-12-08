@@ -1462,6 +1462,7 @@
   <string name="SYS_QUARTERLY">Negyedéves</string>
   <string name="SYS_QUOTE">Egyes idézőjel (\')</string>
   <string name="SYS_RADIO_BUTTON">Rádió gomb</string>
+  <string name="SYS_READ_MORE">Továbbiak</string>
   <string name="SYS_RECENT_ALBUMS_OF_ORGA">A #VAR1# szervezet legújabb fotóalbuma</string>
   <string name="SYS_RECIPIENT">Címzett</string>
   <string name="SYS_RECIPIENT_EMAIL">E-mail címzett</string>

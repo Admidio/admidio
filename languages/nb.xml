@@ -1461,6 +1461,7 @@ Alle andre felt er skrivebeskyttet og kan bare endres av moduladministratorer. (
   <string name="SYS_QUARTERLY">Kvartalsvis</string>
   <string name="SYS_QUOTE">Enkelt anførselstegn (\')</string>
   <string name="SYS_RADIO_BUTTON">Radioknapp</string>
+  <string name="SYS_READ_MORE">Vis mer</string>
   <string name="SYS_RECENT_ALBUMS_OF_ORGA">Siste fotoalbum av organisasjonen #VAR1#</string>
   <string name="SYS_RECIPIENT">Mottager</string>
   <string name="SYS_RECIPIENT_EMAIL">E-postmottaker</string>

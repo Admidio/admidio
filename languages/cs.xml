@@ -1462,6 +1462,7 @@
   <string name="SYS_QUARTERLY">Čtvrtletně</string>
   <string name="SYS_QUOTE">Jednoduchá uvozovka (\')</string>
   <string name="SYS_RADIO_BUTTON">Přepínač</string>
+  <string name="SYS_READ_MORE">Zobrazit více</string>
   <string name="SYS_RECENT_ALBUMS_OF_ORGA">Nejnovější fotoalbum organizace #VAR1#</string>
   <string name="SYS_RECIPIENT">Příjemce</string>
   <string name="SYS_RECIPIENT_EMAIL">Příjemce e-mailu</string>

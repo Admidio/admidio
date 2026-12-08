@@ -1457,6 +1457,7 @@
   <string name="SYS_QUARTERLY">每季度</string>
   <string name="SYS_QUOTE">单引号 (')</string>
   <string name="SYS_RADIO_BUTTON">单选按钮</string>
+  <string name="SYS_READ_MORE">展开</string>
   <string name="SYS_RECENT_ALBUMS_OF_ORGA">部门 #VAR1# 的最新相册</string>
   <string name="SYS_RECIPIENT">收件人</string>
   <string name="SYS_RECIPIENT_EMAIL">收件人邮箱</string>

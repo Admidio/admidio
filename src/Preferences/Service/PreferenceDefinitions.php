@@ -335,6 +335,7 @@ final class PreferenceDefinitions
             'events_weekday_format' => array('default' => 'short', 'type' => 'enum', 'values' => array('none', 'short', 'long')),
             'forum_module_enabled' => array('default' => '1', 'type' => 'enum', 'values' => array('0', '1', '2')),
             'forum_posts_per_page' => array('default' => '15', 'type' => 'int', 'minimum' => 0, 'maximum' => 9999),
+            'forum_preview_characters' => array('default' => '250', 'type' => 'int', 'minimum' => 0, 'maximum' => null),
             'forum_topics_per_page' => array('default' => '10', 'type' => 'int', 'minimum' => 0, 'maximum' => 9999),
             'forum_view' => array('default' => 'cards', 'type' => 'enum', 'values' => array('cards', 'list')),
             'groups_roles_default_configuration' => array('default' => '', 'type' => 'reference', 'validator' => self::VALIDATOR_LIST),

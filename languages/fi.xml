@@ -1468,6 +1468,7 @@
   <string name="SYS_QUARTERLY">Neljännesvuosittain</string>
   <string name="SYS_QUOTE">Yksittäinen lainausmerkki (\')</string>
   <string name="SYS_RADIO_BUTTON">Valintanappi</string>
+  <string name="SYS_READ_MORE">Näytä lisää</string>
   <string name="SYS_RECENT_ALBUMS_OF_ORGA">Organisaation uusin valokuva -albumi #VAR1#</string>
   <string name="SYS_RECIPIENT">Vastaanottaja</string>
   <string name="SYS_RECIPIENT_EMAIL">Sähköpostin vastaanottaja</string>

@@ -22,9 +22,41 @@ class CollapsibleHtmlTest extends AdmidioTestCase
      */
     public function testKeepsAllContentForZeroLimit(): void
     {
-        $html = '<p><em>Long content</em> that would otherwise be shortened.</p>';
+        $html = '<p><em>Long content</em> that would otherwise be shortened.</p><img src="/photo.png" alt="Photo">';
 
         $this->assertSame($html, CollapsibleHtml::render($html, 0, 'details-test', 'Show more'));
+    }
+
+    /**
+     * Verify that images and embedded videos are deferred even when all text fits in the preview.
+     */
+    public function testDefersMediaWhenAllTextFits(): void
+    {
+        $html = '<p style="background-image:url(/background.png)">Short text'
+            . '<picture><source srcset="/large.png"><img src="/photo.png" alt="Photo"></picture></p>'
+            . '<iframe src="/video"></iframe>';
+        $rendered = CollapsibleHtml::render($html, 250, 'details-test', 'Show more');
+        [$preview, $fullContent] = explode('<template>', $rendered, 2);
+
+        $this->assertStringContainsString('Short text', $preview);
+        $this->assertStringContainsString('href="#details-test"', $preview);
+        $this->assertStringNotContainsString('/background.png', $preview);
+        $this->assertStringNotContainsString('<img', $preview);
+        $this->assertStringNotContainsString('<source', $preview);
+        $this->assertStringNotContainsString('<iframe', $preview);
+        $this->assertSame($html . '</template></div>', $fullContent);
+    }
+
+    /**
+     * Verify that a media-only fragment still has an expansion control.
+     */
+    public function testDefersMediaWithoutText(): void
+    {
+        $html = '<video src="/video.mp4" controls></video>';
+        $rendered = CollapsibleHtml::render($html, 250, 'details-test', 'Show more');
+
+        $this->assertStringContainsString('href="#details-test"', $rendered);
+        $this->assertStringContainsString('<template>' . $html . '</template>', $rendered);
     }
 
     /**
@@ -41,7 +73,7 @@ class CollapsibleHtmlTest extends AdmidioTestCase
 
         $this->assertStringContainsString('<p>one two three four <a ', $html);
         $this->assertStringContainsString(
-            '<div class="collapse" id="details-test"><p>one two three four five</p></div>',
+            '<div class="collapse" id="details-test"><template><p>one two three four five</p></template></div>',
             $html
         );
         $this->assertStringNotContainsString('one two three four f<a ', $html);
@@ -61,7 +93,7 @@ class CollapsibleHtmlTest extends AdmidioTestCase
 
         $this->assertStringContainsString('<strong>12345</strong> 67890 <a ', $html);
         $this->assertStringContainsString(
-            '<div class="collapse" id="details-test"><p><strong>12345</strong> 67890 next</p></div>',
+            '<div class="collapse" id="details-test"><template><p><strong>12345</strong> 67890 next</p></template></div>',
             $html
         );
     }
@@ -119,11 +151,11 @@ class CollapsibleHtmlTest extends AdmidioTestCase
             $html
         );
         $this->assertStringContainsString(
-            'onclick="this.closest(\'.admidio-collapsible-html-preview\').classList.add(\'d-none\');"',
+            'content.replaceWith(content.content); preview.classList.add(\'d-none\');"',
             $html
         );
         $this->assertStringContainsString(
-            '<div class="collapse" id="details-test"><div><p>Hello <strong>world and friends</strong> afterwards</p></div></div>',
+            '<div class="collapse" id="details-test"><template><div><p>Hello <strong>world and friends</strong> afterwards</p></div></template></div>',
             $html
         );
     }
