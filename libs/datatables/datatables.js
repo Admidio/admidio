@@ -4,10 +4,10 @@
  *
  * To rebuild or modify this file with the latest versions of the included
  * software please visit:
- *   https://datatables.net/download/#bs5/dt-2.3.4/fh-4.0.4/r-3.0.7
+ *   https://datatables.net/download/#bs5/dt-2.3.4/fh-4.0.6/r-3.0.7
  *
  * Included libraries:
- *   DataTables 2.3.4, FixedHeader 4.0.4, Responsive 3.0.7
+ *  DataTables 2.3.4, FixedHeader 4.0.6, Responsive 3.0.7
  */
 
 /*! DataTables 2.3.4
@@ -516,7 +516,7 @@
 		 *
 		 *  @type string
 		 */
-		builder: "bs5/dt-2.3.4/fh-4.0.4/r-3.0.7",
+		builder: "bs5/dt-2.3.4/fh-4.0.6/r-3.0.7",
 	
 		/**
 		 * Buttons. For use with the Buttons extension for DataTables. This is
@@ -14199,7 +14199,7 @@ return DataTable;
 }));
 
 
-/*! FixedHeader 4.0.4
+/*! FixedHeader 4.0.6
  * © SpryMedia Ltd - datatables.net/license
  */
 
@@ -14254,7 +14254,7 @@ var DataTable = $.fn.dataTable;
  * @summary     FixedHeader
  * @description Fix a table's header or footer, so it is always visible while
  *              scrolling
- * @version     4.0.4
+ * @version     4.0.6
  * @author      SpryMedia Ltd
  * @contact     datatables.net
  *
@@ -14387,6 +14387,7 @@ $.extend(FixedHeader.prototype, {
 		var dom = this.dom;
 
 		this.s.dt.off('.dtfc');
+		$('body').off('.dtfc');
 		$(window).off(this.s.namespace);
 
 		// Remove clones of FC blockers
@@ -14536,7 +14537,9 @@ $.extend(FixedHeader.prototype, {
 			function (e, ctx) {
 				that.update();
 			}
-		).on('draw.dt.dtfc', function (e, ctx) {
+		);
+		
+		$('body').on('draw.dt.dtfc', function (e, ctx) {
 			// For updates from our own table, don't reclone, but for all others, do
 			that.update(ctx === dt.settings()[0] ? false : true);
 		});
@@ -14681,12 +14684,22 @@ $.extend(FixedHeader.prototype, {
 			itemDom.placeholder = itemElement.clone(false);
 			itemDom.placeholder.find('*[id]').removeAttr('id');
 
-			// Move the thead / tfoot elements around - original into the floating
-			// element and clone into the original table
-			itemDom.host.prepend(itemDom.placeholder);
+			// Move the thead / tfoot elements around - original into the
+			// floating element and clone into the original table. Note that the
+			// order is important in Chrome. It must be colgroup, thead, tbody,
+			// tfoot. Otherwise a "jitter" when scrolling will occur.
+			$(itemDom.placeholder).insertAfter(
+				item === 'header'
+					? $('colgroup', itemDom.host)
+					: $('tbody', itemDom.host)
+			);
+
+			// itemDom.host.prepend(itemDom.placeholder);
 			itemDom.floating.append(itemElement);
 
 			this._widths(itemDom);
+
+			return scrollLeftUpdate;
 		}
 	},
 
@@ -14804,7 +14817,7 @@ $.extend(FixedHeader.prototype, {
 
 			if (!$.contains(itemDom.host[0], tablePart[0])) {
 				if (item === 'header') {
-					itemDom.host.prepend(tablePart);
+					tablePart.insertAfter($('colgroup', itemDom.host));
 				}
 				else {
 					itemDom.host.append(tablePart);
@@ -14829,7 +14842,7 @@ $.extend(FixedHeader.prototype, {
 		else if (mode === 'in') {
 			// Remove the header from the real table and insert into a fixed
 			// positioned floating table clone
-			this._clone(item, forceChange);
+			let scrollLeftUpdate = this._clone(item, forceChange);
 
 			// Get useful position values
 			var scrollOffset = scrollBody.offset();
@@ -14873,6 +14886,10 @@ $.extend(FixedHeader.prototype, {
 				});
 
 			importantWidth(position.width);
+
+			if (scrollLeftUpdate) {
+				scrollLeftUpdate();
+			}
 
 			if (item === 'footer') {
 				itemDom.floating.css('top', '');
@@ -15291,7 +15308,7 @@ $.extend(FixedHeader.prototype, {
  * @type {String}
  * @static
  */
-FixedHeader.version = '4.0.4';
+FixedHeader.version = '4.0.6';
 
 /**
  * Defaults
@@ -15397,6 +15414,66 @@ $.each(['header', 'footer'], function (i, el) {
 		});
 	});
 });
+
+
+return DataTable;
+}));
+
+
+/*! Bootstrap 5 styling wrapper for FixedHeader
+ * © SpryMedia Ltd - datatables.net/license
+ */
+
+(function( factory ){
+	if ( typeof define === 'function' && define.amd ) {
+		// AMD
+		define( ['jquery', 'datatables.net-bs5', 'datatables.net-fixedheader'], function ( $ ) {
+			return factory( $, window, document );
+		} );
+	}
+	else if ( typeof exports === 'object' ) {
+		// CommonJS
+		var jq = require('jquery');
+		var cjsRequires = function (root, $) {
+			if ( ! $.fn.dataTable ) {
+				require('datatables.net-bs5')(root, $);
+			}
+
+			if ( ! $.fn.dataTable.FixedHeader ) {
+				require('datatables.net-fixedheader')(root, $);
+			}
+		};
+
+		if (typeof window === 'undefined') {
+			module.exports = function (root, $) {
+				if ( ! root ) {
+					// CommonJS environments without a window global must pass a
+					// root. This will give an error otherwise
+					root = window;
+				}
+
+				if ( ! $ ) {
+					$ = jq( root );
+				}
+
+				cjsRequires( root, $ );
+				return factory( $, root, root.document );
+			};
+		}
+		else {
+			cjsRequires( window, jq );
+			module.exports = factory( jq, window, window.document );
+		}
+	}
+	else {
+		// Browser
+		factory( jQuery, window, document );
+	}
+}(function( $, window, document ) {
+'use strict';
+var DataTable = $.fn.dataTable;
+
+
 
 
 return DataTable;
