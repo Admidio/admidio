@@ -29,7 +29,7 @@ class CategoryService
 
     /**
      * @param Database $database Object of the class Database. This should be the default global object **$gDb**.
-     * @param string $type Type of category that should be shown. Values are ROL, ANN, EVT, LNK, USF and AWA.
+     * @param string $type Type used for category lists and new categories.
      * @param string $categoryUUID UUID if the category that should be managed within this class
      * @throws Exception
      */
@@ -42,6 +42,10 @@ class CategoryService
 
         if ($categoryUUID !== '') {
             $this->categoryRessource->readDataByUuid($categoryUUID);
+            if ($this->categoryRessource->isNewRecord()) {
+                throw new Exception('SYS_INVALID_PAGE_VIEW');
+            }
+            $this->type = $this->categoryRessource->getValue('cat_type');
         }
     }
 
@@ -205,7 +209,7 @@ class CategoryService
 
         // write form values in category object
         foreach ($formValues as $key => $value) {
-            if (str_starts_with($key, 'cat_')) {
+            if (str_starts_with($key, 'cat_') && $key !== 'cat_type') {
                 $this->categoryRessource->setValue($key, $value);
             }
         }
@@ -213,7 +217,9 @@ class CategoryService
         $gDb->startTransaction();
 
         // write category into database
-        $this->categoryRessource->setValue('cat_type', $this->type);
+        if ($this->categoryRessource->isNewRecord()) {
+            $this->categoryRessource->setValue('cat_type', $this->type);
+        }
         $this->categoryRessource->save();
 
         if ($this->type !== 'ROL' && $this->categoryRessource->getValue('cat_name_intern') !== 'BASIC_DATA') {
