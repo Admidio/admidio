@@ -38,16 +38,18 @@ class EventReminderRepository
     {
         global $gCurrentOrgId;
 
-        $interval = DB_TYPE === Database::PDO_ENGINE_PGSQL
-            ? 'CAST(? AS timestamp) + (dat_reminder_days || \' days\')::interval'
-            : 'DATE_ADD(?, INTERVAL dat_reminder_days DAY)';
+        // Reminders are configured in whole days, so the window also starts at the beginning of
+        // the calendar day N days before the event, not at the event's time of day.
+        $dueDate = DB_TYPE === Database::PDO_ENGINE_PGSQL
+            ? 'CAST(? AS date) + CAST(dat_reminder_days AS integer)'
+            : 'DATE_ADD(DATE(?), INTERVAL dat_reminder_days DAY)';
 
         $sql = 'SELECT dat_id
                   FROM ' . TBL_EVENTS . ' ev
             INNER JOIN ' . TBL_CATEGORIES . ' cat ON cat.cat_id = ev.dat_cat_id
                  WHERE (cat.cat_org_id = ? OR cat.cat_org_id IS NULL)
                    AND ev.dat_begin > ?
-                   AND ev.dat_begin <= ' . $interval . '
+                   AND DATE(ev.dat_begin) <= ' . $dueDate . '
                    AND ev.dat_reminder_days > 0
                    AND ev.dat_reminder_sent IS NULL
                    AND (ev.dat_recurrence_status IS NULL OR ev.dat_recurrence_status <> ?)

@@ -1399,7 +1399,7 @@ final class UpdateStepsCode
      *
      * @throws Exception
      */
-    public static function updateStep60AddEventReminderText(): void
+    public static function updateStep61AddEventReminderText(): void
     {
         $sql = 'SELECT org_id FROM ' . TBL_ORGANIZATIONS;
         $organizationStatement = self::$db->queryPrepared($sql);

@@ -988,6 +988,7 @@ class CliProcessTest extends DatabaseTestCase
 
             $rows = $this->adminCliJson(array('event:list', '--calendar=' . $categoryUuid));
             $this->assertSame(array('CLI event updated ' . $suffix), array_column($rows, 'headline'));
+            $this->assertSame(0, (int)$rows[0]['reminder_days']);
 
             // the iCalendar export answers on stdout, so the process writes no file of its own
             $export = $this->runCli(array('--as=admin', 'event:export', $eventUuid));

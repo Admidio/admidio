@@ -89,7 +89,7 @@ class SystemMail extends Email
 
             // Split subject and content before replacing placeholders. A value that contains
             // #subject# or #content# must not change the structure of the template.
-            $subjectText = 'Systemmail von ' . $this->smOrganization->getValue('org_homepage');
+            $subjectText = 'Systemmail von ' . $this->smOrganization->getValue('org_homepage', 'database');
             $contentText = $mailSrcText;
 
             $contentPosition = strpos($mailSrcText, '#content#');
@@ -134,44 +134,59 @@ class SystemMail extends Email
         $commonValues = array(
             '#user_first_name#' => (string) $user->getValue('FIRST_NAME', 'database'),
             '#user_last_name#' => (string) $user->getValue('LAST_NAME', 'database'),
-            '#user_login_name#' => (string) $user->getValue('usr_login_name'),
-            '#user_email#' => (string) $user->getValue('EMAIL'),
-            '#administrator_email#' => (string) $this->smOrganization->getValue('org_email_administrator'),
-            '#organization_short_name#' => (string) $this->smOrganization->getValue('org_shortname'),
-            '#organization_long_name#' => (string) $this->smOrganization->getValue('org_longname'),
-            '#organization_homepage#' => (string) $this->smOrganization->getValue('org_homepage')
+            '#user_login_name#' => (string) $user->getValue('usr_login_name', 'database'),
+            '#user_email#' => (string) $user->getValue('EMAIL', 'database'),
+            '#administrator_email#' => (string) $this->smOrganization->getValue('org_email_administrator', 'database'),
+            '#organization_short_name#' => (string) $this->smOrganization->getValue('org_shortname', 'database'),
+            '#organization_long_name#' => (string) $this->smOrganization->getValue('org_longname', 'database'),
+            '#organization_homepage#' => (string) $this->smOrganization->getValue('org_homepage', 'database')
         );
 
         foreach ($commonValues as $placeholder => $value) {
-            if ($html) {
-                $value = htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-            } else {
-                $value = strip_tags($value);
-            }
-            $text = str_replace($placeholder, $value, $text);
+            $text = str_replace($placeholder, $this->preparePlaceholderValue($value, $html), $text);
         }
 
         foreach ($this->smVariables as $number => $value) {
-            if ($html) {
-                $value = htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-            } else {
-                $value = strip_tags($value);
-            }
-            $text = str_replace('#variable' . $number . '#', $value, $text);
+            $text = str_replace(
+                '#variable' . $number . '#',
+                $this->preparePlaceholderValue($value, $html),
+                $text
+            );
         }
 
         foreach ($this->smCustomVariables as $name => $variable) {
-            $value = $variable['value'];
-            if ($html && !$variable['allowHtml']) {
-                $value = htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-            } elseif (!$html) {
-                // A caller's trusted HTML is not useful in a subject or plain-text body.
-                $value = strip_tags($value);
-            }
+            $value = $this->preparePlaceholderValue($variable['value'], $html, $variable['allowHtml']);
             $text = str_replace('#' . $name . '#', $value, $text);
         }
 
         return $text;
+    }
+
+    /**
+     * Prepare a placeholder value for the subject or body.
+     *
+     * Values can already contain HTML entities when they come from an entity, a translation or a
+     * legacy caller. Decode them once before the output-specific escaping, so the text is not
+     * encoded twice. Trusted HTML is left untouched in an HTML body.
+     *
+     * @param string $value The raw placeholder value.
+     * @param bool $html Whether the value is inserted into an HTML body.
+     * @param bool $allowHtml Whether the value is trusted HTML for an HTML body.
+     * @return string
+     */
+    private function preparePlaceholderValue(string $value, bool $html, bool $allowHtml = false): string
+    {
+        if ($html && $allowHtml) {
+            return $value;
+        }
+
+        $value = html_entity_decode($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+
+        if ($html) {
+            return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        }
+
+        return strip_tags($value);
     }
 
     /**

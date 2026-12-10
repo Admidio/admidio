@@ -136,6 +136,31 @@ class DefaultEntryTranslationsTest extends DatabaseTestCase
         }
     }
 
+    public function testUpdateStepAddsEventReminderTextForExistingOrganizations(): void
+    {
+        $db = $this->getDatabase();
+        $organizationId = (int) $GLOBALS['gCurrentOrgId'];
+        $db->queryPrepared(
+            'DELETE FROM ' . TBL_TEXTS . ' WHERE txt_name = ? AND txt_org_id = ?',
+            ['SYSMAIL_EVENT_REMINDER', $organizationId]
+        );
+
+        UpdateStepsCode::setDatabase($db);
+        UpdateStepsCode::updateStep61AddEventReminderText();
+
+        $text = new Text($db);
+        $text->readDataByColumns(array('txt_name' => 'SYSMAIL_EVENT_REMINDER', 'txt_org_id' => $organizationId));
+        $this->assertSame('SYS_SYSMAIL_EVENT_REMINDER', $text->getValue('txt_text', 'database'));
+
+        // Existing installations may already have the row; the update step must stay idempotent.
+        UpdateStepsCode::updateStep61AddEventReminderText();
+        $count = (int) $db->queryPrepared(
+            'SELECT COUNT(*) FROM ' . TBL_TEXTS . ' WHERE txt_name = ? AND txt_org_id = ?',
+            ['SYSMAIL_EVENT_REMINDER', $organizationId]
+        )->fetchColumn();
+        $this->assertSame(1, $count);
+    }
+
     public function testDescriptionsKeepIdsAfterRichTextEditorNormalization(): void
     {
         $db = $this->getDatabase();

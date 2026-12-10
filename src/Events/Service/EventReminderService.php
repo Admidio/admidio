@@ -89,6 +89,9 @@ class EventReminderService
             // lock so a run that another process completed meanwhile does not do the work again.
             $lastRun = $this->readPreference(self::SETTING);
             if ($lastRun !== false && (string) $lastRun >= $today) {
+                // Refresh the cached preference as well, otherwise every request of this session
+                // would keep passing mayBeDue() and take the lock just to return here.
+                $gSettingsManager->has(self::SETTING, true);
                 $this->unlock($lock);
                 return null;
             }
@@ -159,11 +162,6 @@ class EventReminderService
                             $result = $this->sendReminder($event, $userId, (string) $recipient['usr_uuid']);
                             if ($result === null) {
                                 $skipped++;
-                                continue;
-                            }
-                            if ($result === false) {
-                                $failed++;
-                                $failedForEvent++;
                                 continue;
                             }
                             $sent++;
@@ -306,7 +304,7 @@ class EventReminderService
      * @param Event $event Event whose data is inserted.
      * @param int $userId User ID.
      * @param string $userUuid User UUID used to resolve all valid addresses.
-     * @return bool|null true if sent, false on a mail failure, null if the user has no deliverable address.
+     * @return bool|null true if sent, null if there is no deliverable address or no active system mail.
      * @throws Throwable
      */
     private function sendReminder(Event $event, int $userId, string $userUuid): ?bool
@@ -320,7 +318,7 @@ class EventReminderService
         }
 
         $eventUrl = ADMIDIO_URL . FOLDER_MODULES . '/events.php?dat_uuid=' . $event->getValue('dat_uuid');
-        $location = trim((string) $event->getValue('dat_location'));
+        $location = trim((string) $event->getValue('dat_location', 'database'));
         if ($location === '') {
             $location = $gL10n->get('SYS_UNKNOWN');
         }
@@ -352,7 +350,7 @@ class EventReminderService
         }
 
         $htmlMail = $gSettingsManager->getBool('mail_html_registered_users');
-        $eventName = (string) $event->getValue('dat_headline');
+        $eventName = (string) $event->getValue('dat_headline', 'database');
         $eventPeriod = $event->getDateTimePeriod();
         $eventTimezone = $gTimezone ?: date_default_timezone_get();
 
@@ -375,7 +373,9 @@ class EventReminderService
             $mail->setHtmlMail();
         }
 
-        return $mail->sendSystemMail('SYSMAIL_EVENT_REMINDER', $user);
+        // sendSystemMail() returns false when notifications are disabled or no template exists.
+        // That is a skipped recipient, not a transport failure; real delivery errors throw.
+        return $mail->sendSystemMail('SYSMAIL_EVENT_REMINDER', $user) ? true : null;
     }
 
     /**

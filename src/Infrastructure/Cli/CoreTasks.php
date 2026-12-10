@@ -7292,6 +7292,7 @@ final class CoreTasks
             'SELECT dat.dat_id AS id, dat.dat_uuid AS uuid, dat.dat_headline AS headline,
                     dat.dat_begin AS begin, dat.dat_end AS end, dat.dat_all_day AS all_day,
                     cat.cat_name AS calendar, dat.dat_location AS location,
+                    dat.dat_reminder_days AS reminder_days,
                     dat.dat_evr_id AS recurrence_id,
                     dat.dat_recurrence_status AS recurrence_status
                FROM ' . TBL_EVENTS . ' dat

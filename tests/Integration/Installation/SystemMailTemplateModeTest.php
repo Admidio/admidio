@@ -231,7 +231,9 @@ class SystemMailTemplateModeTest extends DatabaseTestCase
 
         $mail = new SystemMail($this->getDatabase());
         $mail->setHtmlMail();
-        $mail->setCustomVariable('event_name', 'Tom & #content# Jerry');
+        // Values may already be HTML-encoded by an entity or translation; they must be decoded once
+        // before the body is escaped again.
+        $mail->setCustomVariable('event_name', 'Tom &amp; #content# Jerry');
         $mail->setCustomVariable('event_url', '<a href="https://example.org/events/42">Event</a>', true);
         $body = $mail->getMailText($name, $user);
 
@@ -246,6 +248,41 @@ class SystemMailTemplateModeTest extends DatabaseTestCase
         $this->assertStringContainsString('Click', $header);
         $this->assertStringNotContainsString('&amp;', $header);
         $this->assertStringNotContainsString('<a href', $header);
+    }
+
+    /**
+     * @testdox HTML system mails decode common values once before escaping them
+     */
+    public function testHtmlSystemMailDoesNotDoubleEncodeCommonValues(): void
+    {
+        $db = $this->getDatabase();
+        $db->queryPrepared(
+            'UPDATE ' . TBL_ORGANIZATIONS . ' SET org_longname = ? WHERE org_id = ?',
+            ['Müller & Söhne', (int) $GLOBALS['gCurrentOrgId']]
+        );
+
+        $name = 'SYSMAIL_EVENT_REMINDER';
+        $text = $this->template($name);
+        $text->setSystemMailTemplate(false, "#subject# #organization_long_name#\n#content# #organization_long_name#");
+        $text->save();
+
+        $userId = (int) $db->queryPrepared(
+            "SELECT usr_id FROM " . TBL_USERS . " WHERE usr_login_name = 'admin'"
+        )->fetchColumn();
+        $user = new User($db, $GLOBALS['gProfileFields'], $userId);
+
+        $mail = new SystemMail($db);
+        $mail->setHtmlMail();
+        $body = $mail->getMailText($name, $user);
+
+        $this->assertStringContainsString('Müller &amp; Söhne', $body);
+        $this->assertStringNotContainsString('&amp;amp;', $body);
+
+        $headerProperty = new \ReflectionProperty(SystemMail::class, 'smMailHeader');
+        $headerProperty->setAccessible(true);
+        $header = (string) $headerProperty->getValue($mail);
+        $this->assertStringContainsString('Müller & Söhne', $header);
+        $this->assertStringNotContainsString('&amp;', $header);
     }
 
     public function testUpgradeCopiesExistingCustomTemplatesButNotDefaultIds(): void

@@ -97,19 +97,29 @@ class EventReminderTest extends DatabaseTestCase
     }
 
     /**
+     * @param string $headline Event headline.
+     * @param string $begin Event date in Y-m-d format.
+     * @param int $reminderDays Number of days before the event for the reminder.
+     * @param string $beginTime Start time in H:i:s format.
+     * @param string $endTime End time in H:i:s format.
      * @return array{dat_id: int, rol_id: int}
      */
-    private function createEventWithReminder(string $headline, string $begin, int $reminderDays = 3): array
-    {
-        return $this->asAdministrator(function () use ($headline, $begin, $reminderDays) {
+    private function createEventWithReminder(
+        string $headline,
+        string $begin,
+        int $reminderDays = 3,
+        string $beginTime = '09:00:00',
+        string $endTime = '17:00:00'
+    ): array {
+        return $this->asAdministrator(function () use ($headline, $begin, $reminderDays, $beginTime, $endTime) {
             $db = $this->getDatabase();
 
             $event = new Event($db);
             $event->saveChangesWithoutRights();
             $event->setValue('dat_cat_id', $this->categoryId('EVT'));
             $event->setValue('dat_headline', $headline);
-            $event->setValue('dat_begin', $begin . ' 09:00:00');
-            $event->setValue('dat_end', $begin . ' 17:00:00');
+            $event->setValue('dat_begin', $begin . ' ' . $beginTime);
+            $event->setValue('dat_end', $begin . ' ' . $endTime);
             $event->setValue('dat_reminder_days', $reminderDays);
             $event->save();
 
@@ -271,6 +281,36 @@ class EventReminderTest extends DatabaseTestCase
             } else {
                 $GLOBALS['gDisableEmailSending'] = $previousDisableEmailSending;
             }
+        }
+    }
+
+    /**
+     * @testdox Completing the day in another process refreshes the cached preference
+     */
+    public function testCompletedDayRefreshesCachedPreference(): void
+    {
+        global $gSettingsManager;
+
+        $previousDate = $gSettingsManager->has(EventReminderService::SETTING)
+            ? $gSettingsManager->getString(EventReminderService::SETTING)
+            : '';
+        $gSettingsManager->set(
+            EventReminderService::SETTING,
+            date('Y-m-d', strtotime(DATE_NOW . ' -1 day'))
+        );
+
+        try {
+            // Simulate another process that completed the day while this session still has
+            // yesterday in its cached settings.
+            $this->getDatabase()->queryPrepared(
+                'UPDATE ' . TBL_PREFERENCES . ' SET prf_value = ? WHERE prf_org_id = ? AND prf_name = ?',
+                [DATE_NOW, self::ORG_ID, EventReminderService::SETTING]
+            );
+
+            $this->assertNull($this->runService());
+            $this->assertFalse(EventReminderService::mayBeDue());
+        } finally {
+            $gSettingsManager->set(EventReminderService::SETTING, $previousDate);
         }
     }
 
@@ -488,9 +528,50 @@ class EventReminderTest extends DatabaseTestCase
     }
 
     /**
-     * @testdox A total mail failure releases the event claim for the next run
+     * @testdox A missing system-mail text disables the reminder instead of failing forever
      */
-    public function testEventWithOnlyFailedMailReleasesClaim(): void
+    public function testEventWithoutSystemMailTextIsSkipped(): void
+    {
+        $fixture = $this->getFixture();
+        $eligibleRole = $fixture->createAndSaveRole('Reminder missing text', self::ORG_ID);
+        $alice = $this->createUserWithEmail($fixture, 'missingTextAlice', 'missing-text-alice@example.local');
+        $fixture->assignUserToRole($alice['usr_id'], $eligibleRole['rol_id']);
+
+        $event = $this->createEventWithReminder('Missing text event', date('Y-m-d', strtotime(DATE_NOW . ' +3 days')));
+        $this->asAdministrator(function () use ($event, $eligibleRole) {
+            (new RolesRights($this->getDatabase(), 'event_participation', $event['dat_id']))
+                ->addRoles([$eligibleRole['rol_id']]);
+        });
+
+        // An empty or missing system-mail text disables the notification in the preferences UI.
+        $this->getDatabase()->queryPrepared(
+            'DELETE FROM ' . TBL_TEXTS . ' WHERE txt_name = ? AND txt_org_id = ?',
+            ['SYSMAIL_EVENT_REMINDER', self::ORG_ID]
+        );
+
+        $previousDisableEmailSending = $GLOBALS['gDisableEmailSending'] ?? null;
+        $GLOBALS['gDisableEmailSending'] = true;
+
+        try {
+            $summary = $this->runService();
+            $this->assertStringContainsString('Sent 0 reminder(s)', (string) $summary);
+            $this->assertStringContainsString('1 skipped', (string) $summary);
+            $this->assertStringNotContainsString('failed', (string) $summary);
+            $this->assertNotNull($this->eventReminderSentAt($event['dat_id']));
+            $this->assertFalse(EventReminderService::mayBeDue());
+        } finally {
+            if ($previousDisableEmailSending === null) {
+                unset($GLOBALS['gDisableEmailSending']);
+            } else {
+                $GLOBALS['gDisableEmailSending'] = $previousDisableEmailSending;
+            }
+        }
+    }
+
+    /**
+     * @testdox A real transport failure releases the event claim for the next run
+     */
+    public function testEventWithTotalMailFailureReleasesClaim(): void
     {
         $fixture = $this->getFixture();
         $eligibleRole = $fixture->createAndSaveRole('Reminder total failure', self::ORG_ID);
@@ -503,13 +584,16 @@ class EventReminderTest extends DatabaseTestCase
                 ->addRoles([$eligibleRole['rol_id']]);
         });
 
-        // Removing the system-mail text makes sendSystemMail() return false without sending.
-        $this->getDatabase()->queryPrepared(
-            'DELETE FROM ' . TBL_TEXTS . ' WHERE txt_name = ? AND txt_org_id = ?',
-            ['SYSMAIL_EVENT_REMINDER', self::ORG_ID]
-        );
-
+        $settings = $GLOBALS['gSettingsManager'];
+        $previousMode = $settings->getInt('mail_sender_mode');
+        $previousSender = $settings->getString('mail_sender_email');
+        $previousSenderName = $settings->getString('mail_sender_name');
         $previousDisableEmailSending = $GLOBALS['gDisableEmailSending'] ?? null;
+
+        // An invalid configured sender makes SystemMail fail before any recipient is processed.
+        $settings->set('mail_sender_mode', 1);
+        $settings->set('mail_sender_email', 'not-an-email-address');
+        $settings->set('mail_sender_name', 'Admidio Test');
         $GLOBALS['gDisableEmailSending'] = true;
 
         try {
@@ -518,6 +602,9 @@ class EventReminderTest extends DatabaseTestCase
             $this->assertStringContainsString('1 failed', (string) $summary);
             $this->assertNull($this->eventReminderSentAt($event['dat_id']));
         } finally {
+            $settings->set('mail_sender_mode', $previousMode);
+            $settings->set('mail_sender_email', $previousSender);
+            $settings->set('mail_sender_name', $previousSenderName);
             if ($previousDisableEmailSending === null) {
                 unset($GLOBALS['gDisableEmailSending']);
             } else {
@@ -606,6 +693,23 @@ class EventReminderTest extends DatabaseTestCase
         $dueEventIds = (new EventReminderRepository($this->getDatabase()))->getDueEventIds();
         $this->assertContains($insideWindow['dat_id'], $dueEventIds);
         $this->assertNotContains($outsideWindow['dat_id'], $dueEventIds);
+    }
+
+    /**
+     * @testdox The due window starts at the beginning of the calendar day, not at the event time
+     */
+    public function testDueWindowUsesCalendarDaysForLateEvents(): void
+    {
+        $lateEvent = $this->createEventWithReminder(
+            'Late reminder event',
+            date('Y-m-d', strtotime(DATE_NOW . ' +3 days')),
+            3,
+            '23:59:59',
+            '23:59:59'
+        );
+
+        $dueEventIds = (new EventReminderRepository($this->getDatabase()))->getDueEventIds();
+        $this->assertContains($lateEvent['dat_id'], $dueEventIds);
     }
 
     /**
