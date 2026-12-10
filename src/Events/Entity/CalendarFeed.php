@@ -34,7 +34,7 @@ class CalendarFeed extends Entity
      */
     public function isActive(): bool
     {
-        if (!filter_var($this->getValue('cfd_active'), FILTER_VALIDATE_BOOLEAN)) {
+        if (!self::normalizeActiveValue($this->getValue('cfd_active'))) {
             return false;
         }
 
@@ -46,6 +46,22 @@ class CalendarFeed extends Entity
         $expiresTimestamp = strtotime($expires);
 
         return $expiresTimestamp === false || $expiresTimestamp > time();
+    }
+
+    /**
+     * Normalize the database representation of the active flag to a boolean.
+     * PostgreSQL may return "t"/"f", while MySQL returns 1/0.
+     * @param mixed $value Raw value of the cfd_active column.
+     * @return bool Returns true if the value represents an active feed.
+     */
+    public static function normalizeActiveValue(mixed $value): bool
+    {
+        $normalized = filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+        if ($normalized !== null) {
+            return $normalized;
+        }
+
+        return in_array(strtolower((string)$value), array('1', 't', 'true', 'on', 'yes'), true);
     }
 
     /**
