@@ -59,10 +59,11 @@ class DocumentsService
     }
 
     /**
-     * Send the file to the user for download. Optional the parameter inline could be set and then the file will
-     * be shown in the browser if its file type allows it.
-     * @param string $fileUUID The UUID of the file that should be downloaded.
-     * @param bool $inline Request inline output for viewable file types, otherwise send an attachment.
+     * Send the file to the browser. Browsers request audio and video files in parts (HTTP range requests),
+     * e.g. if the user jumps to another position of a video. If only a part of the file is requested,
+     * then only this part is sent, otherwise the whole file.
+     * @param string $fileUUID The UUID of the file that should be sent.
+     * @param bool $inline If set to true the file will be shown in the browser if the browser can display it.
      * @return void
      * @throws Exception
      */
@@ -70,11 +71,18 @@ class DocumentsService
     {
         $file = $this->prepareFileDownload($fileUUID);
 
-        // get complete path with filename of the file
-        $completePath = $file->getFullFilePath();
-
-        // determine filesize
-        $fileSize = filesize($completePath);
+        // Open the file before the session is released and before any header is sent. Then a file that is
+        // renamed or deleted in the meantime leads to an error message and not to a broken download.
+        $handle = @fopen($file->getFullFilePath(), 'rb');
+        if ($handle === false) {
+            throw new Exception('SYS_FILE_NOT_EXIST');
+        }
+        $fileStat = fstat($handle);
+        if ($fileStat === false) {
+            fclose($handle);
+            throw new Exception('SYS_FILE_NOT_EXIST');
+        }
+        $fileSize = (int)$fileStat['size'];
 
         // Only explicitly viewable types may be rendered on the Admidio origin.
         // Other types, such as SVG, can contain active content and must be downloaded.
@@ -84,32 +92,105 @@ class DocumentsService
             $content = 'attachment';
         }
 
+        // Only a GET request gets a part of the file. The response has no validator (ETag, Last-Modified),
+        // so a request with If-Range can't be checked and gets the whole file (RFC 9110 13.1.5).
+        // Otherwise a resumed download could combine parts of different versions of the file.
+        $range = array(0, $fileSize - 1, false);
+        if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && !isset($_SERVER['HTTP_IF_RANGE'])) {
+            $range = $this->getRequestedRange($_SERVER['HTTP_RANGE'] ?? '', $fileSize);
+        }
+
+        if ($range !== null && $range[0] > 0 && fseek($handle, $range[0]) !== 0) {
+            fclose($handle);
+            throw new Exception('SYS_FILE_NOT_EXIST');
+        }
+
+        // Release the session, otherwise all other requests of the user wait until the file is sent.
+        // A media player sends a new request while the previous one is still running.
+        session_write_close();
+
         // Create appropriate header information of the file
         header('Content-Type: ' . $file->getMimeType());
         header('X-Content-Type-Options: nosniff');
-        header('Content-Length: ' . $fileSize);
         header('Content-Disposition: ' . FileSystemUtils::getContentDisposition($content, (string)$file->getValue('fil_name', 'database')));
+        header('Accept-Ranges: bytes');
 
         // necessary for IE, because without it the download with SSL has problems
         header('Cache-Control: private');
         header('Pragma: public');
 
-        // file output
-        if ($fileSize > 10 * 1024 * 1024) {
-            // file output for large files (> 10MB)
-            $chunkSize = 1024 * 1024;
-            $handle = fopen($completePath, 'rb');
-            while (!feof($handle)) {
-                $buffer = fread($handle, $chunkSize);
-                echo $buffer;
-                ob_flush();
+        if ($range === null) {
+            fclose($handle);
+            http_response_code(416);
+            header('Content-Range: bytes */' . $fileSize);
+            return;
+        }
+
+        list($start, $end, $partial) = $range;
+        if ($partial) {
+            http_response_code(206);
+            header('Content-Range: bytes ' . $start . '-' . $end . '/' . $fileSize);
+        }
+        $length = $end - $start + 1;
+        header('Content-Length: ' . $length);
+
+        // file output in chunks, large parts (> 10MB) are sent to the browser chunk by chunk
+        $sendChunks = $length > 10 * 1024 * 1024;
+        $remaining = $length;
+        while ($remaining > 0 && !feof($handle) && connection_status() === CONNECTION_NORMAL) {
+            $buffer = fread($handle, min(1024 * 1024, $remaining));
+            if ($buffer === false || $buffer === '') {
+                break;
+            }
+            echo $buffer;
+            if ($sendChunks) {
+                if (ob_get_level() > 0) {
+                    ob_flush();
+                }
                 flush();
             }
-            fclose($handle);
-        } else {
-            // file output for small files (< 10MB)
-            readfile($completePath);
+            $remaining -= strlen($buffer);
         }
+        fclose($handle);
+    }
+
+    /**
+     * Get the part of the file that the browser requests with the HTTP header **Range**.
+     * Only a single range is supported, the unit **bytes** is case-insensitive. Other or multiple ranges
+     * are answered with the whole file, which is allowed by RFC 9110.
+     * @param string $rangeHeader The value of the HTTP header **Range** e.g. **bytes=0-1023** or **bytes=-500**.
+     * @param int $fileSize The size of the file in bytes.
+     * @return array{0:int,1:int,2:bool}|null Returns the first and the last byte and whether only a part of
+     *                                       the file is sent, or null if the range can't be satisfied.
+     */
+    private function getRequestedRange(string $rangeHeader, int $fileSize): ?array
+    {
+        // for an empty file the last byte is -1, so the content length is 0
+        $wholeFile = array(0, $fileSize - 1, false);
+
+        if (preg_match('/^bytes=(\d*)-(\d*)$/i', trim($rangeHeader), $matches) !== 1
+            || ($matches[1] === '' && $matches[2] === '')) {
+            return $wholeFile;
+        }
+
+        if ($matches[1] === '') {
+            // suffix range: the last n bytes of the file
+            $length = min((int)$matches[2], $fileSize);
+            if ($length === 0) {
+                return null;
+            }
+            return array($fileSize - $length, $fileSize - 1, true);
+        }
+
+        $start = (int)$matches[1];
+        $end = $fileSize - 1;
+        if ($matches[2] !== '') {
+            $end = min((int)$matches[2], $fileSize - 1);
+        }
+        if ($start >= $fileSize || $start > $end) {
+            return null;
+        }
+        return array($start, $end, true);
     }
 
     /**
