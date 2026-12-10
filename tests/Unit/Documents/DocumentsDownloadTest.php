@@ -74,12 +74,16 @@ class DocumentsDownloadTest extends AdmidioTestCase
      * @runInSeparateProcess
      * @preserveGlobalState disabled
      */
-    public function testRangeRequests(string $range, int $status, string $expectedBody, ?string $contentRange, string $contents = '0123456789abcdefghij'): void
+    public function testRangeRequests(string $range, int $status, string $expectedBody, ?string $contentRange, string $contents = '0123456789abcdefghij', string $method = 'GET', ?string $ifRange = null): void
     {
         require __DIR__ . '/Support/download-headers.php';
         $GLOBALS['documentDownloadHeaders'] = array();
         $GLOBALS['documentDownloadStatus'] = null;
+        $_SERVER['REQUEST_METHOD'] = $method;
         $_SERVER['HTTP_RANGE'] = $range;
+        if ($ifRange !== null) {
+            $_SERVER['HTTP_IF_RANGE'] = $ifRange;
+        }
 
         $path = tempnam(sys_get_temp_dir(), 'admidio-download-');
 
@@ -137,6 +141,7 @@ class DocumentsDownloadTest extends AdmidioTestCase
     {
         require __DIR__ . '/Support/download-headers.php';
         $GLOBALS['documentDownloadHeaders'] = array();
+        $_SERVER['REQUEST_METHOD'] = 'GET';
         $_SERVER['HTTP_RANGE'] = $range;
 
         // 11 MB with a different byte at every position of a chunk, so a wrong order would be noticed
@@ -176,9 +181,63 @@ class DocumentsDownloadTest extends AdmidioTestCase
             $this->assertSame(md5(substr($contents, $start, $length)), md5($body));
             $this->assertContains('Content-Length: ' . $length, $GLOBALS['documentDownloadHeaders']);
         } finally {
-            unset($_SERVER['HTTP_RANGE']);
+            unset($_SERVER['HTTP_RANGE'], $_SERVER['REQUEST_METHOD']);
             unlink($path);
         }
+    }
+
+    /**
+     * A file that was renamed or deleted after the access check must lead to an exception before any header
+     * is sent, so the user gets an error message instead of a broken download.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     */
+    public function testMissingFileThrowsBeforeHeaders(): void
+    {
+        require __DIR__ . '/Support/download-headers.php';
+        $GLOBALS['documentDownloadHeaders'] = array();
+        $GLOBALS['documentDownloadStatus'] = null;
+        $_SERVER['REQUEST_METHOD'] = 'GET';
+        $_SERVER['HTTP_RANGE'] = 'bytes=0-4';
+        // the exception translates its message, the test only needs the translation id
+        $GLOBALS['gL10n'] = new class {
+            public function get(string $textId, array $params = array()): string
+            {
+                return $textId;
+            }
+        };
+        if (!isset($GLOBALS['gLogger'])) {
+            $GLOBALS['gLogger'] = new \Psr\Log\NullLogger();
+        }
+
+        $file = $this->getMockBuilder(File::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(array('getFullFilePath', 'getValue'))
+            ->getMock();
+        $file->method('getFullFilePath')->willReturn(sys_get_temp_dir() . '/admidio-download-renamed-' . uniqid());
+        $file->method('getValue')->willReturn('video.mp4');
+
+        $service = $this->getMockBuilder(DocumentsService::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(array('prepareFileDownload'))
+            ->getMock();
+        $service->method('prepareFileDownload')->willReturn($file);
+
+        ob_start();
+        try {
+            $service->downloadFile('file-uuid', true);
+            $this->fail('An exception was expected.');
+        } catch (\Admidio\Infrastructure\Exception $exception) {
+            $this->assertSame('SYS_FILE_NOT_EXIST', $exception->getTranslationId());
+        } finally {
+            $body = ob_get_clean();
+            unset($_SERVER['HTTP_RANGE'], $_SERVER['REQUEST_METHOD']);
+        }
+
+        $this->assertSame(array(), $GLOBALS['documentDownloadHeaders']);
+        $this->assertNull($GLOBALS['documentDownloadStatus']);
+        $this->assertSame('', $body);
     }
 
     public static function largeFileRanges(): array
@@ -210,6 +269,15 @@ class DocumentsDownloadTest extends AdmidioTestCase
             'invalid range gets the whole file' => array('bytes=a-b', 200, '0123456789abcdefghij', null),
             'empty file' => array('', 200, '', null, ''),
             'range of an empty file' => array('bytes=0-', 416, '', null, ''),
+            'unit in upper case' => array('BYTES=0-4', 206, '01234', 'bytes 0-4/20'),
+            'unit in mixed case' => array('Bytes=10-14', 206, 'abcde', 'bytes 10-14/20'),
+            // without a validator the If-Range condition can't be checked, so the whole file is sent
+            'If-Range with an entity tag' => array('bytes=0-4', 200, '0123456789abcdefghij', null, '0123456789abcdefghij', 'GET', '"abc"'),
+            'If-Range with a date' => array('bytes=0-4', 200, '0123456789abcdefghij', null, '0123456789abcdefghij', 'GET', 'Wed, 21 Oct 2026 07:28:00 GMT'),
+            // only GET requests get a part of the file
+            'HEAD with range' => array('bytes=0-4', 200, '0123456789abcdefghij', null, '0123456789abcdefghij', 'HEAD'),
+            'POST with range' => array('bytes=0-4', 200, '0123456789abcdefghij', null, '0123456789abcdefghij', 'POST'),
+            'HEAD with range after the file end' => array('bytes=50-', 200, '0123456789abcdefghij', null, '0123456789abcdefghij', 'HEAD'),
         );
     }
 
