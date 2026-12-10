@@ -49,7 +49,13 @@ use Admidio\Infrastructure\Utils\SecurityUtils;
 require_once(__DIR__ . '/../../system/common.php');
 require(__DIR__ . '/../../system/login_valid.php');
 
+header('Content-Type: application/json');
+
 try {
+    if (!$gSettingsManager->getBool('pm_module_enabled') && !($gSettingsManager->getInt('mail_module_enabled') > 0)) {
+        throw new Exception('SYS_MODULE_DISABLED');
+    }
+
     // Initialize and check the parameters
     $getDraw = admFuncVariableIsValid($_GET, 'draw', 'int', array('requireValue' => true));
     $getStart = admFuncVariableIsValid($_GET, 'start', 'int', array('requireValue' => true));
@@ -57,8 +63,6 @@ try {
     $getSearch = admFuncVariableIsValid($_GET['search'], 'value', 'string');
 
     $jsonArray = array('draw' => $getDraw);
-
-    header('Content-Type: application/json');
 
     // create order statement
     $orderCondition = '';
