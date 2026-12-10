@@ -240,15 +240,19 @@ try {
     }
 } catch (Throwable $e) {
     if (($getMode ?? '') === 'feed') {
-        $gLogger->error('Calendar feed request failed', array(
-            'exception' => get_class($e),
-            'message' => $e->getMessage()
-        ));
+        if (isset($gLogger)) {
+            $gLogger->error('Calendar feed request failed', array(
+                'exception' => get_class($e),
+                'message' => $e->getMessage()
+            ));
+        }
 
         http_response_code(500);
         header('Content-Type: text/plain; charset=utf-8');
         header('Cache-Control: no-store');
-        echo $gL10n->get('SYS_CALENDAR_FEED_ERROR');
+        echo isset($gL10n)
+            ? $gL10n->get('SYS_CALENDAR_FEED_ERROR')
+            : 'The calendar feed could not be generated.';
     } elseif (in_array($getMode, array('participation_form', 'recurrence_scope_form'), true)) {
         $gMessage->showInModalWindow();
         handleException($e);

@@ -20,7 +20,7 @@
             var $copyButton = $("<div>")
                 .addClass("copy-btn")
                 .html('<i class="bi bi-copy"></i>')
-                .attr("title", "{$l10n->get('SYS_COPY_CLIPBOARD')}")
+                .attr("title", "{$l10n->get('SYS_COPY_CLIPBOARD')|escape:'javascript'}")
                 .css({
                     "cursor": "pointer",
                     "margin-left": "4px",
