@@ -307,7 +307,9 @@ class EventReminderTest extends DatabaseTestCase
                 [DATE_NOW, self::ORG_ID, EventReminderService::SETTING]
             );
 
-            $this->assertNull($this->runService());
+            // Call the service directly so it uses the same settings manager whose cache still
+            // contains yesterday. The helper would create a fresh manager with an empty cache.
+            $this->assertNull((new EventReminderService($this->getDatabase()))->runIfDue());
             $this->assertFalse(EventReminderService::mayBeDue());
         } finally {
             $gSettingsManager->set(EventReminderService::SETTING, $previousDate);
