@@ -1690,7 +1690,6 @@
   <string name="SYS_SHOW_FORMER_MEMBERS_RIGHT">Utilizator cu permisiune #VAR1_BOLD#</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP">Afișează fostele apartenențe la roluri</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP_DESC">Va fi afișată o casetă cu toate rolurile utilizatorului în organizația curentă. Vor fi afișate datele de începere și de încheiere a calității de membru. (implicit: da)</string>
-  <string name="SYS_SHOW_LESS">Arată mai puțin</string>
   <string name="SYS_SHOW_LIST">Arată lista</string>
   <string name="SYS_SHOW_MAP">Arată harta</string>
   <string name="SYS_SHOW_MAP_LINK">Afișează linkul către hartă</string>

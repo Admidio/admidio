@@ -1687,7 +1687,6 @@
   <string name="SYS_SHOW_FORMER_MEMBERS_RIGHT">Utilisateur avec le droit #VAR1_BOLD#</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP">Afficher les anciens membres des rôles</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP_DESC">Une fenêtre avec tous les rôles de cette organisation dans lesquelles l\'utilisateur était membre est affichée. Les dates d\'entrée et de sortie correspondantes sont affichées. (Par défaut : oui)</string>
-  <string name="SYS_SHOW_LESS">Show less</string>
   <string name="SYS_SHOW_LIST">Afficher la liste</string>
   <string name="SYS_SHOW_MAP">Afficher sur la carte</string>
   <string name="SYS_SHOW_MAP_LINK">Afficher le lien de la carte</string>

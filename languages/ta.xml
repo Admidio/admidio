@@ -1688,7 +1688,6 @@
   <string name="SYS_SHOW_FORMER_MEMBERS_RIGHT">#VAR1_BOLD# அனுமதி கொண்ட பயனர்</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP">முந்தைய பாத்திர உறுப்பினர் நிலைகளைக் காண்பி</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP_DESC">தற்போதைய அமைப்பில் பயனரின் அனைத்துப் பாத்திரங்களையும் கொண்ட ஒரு பெட்டி காட்டப்படும். உறுப்பினர் தொடக்க மற்றும் முடிவு தேதி காட்டப்படும். (இயல்புநிலை: ஆம்)</string>
-  <string name="SYS_SHOW_LESS">குறைவாகக் காட்டு</string>
   <string name="SYS_SHOW_LIST">பட்டியலைக் காண்பி</string>
   <string name="SYS_SHOW_MAP">வரைபடத்தைக் காட்டு</string>
   <string name="SYS_SHOW_MAP_LINK">வரைபடத்திற்கான இணைப்பைக் காண்பி</string>

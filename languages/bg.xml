@@ -1687,7 +1687,6 @@
   <string name="SYS_SHOW_FORMER_MEMBERS_RIGHT">Потребител с разрешение #VAR1_BOLD#</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP">Показване на предишни участие в роли</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP_DESC">Ще се покаже поле с всички роли на потребителя в текущата организация. Ще бъдат показани началната и крайната дата на участието. (По подразбиране: Да)</string>
-  <string name="SYS_SHOW_LESS">Show less</string>
   <string name="SYS_SHOW_LIST">Показване на списъка</string>
   <string name="SYS_SHOW_MAP">Показване на карта</string>
   <string name="SYS_SHOW_MAP_LINK">Показване на връзката на карта</string>

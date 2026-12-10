@@ -1687,7 +1687,6 @@
   <string name="SYS_SHOW_FORMER_MEMBERS_RIGHT">Kasutaja loaga #VAR1_BOLD#</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP">Kuva endised rolliliikmed</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP_DESC">Kuvatakse kast kõigi kasutaja rollidega praeguses organisatsioonis. Kuvatakse liikmelisuse algus- ja lõppkuupäev. (vaikimisi: jah)</string>
-  <string name="SYS_SHOW_LESS">Show less</string>
   <string name="SYS_SHOW_LIST">Kuva loend</string>
   <string name="SYS_SHOW_MAP">Näita kaarti</string>
   <string name="SYS_SHOW_MAP_LINK">Kuva link kaardile</string>

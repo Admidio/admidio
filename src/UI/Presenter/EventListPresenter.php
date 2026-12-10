@@ -768,8 +768,9 @@ class EventListPresenter extends PagePresenter
                                 ' . $htmlDateElements . '<br />');
 
                     if ($description !== '') {
-                        $page->addHtml('<div class="mb-3">' . $description . '</div>' . $attentionDeadline);
+                        $page->addHtml('<div class="mb-3">' . $description . '</div>');
                     }
+                    $page->addHtml($attentionDeadline);
 
                     if ($outputButtonParticipation !== '' || $outputButtonParticipants !== '' || $outputButtonParticipantsEmail !== '' || $outputButtonParticipantsAssign !== '') {
                         $page->addHtml('<div id="btn_group_' . $eventUUID . '" class="btn-group">' . $outputButtonParticipation . $outputButtonParticipants . $outputButtonParticipantsEmail . $outputButtonParticipantsAssign . '</div>');

@@ -1687,7 +1687,6 @@
   <string name="SYS_SHOW_FORMER_MEMBERS_RIGHT">Користувач з дозволу #VAR1_BOLD#</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP">Відображення колишньої участі в ролях</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP_DESC">У вікні відобразяться всі ролі користувача в поточній організації. Буде показано дату початку та закінчення участі. (за замовчуванням: так)</string>
-  <string name="SYS_SHOW_LESS">Show less</string>
   <string name="SYS_SHOW_LIST">Відобразити список</string>
   <string name="SYS_SHOW_MAP">Показати картку</string>
   <string name="SYS_SHOW_MAP_LINK">Показати посилання на карту</string>

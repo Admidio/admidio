@@ -1686,7 +1686,6 @@
   <string name="SYS_SHOW_FORMER_MEMBERS_RIGHT">Usuario con permiso #VAR1_BOLD#</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP">Display former role memberships</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP_DESC">A box will be shown with all roles of the user in the current organization. Membership start and end date will be displayed. (Default: yes)</string>
-  <string name="SYS_SHOW_LESS">Show less</string>
   <string name="SYS_SHOW_LIST">Mostrar lista</string>
   <string name="SYS_SHOW_MAP">Mostrar el mapa.</string>
   <string name="SYS_SHOW_MAP_LINK">Mostar enlace al mapa.</string>

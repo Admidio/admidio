@@ -1725,7 +1725,6 @@
   <string name="SYS_SHOW_FORMER_MEMBERS_RIGHT">Gebruiker met recht #VAR1_BOLD#</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP">Voormalige rollidmaatschappen tonen</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP_DESC">Er wordt een veld getoond met alle rollen van gebruiker in de huidige organisatie. Begin- en einddatum van lidmaatschap worden getoond. (Standaard: ja)</string>
-  <string name="SYS_SHOW_LESS">Minder tonen</string>
   <string name="SYS_SHOW_LIST">Toon lijst</string>
   <string name="SYS_SHOW_MAP">Toon plattegrond</string>
   <string name="SYS_SHOW_MAP_LINK">Toon link naar plattegrond</string>

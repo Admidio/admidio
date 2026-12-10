@@ -109,6 +109,28 @@ final class StringUtils
     }
 
     /**
+     * Shorten UTF-8 text at a word boundary or at the character limit for a long unbroken word.
+     * @param string $text Plain text to shorten.
+     * @param int $maxCharacters Maximum number of characters to keep.
+     * @return string The shortened text, or an empty string for a nonpositive limit.
+     */
+    public static function truncateAtWordBoundary(string $text, int $maxCharacters): string
+    {
+        $text = trim($text);
+        if ($maxCharacters <= 0) {
+            return '';
+        }
+        if (mb_strlen($text, 'UTF-8') <= $maxCharacters) {
+            return $text;
+        }
+
+        $preview = mb_substr($text, 0, $maxCharacters + 1, 'UTF-8');
+        $lastSpace = mb_strrpos($preview, ' ', 0, 'UTF-8');
+
+        return mb_substr($preview, 0, $lastSpace === false ? $maxCharacters : $lastSpace, 'UTF-8');
+    }
+
+    /**
      * Easy way for multiple replacements in a string.
      * @param string $string   The string where to replace strings
      * @param array<string,string> $replaces An array with search and replace values

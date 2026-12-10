@@ -1688,7 +1688,6 @@
   <string name="SYS_SHOW_FORMER_MEMBERS_RIGHT">Usuário com permissão #VAR1_BOLD#</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP">Exibir ex-filiações de cargo</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP_DESC">Uma caixa será exibida com todos os cargos do usuário na atual organização. A data de início e fim da filiação serão exibidas. (padrão: sim)</string>
-  <string name="SYS_SHOW_LESS">Show less</string>
   <string name="SYS_SHOW_LIST">Exibir lista</string>
   <string name="SYS_SHOW_MAP">Exibir mapa</string>
   <string name="SYS_SHOW_MAP_LINK">Exibir link para o mapa</string>

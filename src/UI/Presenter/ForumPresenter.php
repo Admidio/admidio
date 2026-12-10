@@ -209,6 +209,7 @@ class ForumPresenter extends PagePresenter
 
     /**
      * Prepare the forum topics and their first-post previews for the overview templates.
+     * Expanding a preview leaves the view count unchanged. The topic page records views.
      * @param int $offset Offset of the first record that should be returned.
      * @throws \DateMalformedStringException
      * @throws Exception

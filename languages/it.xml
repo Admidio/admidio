@@ -1685,7 +1685,6 @@
   <string name="SYS_SHOW_FORMER_MEMBERS_RIGHT">User with permission #VAR1_BOLD#</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP">Visualizza le membership negli ex ruoli</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP_DESC">Un box sarà visualizzato con tutti i ruoli dell\'utente nell\'organizzazione attuale. Le date di inizio e fine delle iscrizioni saranno visualizzate. (predefinito: sì)</string>
-  <string name="SYS_SHOW_LESS">Show less</string>
   <string name="SYS_SHOW_LIST">Visualizza elenco</string>
   <string name="SYS_SHOW_MAP">Mostra sulla mappa</string>
   <string name="SYS_SHOW_MAP_LINK">Visualizza il collegamento alla mappa</string>

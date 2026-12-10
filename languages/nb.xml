@@ -1689,7 +1689,6 @@ Alle andre felt er skrivebeskyttet og kan bare endres av moduladministratorer. (
   <string name="SYS_SHOW_FORMER_MEMBERS_RIGHT">Bruker med tillatelse #VAR1_BOLD#</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP">Vis tidligere rollemedlemskap</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP_DESC">Det vises en boks med alle brukerens roller i gjeldende organisasjon. Start- og sluttdato for medlemskap vises. (standard: ja)</string>
-  <string name="SYS_SHOW_LESS">Vis mindre</string>
   <string name="SYS_SHOW_LIST">Vis liste</string>
   <string name="SYS_SHOW_MAP">Vis kart</string>
   <string name="SYS_SHOW_MAP_LINK">Vis lenke til kart</string>

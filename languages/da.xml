@@ -1690,7 +1690,6 @@
   <string name="SYS_SHOW_FORMER_MEMBERS_RIGHT">Bruger med rettighed #VAR1_BOLD#</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP">Vis tidligere rolle medlemskaber</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP_DESC">En boks vil blive vist med alle roller som brugeren er tildelt i den nuværende organisation. Medlemskabets start og slut dato vil blive vist. (Standard: Ja)</string>
-  <string name="SYS_SHOW_LESS">Vis mindre</string>
   <string name="SYS_SHOW_LIST">Vis liste</string>
   <string name="SYS_SHOW_MAP">Vis på kort</string>
   <string name="SYS_SHOW_MAP_LINK">Vis link til kort</string>

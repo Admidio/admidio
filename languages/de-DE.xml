@@ -1877,7 +1877,6 @@
   <string name="SYS_SHOW_FORMER_MEMBERS_RIGHT">Personen mit dem Recht #VAR1_BOLD#</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP">Ehemalige Rollenmitgliedschaften anzeigen</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP_DESC">Es wird ein Kasten mit allen Rollen dieser Organisation angezeigt, in denen die betreffende Person Mitglied war. Dazu wird das entsprechende Eintritts- und Austrittsdatum angezeigt. (Voreinstellung: ja)</string>
-  <string name="SYS_SHOW_LESS">Weniger anzeigen</string>
   <string name="SYS_SHOW_LIST">Liste anzeigen</string>
   <string name="SYS_SHOW_MAP">Auf Karte zeigen</string>
   <string name="SYS_SHOW_MAP_LINK">Kartenlink anzeigen</string>

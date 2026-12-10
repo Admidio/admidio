@@ -1688,7 +1688,6 @@
   <string name="SYS_SHOW_FORMER_MEMBERS_RIGHT">Użytkownik z uprawnieniem #VAR1_BOLD#</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP">Pokaż byłe przynależności do grup użytkownika</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP_DESC">Pojawi się okienko z wszystkimi rolami użytkownika w danej organizacji. Data początku i końca członkostwa będzie pokazana. (Domyślnie włączone)</string>
-  <string name="SYS_SHOW_LESS">Pokaż mniej</string>
   <string name="SYS_SHOW_LIST">Pokaż listę</string>
   <string name="SYS_SHOW_MAP">Wyświetl mape</string>
   <string name="SYS_SHOW_MAP_LINK">Wyświetl link do mapy</string>

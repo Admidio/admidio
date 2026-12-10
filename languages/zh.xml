@@ -1685,7 +1685,6 @@
   <string name="SYS_SHOW_FORMER_MEMBERS_RIGHT">拥有 #VAR1_BOLD# 权限的用户</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP">显示以前的角色成员资格</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP_DESC">显示一个信息框，列出用户在当前部门中的所有角色，以及成员资格的开始和结束日期。（默认：是）</string>
-  <string name="SYS_SHOW_LESS">收起</string>
   <string name="SYS_SHOW_LIST">显示列表</string>
   <string name="SYS_SHOW_MAP">显示地图</string>
   <string name="SYS_SHOW_MAP_LINK">显示地图的链接</string>

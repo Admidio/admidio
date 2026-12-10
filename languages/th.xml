@@ -1687,7 +1687,6 @@
   <string name="SYS_SHOW_FORMER_MEMBERS_RIGHT">ผู้ใช้ที่ได้รับอนุญาต #VAR1_BOLD#</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP">แสดง การเป็นสมาชิก ตามบทบาทในอดีต</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP_DESC">กล่องจะแสดงบทบาททั้งหมดของผู้ใช้ในองค์กรปัจจุบัน วันที่เริ่มต้นและสิ้นสุดการเป็นสมาชิกจะปรากฏขึ้น (ค่าเริ่มต้น: ใช่)</string>
-  <string name="SYS_SHOW_LESS">Show less</string>
   <string name="SYS_SHOW_LIST">แสดงรายการ</string>
   <string name="SYS_SHOW_MAP">Show map</string>
   <string name="SYS_SHOW_MAP_LINK">แสดง ลิงค์ แผนที่</string>

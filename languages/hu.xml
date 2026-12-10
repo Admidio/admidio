@@ -1690,7 +1690,6 @@
   <string name="SYS_SHOW_FORMER_MEMBERS_RIGHT">Felhasználó, akinek megvan a #VAR1_BOLD# jogosultsága</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP">Korábbi szerepkörök megjelenítése</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP_DESC">Megjelenik egy ablak, amely tartalmazza a felhasználó összes szerepkörét az aktuális szervezetben. Megjelenik a tagság kezdő és befejező dátuma is. (alapértelmezés: igen)</string>
-  <string name="SYS_SHOW_LESS">Kevesebbet mutat</string>
   <string name="SYS_SHOW_LIST">Lista megjelenítése</string>
   <string name="SYS_SHOW_MAP">Térkép megjelenítése</string>
   <string name="SYS_SHOW_MAP_LINK">Térképre mutató hivatkozás megjelenítése</string>

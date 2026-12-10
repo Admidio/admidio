@@ -45,6 +45,19 @@ class StringUtilsTest extends AdmidioTestCase
     }
 
     /**
+     * Verify that widget previews preserve short text and handle both word boundaries and unbroken UTF-8 text.
+     */
+    public function testTruncateAtWordBoundary(): void
+    {
+        $this->assertSame('Café', StringUtils::truncateAtWordBoundary('Café', 4));
+        $this->assertSame('Café', StringUtils::truncateAtWordBoundary('Café au lait', 6));
+        $this->assertSame('Café au', StringUtils::truncateAtWordBoundary('Café au lait', 7));
+        $this->assertSame('https://', StringUtils::truncateAtWordBoundary('https://example.org', 8));
+        $this->assertSame('你好世', StringUtils::truncateAtWordBoundary('你好世界', 3));
+        $this->assertSame('', StringUtils::truncateAtWordBoundary('Text', 0));
+    }
+
+    /**
      * @testdox Multiple replacements use the production helper
      */
     public function testMultipleReplacements(): void

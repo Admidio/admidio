@@ -1696,7 +1696,6 @@
   <string name="SYS_SHOW_FORMER_MEMBERS_RIGHT">Käyttäjä, jolla on lupa #VAR1_BOLD#</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP">Näytä aiemmat roolijäsenyydet</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP_DESC">Näkyviin tulee ruutu, jossa näkyvät kaikki käyttäjän roolit nykyisessä organisaatiossa. Jäsenyyden alkamis- ja päättymispäivä tulee näkyviin. (oletus: kyllä)</string>
-  <string name="SYS_SHOW_LESS">Näytä vähemmän</string>
   <string name="SYS_SHOW_LIST">Näytä luettelo</string>
   <string name="SYS_SHOW_MAP">Näytä kartta</string>
   <string name="SYS_SHOW_MAP_LINK">Näytä linkki kartalle</string>

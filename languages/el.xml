@@ -1687,7 +1687,6 @@
   <string name="SYS_SHOW_FORMER_MEMBERS_RIGHT">Χρήστης με άδεια #VAR1_BOLD#</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP">Εμφάνιση πρώην συνδρομών ρόλων</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP_DESC">Θα εμφανιστεί ένα πλαίσιο με όλους τους ρόλους του χρήστη στον τρέχοντα σύλλογο. Θα εμφανιστεί η ημερομηνία έναρξης και λήξης της συνδρομής. (default: yes)</string>
-  <string name="SYS_SHOW_LESS">Show less</string>
   <string name="SYS_SHOW_LIST">Προβολή λίστας</string>
   <string name="SYS_SHOW_MAP">Εμφάνιση χάρτη</string>
   <string name="SYS_SHOW_MAP_LINK">Εμφάνιση συνδέσμου σε χάρτη</string>

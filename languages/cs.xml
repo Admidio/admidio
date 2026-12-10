@@ -1690,7 +1690,6 @@
   <string name="SYS_SHOW_FORMER_MEMBERS_RIGHT">Uživatel s oprávněním #VAR1_BOLD#</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP">Zobrazit bývalá členství v rolích</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP_DESC">Zobrazí se pole se všemi rolemi uživatele v aktuální organizaci. Zobrazí se datum začátku a konce členství. (výchozí: ano)</string>
-  <string name="SYS_SHOW_LESS">Zobrazit méně</string>
   <string name="SYS_SHOW_LIST">Zobrazit seznam</string>
   <string name="SYS_SHOW_MAP">Zobrazit mapu</string>
   <string name="SYS_SHOW_MAP_LINK">Zobrazit odkaz na mapu</string>

@@ -1687,7 +1687,6 @@
   <string name="SYS_SHOW_FORMER_MEMBERS_RIGHT">Användare med behörighet #VAR1_BOLD#</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP">Visa tidigare rollmedlemskap</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP_DESC">En ruta visas med alla roller för användaren i den aktuella organisationen. Start- och slutdatum för medlemskap visas. (standard: ja)</string>
-  <string name="SYS_SHOW_LESS">Show less</string>
   <string name="SYS_SHOW_LIST">Visningsområde</string>
   <string name="SYS_SHOW_MAP">Visa karta</string>
   <string name="SYS_SHOW_MAP_LINK">Visa länk till karta</string>

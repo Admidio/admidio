@@ -1687,7 +1687,6 @@
   <string name="SYS_SHOW_FORMER_MEMBERS_RIGHT">Utilizador com permissão #VAR1_BOLD#</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP">Mostrar participações anteriores em funções</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP_DESC">É apresentada uma caixa com as funções anteriores do utilizador na organização atual, incluindo as datas de início e de fim de cada participação. (Predefinição: sim)</string>
-  <string name="SYS_SHOW_LESS">Show less</string>
   <string name="SYS_SHOW_LIST">Mostrar lista</string>
   <string name="SYS_SHOW_MAP">Mostrar mapa</string>
   <string name="SYS_SHOW_MAP_LINK">Mostrar hiperligação para o mapa</string>
