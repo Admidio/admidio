@@ -16,6 +16,9 @@
                 data-root-label="{$l10n->get('SYS_DOCUMENTS_FILES')}" data-error-text="{$l10n->get('SYS_REQUEST_FAILED')}"></ul>
         </nav>
     </aside>
+    <div id="adm_documents_files_tree_resize" class="admidio-resizer" role="separator" tabindex="0"
+         aria-orientation="vertical" aria-controls="adm_documents_files_tree_pane"
+         aria-label="{$l10n->get('SYS_FOLDER_TREE_WIDTH')}" title="{$l10n->get('SYS_FOLDER_TREE_WIDTH')}"></div>
     <div id="adm_documents_files_list_pane" class="admidio-documents-list">
     <table id="adm_documents_files_table" class="table table-hover" width="100%" style="width: 100%;"
         data-label-share-link="{$l10n->get('SYS_SHARE_LINK')}" data-label-copy-link="{$l10n->get('SYS_COPY_LINK')}"
@@ -285,6 +288,9 @@ document.addEventListener("DOMContentLoaded", function () {
         if (open) {
             folderTree.build();
         }
+        if (paneResizer) {
+            paneResizer.refresh();
+        }
         saveState(state);
         adjustTable();
         alignButton();
@@ -299,6 +305,26 @@ document.addEventListener("DOMContentLoaded", function () {
     collapseButton.addEventListener("click", function () {
         setState(pane.classList.contains("collapsed") ? "1" : "2");
     });
+
+    // On large screens the width of the open sidebar can be changed with the handle between the sidebar and the
+    // list (system/js/resizable-pane.js), the browser remembers the width. The stylesheet hides the handle while
+    // the sidebar is collapsed and on small screens, where the sidebar is above the list.
+    const resizeHandle = document.getElementById("adm_documents_files_tree_resize");
+    let paneResizer = null;
+    if (resizeHandle && typeof AdmResizablePane === "function") {
+        paneResizer = new AdmResizablePane(resizeHandle, pane, {
+            minWidth: 12,
+            maxWidth: 40,
+            maxShare: 0.5,
+            smallMaxShare: 0.6,
+            storageKey: "admidio.documents_files.folder_tree_width",
+            onResize: adjustTable,
+            onResizeEnd: function () {
+                alignButton();
+                fitSidebar();
+            }
+        });
+    }
 
     // the table controls are created by DataTables, so the button is aligned again when they are there
     window.addEventListener("resize", alignButton);

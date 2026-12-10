@@ -1442,8 +1442,8 @@ div.adm-changelog-details-table {
 .admidio-folder-sidebar {
     display: flex;
     flex-direction: column;
-    flex: 0 0 18rem;
-    width: 18rem;
+    flex: 0 0 var(--admidio-pane-width, 18rem);
+    width: var(--admidio-pane-width, 18rem);
     min-height: 12rem;
     border: 1px solid var(--bs-border-color);
     border-radius: var(--bs-border-radius);
@@ -1553,6 +1553,18 @@ div.adm-changelog-details-table {
     padding: .4rem;
 }
 
+/* the handle of system/js/resizable-pane.js changes the width of the open sidebar (styles in css/resizable-pane.css),
+   it is hidden while the sidebar is collapsed; it ends at the bottom margin of the sidebar */
+.admidio-folder-sidebar.collapsed + .admidio-resizer {
+    display: none;
+}
+
+@media (min-width: 768px) {
+    .admidio-folder-sidebar + .admidio-resizer {
+        margin-bottom: 1rem;
+    }
+}
+
 /* the folder tree is only for navigation and is not printed */
 @media print {
     .admidio-folder-sidebar {
@@ -1578,6 +1590,11 @@ div.adm-changelog-details-table {
 
     .admidio-folder-sidebar.collapsed ~ .admidio-documents-list .dt-length {
         margin-left: 0;
+    }
+
+    /* the sidebar is above the list and as wide as the page */
+    .admidio-folder-sidebar + .admidio-resizer {
+        display: none;
     }
 
     .admidio-folder-sidebar.collapsed .admidio-folder-sidebar-title {
