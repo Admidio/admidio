@@ -207,13 +207,35 @@ class PagePresenter
      */
     public function addTreeViewFiles(): void
     {
-        $cssFile = '/css/tree-view.css';
+        $this->addSystemComponentFiles('tree-view');
+    }
+
+    /**
+     * Adds the script and the styles of a handle that changes the width of a pane (system/js/resizable-pane.js) to
+     * the page, e.g. for the folder tree sidebar of the documents and files module. The styles are taken from the
+     * current theme or, if the theme has no file css/resizable-pane.css, from the fallback theme.
+     */
+    public function addResizablePaneFiles(): void
+    {
+        $this->addSystemComponentFiles('resizable-pane');
+    }
+
+    /**
+     * Adds the script system/js/<name>.js and the styles css/<name>.css of the current theme or, if the theme
+     * doesn't have the file, of the fallback theme to the page. The modification time is part of the url, so the
+     * browser loads a changed file at once.
+     * @param string $name Name of the script and the stylesheet without extension, e.g. tree-view.
+     */
+    private function addSystemComponentFiles(string $name): void
+    {
+        $cssFile = '/css/' . $name . '.css';
         $cssUrl = THEME_URL . $cssFile;
         if (!file_exists(THEME_PATH . $cssFile) && defined('THEME_FALLBACK_PATH')) {
             $cssUrl = THEME_FALLBACK_URL . $cssFile;
         }
         $this->addCssFile($cssUrl . '?v=' . filemtime(getThemedFile($cssFile)));
-        $this->addJavascriptFile(ADMIDIO_URL . FOLDER_SYSTEM . '/js/tree-view.js?v=' . filemtime(ADMIDIO_PATH . FOLDER_SYSTEM . '/js/tree-view.js'));
+        $jsFile = '/js/' . $name . '.js';
+        $this->addJavascriptFile(ADMIDIO_URL . FOLDER_SYSTEM . $jsFile . '?v=' . filemtime(ADMIDIO_PATH . FOLDER_SYSTEM . $jsFile));
     }
 
     /**
