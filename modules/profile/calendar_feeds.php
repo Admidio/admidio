@@ -16,6 +16,7 @@
  ***********************************************************************************************
  */
 
+use Admidio\Events\Entity\CalendarFeed;
 use Admidio\Events\Service\CalendarFeedService;
 use Admidio\Infrastructure\Database;
 use Admidio\Infrastructure\Exception;
@@ -112,7 +113,7 @@ try {
     $dateFormat = $gSettingsManager->getString('system_date');
     $timeFormat = $gSettingsManager->getString('system_time');
     foreach ($feeds as &$feed) {
-        $feed['cfd_active'] = filter_var($feed['cfd_active'], FILTER_VALIDATE_BOOLEAN);
+        $feed['cfd_active'] = CalendarFeed::normalizeActiveValue($feed['cfd_active']);
         if ($feed['cat_name'] !== null && Language::isTranslationStringId((string)$feed['cat_name'])) {
             $feed['cat_name'] = $gL10n->get((string)$feed['cat_name']);
         }
@@ -188,6 +189,10 @@ try {
 /**
  * Format a database timestamp for display. Empty or invalid values are shown
  * as an empty string, the template decides which placeholder to use.
+ * @param mixed $timestamp Database timestamp that should be formatted.
+ * @param string $dateFormat Date format configured by the organization.
+ * @param string $timeFormat Time format configured by the organization.
+ * @return string Returns the formatted timestamp or an empty string.
  */
 function admCalendarFeedFormatTimestamp(mixed $timestamp, string $dateFormat, string $timeFormat): string
 {

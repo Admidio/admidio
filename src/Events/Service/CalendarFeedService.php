@@ -29,6 +29,10 @@ class CalendarFeedService
 
     private CalendarFeedRepository $repository;
 
+    /**
+     * Create the calendar feed service.
+     * @param Database $database Database connection used for feed operations.
+     */
     public function __construct(private readonly Database $database)
     {
         $this->repository = new CalendarFeedRepository($database);
@@ -40,6 +44,11 @@ class CalendarFeedService
      * The plain token is part of the return value and must be shown to the user
      * immediately. It cannot be read again later because only its hash is stored.
      *
+     * @param int $orgId Organization that owns the new feed.
+     * @param int $userId User who owns the new feed.
+     * @param string $label User-visible name of the new feed.
+     * @param DateTimeInterface|null $expires Optional expiry date of the feed.
+     * @param string $categoryUuid Optional calendar UUID the feed is bound to.
      * @return array{feed: CalendarFeed, token: string, url: string}
      * @throws Exception
      */
@@ -92,6 +101,8 @@ class CalendarFeedService
 
     /**
      * List all feeds of a user without exposing the token hash.
+     * @param int $orgId Organization whose feeds should be listed.
+     * @param int $userId User whose feeds should be listed.
      * @return array<int,array<string,mixed>>
      * @throws Exception
      */
@@ -102,6 +113,9 @@ class CalendarFeedService
 
     /**
      * Revoke one of the user's feeds.
+     * @param int $feedId Technical ID of the feed to revoke.
+     * @param int $userId User who must own the feed.
+     * @param int $orgId Organization in which the feed must exist.
      * @throws Exception
      */
     public function revokeFeed(int $feedId, int $userId, int $orgId): void
@@ -110,7 +124,7 @@ class CalendarFeedService
             throw new Exception('SYS_INVALID_PAGE_VIEW');
         }
 
-        if (!$this->repository->revoke($feedId, $orgId, $userId)) {
+        if (!$this->repository->revoke($feedId, $userId, $orgId)) {
             throw new Exception('SYS_INVALID_PAGE_VIEW');
         }
     }
@@ -121,6 +135,8 @@ class CalendarFeedService
      * The token is only valid for the organization it was created for, while the
      * user is active, is a member of the organization and the feed has not expired.
      *
+     * @param string $token Plain feed token from the HTTP Basic password.
+     * @param Organization $organization Organization the token must belong to.
      * @return array{feed: CalendarFeed, user: User}|null
      * @throws Exception
      */
@@ -148,6 +164,7 @@ class CalendarFeedService
 
     /**
      * Remember the last successful usage of a feed.
+     * @param int $feedId Technical ID of the feed that was used.
      * @throws Exception
      */
     public function touchLastUsed(int $feedId): void
@@ -157,6 +174,8 @@ class CalendarFeedService
 
     /**
      * Build the complete feed URL for a user-facing token display.
+     * @param Organization $organization Organization whose short name is used in the URL.
+     * @param string $categoryUuid Optional calendar UUID included in the URL.
      * @throws Exception
      */
     public function buildFeedUrl(Organization $organization, string $categoryUuid = ''): string
@@ -184,6 +203,7 @@ class CalendarFeedService
 
     /**
      * Hash a token for storage and lookup.
+     * @param string $token Plain feed token that should be hashed.
      */
     public static function hashToken(string $token): string
     {
@@ -192,6 +212,8 @@ class CalendarFeedService
 
     /**
      * Load a user with the rights of the given organization.
+     * @param int $orgId Organization whose rights and profile fields are used.
+     * @param int $userId User that should be loaded.
      * @throws Exception
      */
     private function loadUser(int $orgId, int $userId): User

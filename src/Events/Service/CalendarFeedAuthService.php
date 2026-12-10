@@ -21,6 +21,10 @@ class CalendarFeedAuthService
 {
     private CalendarFeedService $feedService;
 
+    /**
+     * Create the calendar feed authentication service.
+     * @param Database $database Database connection used for feed authentication.
+     */
     public function __construct(private readonly Database $database)
     {
         $this->feedService = new CalendarFeedService($database);
@@ -32,6 +36,7 @@ class CalendarFeedAuthService
      * On any failure the corresponding HTTP response is sent and null is returned.
      * The caller must not continue in that case.
      *
+     * @param string $organizationShortName Optional organization short name from the request.
      * @return array{feed: \Admidio\Events\Entity\CalendarFeed, user: \Admidio\Users\Entity\User, organization: Organization}|null
      * @throws Exception
      */
@@ -98,6 +103,12 @@ class CalendarFeedAuthService
         $orgId = (int)$organization->getValue('org_id');
         $settings = $organization->getSettingsManager();
 
+        // Build the replacement objects before detaching the session globals. If one of the
+        // constructors fails, the caller's context is still complete and the feed error handler
+        // can report a normal 500 response.
+        $profileFields = new ProfileFields($this->database, $orgId);
+        $language = new Language($settings->getString('system_language'), true);
+
         // common.php binds these globals by reference to objects stored in the caller's session.
         // Detach them before assigning the feed context, so this request cannot write another
         // organization, user or language back into that session.
@@ -112,12 +123,12 @@ class CalendarFeedAuthService
         $GLOBALS['gCurrentOrganization'] = $organization;
         $GLOBALS['gSettingsManager'] = $settings;
         $GLOBALS['gCurrentOrgId'] = $orgId;
-        $GLOBALS['gProfileFields'] = new ProfileFields($this->database, $orgId);
+        $GLOBALS['gProfileFields'] = $profileFields;
         $GLOBALS['gCurrentUser'] = $user;
         $GLOBALS['gCurrentUserId'] = (int)$user->getValue('usr_id');
         $GLOBALS['gCurrentUserUUID'] = $user->getValue('usr_uuid');
         $GLOBALS['gValidLogin'] = true;
-        $GLOBALS['gL10n'] = new Language($settings->getString('system_language'), true);
+        $GLOBALS['gL10n'] = $language;
     }
 
     /**
@@ -187,6 +198,7 @@ class CalendarFeedAuthService
     /**
      * Resolve the organization of a feed. Without a short name the current
      * organization of the request is used.
+     * @param string $shortName Organization short name from the request.
      * @throws Exception
      */
     private function resolveOrganization(string $shortName): ?Organization
@@ -212,20 +224,26 @@ class CalendarFeedAuthService
         global $gL10n;
 
         http_response_code(401);
-        header('WWW-Authenticate: Basic realm="Admidio calendar", charset="UTF-8"');
-        header('Content-Type: text/plain; charset=utf-8');
+        if (!headers_sent()) {
+            header('WWW-Authenticate: Basic realm="Admidio calendar", charset="UTF-8"');
+            header('Content-Type: text/plain; charset=utf-8');
+        }
         echo $gL10n->get('SYS_CALENDAR_FEED_INVALID_TOKEN');
     }
 
     /**
      * Send a plain text error response.
+     * @param int $statusCode HTTP status code of the response.
+     * @param string $translationId Translation ID used as the response text.
      */
     private function sendError(int $statusCode, string $translationId): void
     {
         global $gL10n;
 
         http_response_code($statusCode);
-        header('Content-Type: text/plain; charset=utf-8');
+        if (!headers_sent()) {
+            header('Content-Type: text/plain; charset=utf-8');
+        }
         echo $gL10n->get($translationId);
     }
 }

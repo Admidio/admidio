@@ -16,12 +16,23 @@ class CalendarFeedRepository
 {
     private const LAST_USED_UPDATE_INTERVAL = 3600;
 
+    /**
+     * Create a repository for calendar feed persistence.
+     * @param Database $database Database connection used for feed storage.
+     */
     public function __construct(private readonly Database $database)
     {
     }
 
     /**
      * Create and save a new calendar feed.
+     * @param int $orgId Organization that owns the feed.
+     * @param int $userId User who owns the feed.
+     * @param string $tokenHash SHA-256 hash of the plain feed token.
+     * @param string $name User-visible name of the feed.
+     * @param string $categoryUuid Optional calendar UUID the feed is bound to.
+     * @param string|null $expires Optional expiry timestamp in database format.
+     * @return CalendarFeed Returns the saved feed.
      * @throws Exception
      */
     public function create(
@@ -47,6 +58,7 @@ class CalendarFeedRepository
 
     /**
      * Load a feed by its technical id.
+     * @param int $feedId Technical ID of the feed to load.
      * @throws Exception
      */
     public function readById(int $feedId): ?CalendarFeed
@@ -65,6 +77,8 @@ class CalendarFeedRepository
 
     /**
      * Load an active feed by its token hash within one organization.
+     * @param string $tokenHash SHA-256 hash of the requested feed token.
+     * @param int $orgId Organization in which the feed must exist.
      * @throws Exception
      */
     public function readByTokenHash(string $tokenHash, int $orgId): ?CalendarFeed
@@ -83,6 +97,8 @@ class CalendarFeedRepository
 
     /**
      * List all feeds of a user in an organization. The token hash is never returned.
+     * @param int $orgId Organization whose feeds should be listed.
+     * @param int $userId User whose feeds should be listed.
      * @return array<int,array<string,mixed>>
      * @throws Exception
      */
@@ -103,23 +119,27 @@ class CalendarFeedRepository
 
     /**
      * Revoke a feed that belongs to the given user and organization.
+     * @param int $feedId Technical ID of the feed to revoke.
+     * @param int $userId User who must own the feed.
+     * @param int $orgId Organization in which the feed must exist.
      * @return bool Returns true if an active feed was revoked.
      * @throws Exception
      */
-    public function revoke(int $feedId, int $orgId, int $userId): bool
+    public function revoke(int $feedId, int $userId, int $orgId): bool
     {
         $sql = 'UPDATE ' . TBL_CALENDAR_FEEDS . '
                    SET cfd_active = ?
                  WHERE cfd_id = ?
-                   AND cfd_org_id = ?
                    AND cfd_usr_id = ?
+                   AND cfd_org_id = ?
                    AND cfd_active = ?';
 
-        return $this->database->queryPrepared($sql, array(false, $feedId, $orgId, $userId, true))->rowCount() > 0;
+        return $this->database->queryPrepared($sql, array(false, $feedId, $userId, $orgId, true))->rowCount() > 0;
     }
 
     /**
      * Store the last usage of a feed, but at most once per hour.
+     * @param int $feedId Technical ID of the feed that was used.
      * @throws Exception
      */
     public function touchLastUsed(int $feedId): void
