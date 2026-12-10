@@ -85,8 +85,9 @@ try {
     $showCountGuests = true;
 
     // read information about the roles
-    $sql = 'SELECT rol_id, rol_name, rol_valid
+    $sql = 'SELECT rol_id, rol_name, rol_valid, dat_comment_privacy
           FROM ' . TBL_ROLES . '
+     LEFT JOIN ' . TBL_EVENTS . ' ON dat_rol_id = rol_id
          WHERE rol_uuid IN (' . Database::getQmForValues($roleUuidList) . ')';
     $rolesStatement = $gDb->queryPrepared($sql, $roleUuidList);
     $rolesData = $rolesStatement->fetchAll();
@@ -117,6 +118,18 @@ try {
             $hasRightViewFormerMembers = false;
         }
 
+        // if one of several roles is an event with private comments then hide the comments
+        // unless the current user is allowed to manage this event; a single event role is
+        // checked below (use a dedicated variable so $event stays unset for the multi-role checks)
+        if ($numberRoles > 1 && (bool)$role['dat_comment_privacy']) {
+            $eventOfRole = new Event($gDb);
+            $eventOfRole->readDataByRoleId($roleId);
+
+            if (!$eventOfRole->canManageEvent()) {
+                $showComment = false;
+            }
+        }
+
         $htmlSubHeadline .= ', ' . Language::translateIfTranslationStrId($role['rol_name']);
     }
 
@@ -138,9 +151,13 @@ try {
             // it's an event, so there is no need to show former members
             $hasRightViewFormerMembers = false;
 
-            $showComment = $event->getValue('dat_allow_comments');
+            $canManageEvent = $event->canManageEvent();
+            $showComment = (bool)$event->getValue('dat_allow_comments')
+                && (!(bool)$event->getValue('dat_comment_privacy') || $canManageEvent);
             $showCountGuests = $event->getValue('dat_additional_guests');
 
+            // the edit icon opens the participation form, which only allows administrators
+            // and leaders of the role to edit other users -> keep the check in sync
             if ($getMode === 'html' && ($gCurrentUser->isAdministrator() || $gCurrentUser->isLeaderOfRole($roleID))) {
                 $isAdministratorUserstatus = true;
             }

@@ -794,6 +794,7 @@ class ChangelogService {
             'dat_deadline' =>              'SYS_DEADLINE',
             'dat_max_members' =>           'SYS_MAX_PARTICIPANTS',
             'dat_allow_comments' =>        array('name' => 'SYS_ALLOW_USER_COMMENTS', 'type' => 'BOOL'),
+            'dat_comment_privacy' =>       array('name' => 'SYS_COMMENT_PRIVACY', 'type' => 'BOOL'),
             'dat_additional_guests' =>     array('name' => 'SYS_ALLOW_ADDITIONAL_GUESTS', 'type' => 'BOOL'),
             'dat_evr_id' =>                array('name' => 'SYS_RECURRENCE_RULE', 'type' => 'RECURRENCE_RULE'),
             'dat_recurrence_original_begin' => array('name' => 'SYS_RECURRENCE_ORIGINAL_BEGIN', 'type' => 'DATETIME'),

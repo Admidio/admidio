@@ -787,12 +787,12 @@ final class CoreTasks
             self::opt('parent', 'Parent organization.', 'ORG')
         ));
         self::task('organization:add', 'organizationAdd', 'Create a suborganization with native basic data and preferences.',
-            'organization:add --short-name=NAME --name=NAME --email=EMAIL [options]', 'ORGANIZATIONS', true, array(),
+            'organization:add --short-name=NAME --name=NAME --email=EMAIL [options] [--dry-run]', 'ORGANIZATIONS', true, array(),
             array_replace($orgAddOptions, array(
                 0 => self::opt('short-name', 'Organization short name.', 'NAME', true),
                 1 => self::opt('name', 'Organization long name.', 'NAME', true),
                 2 => self::opt('email', 'Administrator email address.', 'EMAIL', true)
-            )));
+            )), supportsDryRun: true);
         self::task('organization:update', 'organizationUpdate', 'Update organization properties.',
             'organization:update ORG [options]', 'ORGANIZATIONS', true,
             array(self::arg('org', 'Organization UUID, id or unique short name.')), $orgOptions);
@@ -3725,9 +3725,19 @@ final class CoreTasks
         return 0;
     }
 
+    /**
+     * Create an organization with its basic data. With --dry-run everything is created and then
+     * rolled back, so every check of the creation runs and nothing is kept.
+     *
+     * @param array<int,string> $arguments No arguments.
+     * @param array<string,mixed> $options The organization's properties, --parent, --share-members and --dry-run.
+     * @throws \Throwable
+     */
     public static function organizationAdd(array $arguments, array $options): int
     {
         global $gDb, $gCurrentOrgId, $gCurrentUserId, $gSettingsManager, $gCurrentOrganization;
+
+        $dryRun = CliApplication::optionBool($options, 'dry-run', false) === true;
 
         $shortName = CliApplication::optionString($options, 'short-name');
         $longName = CliApplication::optionString($options, 'name');
@@ -3794,11 +3804,20 @@ final class CoreTasks
                 $gCurrentOrganization->save();
             }
 
-            $gDb->endTransaction();
+            if ($dryRun) {
+                $gDb->rollback();
+            } else {
+                $gDb->endTransaction();
+            }
         } catch (\Throwable $exception) {
             Entity::setLoggingEnabled(true);
             $gDb->rollback();
             throw $exception;
+        }
+
+        if ($dryRun) {
+            CliApplication::writeSuccess('Dry run: organization ' . $shortName . ' can be created; nothing was saved.', $options);
+            return 0;
         }
 
         self::reloadAllSessions();
@@ -5544,7 +5563,7 @@ final class CoreTasks
 
     public static function listExport(array $arguments, array $options): int
     {
-        global $gCurrentOrganization, $gCurrentUser, $gL10n, $gSettingsManager;
+        global $gDb, $gCurrentOrganization, $gCurrentUser, $gL10n, $gSettingsManager;
 
         if ($gSettingsManager->getInt('groups_roles_export') === 0
             || ($gSettingsManager->getInt('groups_roles_export') === 2
@@ -5564,6 +5583,7 @@ final class CoreTasks
         $roleNames = array();
         $hasRightViewProfiles = true;
         $hasRightViewFormerMembers = true;
+        $hidePrivateComments = false;
 
         foreach ($roleReferences as $reference) {
             $role = self::resolveGroup($reference);
@@ -5580,6 +5600,17 @@ final class CoreTasks
             }
             if (!$gCurrentUser->hasRightViewFormerRolesMembers($roleId)) {
                 $hasRightViewFormerMembers = false;
+            }
+
+            // if one of the roles is an event with private comments then the current user may
+            // only see the comments if he is allowed to manage this event (same check as lists_show.php)
+            if ($role->getValue('cat_name_intern') === 'EVENTS') {
+                $eventOfRole = new Event($gDb);
+                $eventOfRole->readDataByRoleId($roleId);
+
+                if ((bool)$eventOfRole->getValue('dat_comment_privacy') && !$eventOfRole->canManageEvent()) {
+                    $hidePrivateComments = true;
+                }
             }
 
             $roleUuids[] = (string)$role->getValue('rol_uuid');
@@ -5609,6 +5640,17 @@ final class CoreTasks
 
         if (!$hasRightViewProfiles) {
             $list->setModeShowOnlyNames();
+        }
+
+        /*
+         * The export builds the list on its own, so the privacy check of lists_show.php has to
+         * remove the comment column before the list data is created. This must happen after
+         * setModeShowOnlyNames(): that mode reloads every column from the database through
+         * readColumns(), and mem_comment is on its names-only whitelist, so a column removed
+         * earlier would be added back again.
+         */
+        if ($hidePrivateComments) {
+            $list->removeColumn('mem_comment');
         }
 
         $listData = new ListData();
@@ -7429,9 +7471,18 @@ final class CoreTasks
         return 0;
     }
 
+    /**
+     * Lists the participants of an event with their guest count and registration comment.
+     * Requires the same rights as the participant column of the event list. The registration
+     * comment is only listed when the event has no comment privacy or the user may manage the event.
+     * @param array<int,string> $arguments Positional arguments; the first one is the UUID of the event.
+     * @param array<string,mixed> $options Command options, e.g. the output format.
+     * @return int Exit status of the command.
+     * @throws Exception SYS_NO_RIGHTS if the user may not see the event or its participants.
+     */
     public static function eventParticipants(array $arguments, array $options): int
     {
-        global $gDb;
+        global $gDb, $gCurrentUser;
 
         $event = self::resolveEvent(CliApplication::requireArgument($arguments, 0, 'event'));
         if (!$event->isVisible()) {
@@ -7441,6 +7492,18 @@ final class CoreTasks
             CliApplication::writeRows(array(), CliApplication::optionString($options, 'format', 'table'), $options);
             return 0;
         }
+
+        // the same rights the participant column of the event list requires
+        $eventRoleId = (int)$event->getValue('dat_rol_id');
+        if (!$gCurrentUser->hasRightViewRole($eventRoleId)
+            && !$gCurrentUser->isLeaderOfRole($eventRoleId)
+            && !$gCurrentUser->isAdministratorEvents()) {
+            throw new Exception('SYS_NO_RIGHTS');
+        }
+
+        // the comments of an event with comment privacy stay hidden from users who may not manage it
+        $canManageEvent = $event->canManageEvent();
+        $showComments = !(bool)$event->getValue('dat_comment_privacy') || $canManageEvent;
 
         /*
          * Participants::getParticipantsArray() answers the columns the participant list of the
@@ -7459,7 +7522,11 @@ final class CoreTasks
         $participants = new Participants($gDb, (int)$event->getValue('dat_rol_id'));
         $rows = array();
         foreach ($participants->getParticipantsArray() as $usrId => $participant) {
-            $participant['comment'] = (string)($additional[$usrId]['mem_comment'] ?? '');
+            if ($showComments) {
+                $participant['comment'] = (string)($additional[$usrId]['mem_comment'] ?? '');
+            } else {
+                $participant['comment'] = '';
+            }
             $participant['count_guests'] = (int)($additional[$usrId]['mem_count_guests'] ?? 0);
             $rows[] = $participant;
         }
@@ -11015,6 +11082,7 @@ final class CoreTasks
             self::opt('participation-role', 'Group allowed to participate.', 'GROUP', false, true),
             self::opt('participate-self', 'Assign the acting user as event leader.', 'BOOL'),
             self::opt('allow-comments', 'Allow participation comments.', 'BOOL'),
+            self::opt('comment-privacy', 'Only event managers may view participation comments.', 'BOOL'),
             self::opt('allow-guests', 'Allow additional guests.', 'BOOL'),
             self::opt('max-members', 'Maximum number of participants.', 'N'),
             self::opt('deadline', 'Participation deadline (YYYY-MM-DDTHH:MM), empty value clears it.', 'DATETIME'),
@@ -11056,6 +11124,7 @@ final class CoreTasks
             'deadline' => $event->getValue('dat_deadline', 'Y-m-d H:i:s'),
             'max_members' => (int)$event->getValue('dat_max_members'),
             'allow_comments' => (bool)$event->getValue('dat_allow_comments'),
+            'comment_privacy' => (bool)$event->getValue('dat_comment_privacy'),
             'additional_guests' => (bool)$event->getValue('dat_additional_guests')
         );
     }
@@ -11090,6 +11159,7 @@ final class CoreTasks
                 'adm_event_participation_right' => array(),
                 'event_current_user_assigned' => 1,
                 'dat_allow_comments' => 0,
+                'dat_comment_privacy' => 0,
                 'dat_additional_guests' => 0,
                 'dat_max_members' => 0,
                 'event_deadline' => '',
@@ -11145,6 +11215,7 @@ final class CoreTasks
                     $participationRoleId > 0 && $gCurrentUser->isLeaderOfRole($participationRoleId)
                 ),
                 'dat_allow_comments' => (int)(bool)$event->getValue('dat_allow_comments'),
+                'dat_comment_privacy' => (int)(bool)$event->getValue('dat_comment_privacy'),
                 'dat_additional_guests' => (int)(bool)$event->getValue('dat_additional_guests'),
                 'dat_max_members' => (int)$event->getValue('dat_max_members'),
                 'event_deadline' => $deadline === '' ? '' : substr($deadline, 0, 10),
@@ -11217,6 +11288,7 @@ final class CoreTasks
             'participation' => 'event_participation_possible',
             'participate-self' => 'event_current_user_assigned',
             'allow-comments' => 'dat_allow_comments',
+            'comment-privacy' => 'dat_comment_privacy',
             'allow-guests' => 'dat_additional_guests',
             'participants-visible' => 'event_right_list_view',
             'participants-mail' => 'event_right_send_mail'

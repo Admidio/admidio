@@ -175,8 +175,14 @@ final class UpdateStepsCode
         self::$db = $database;
     }
 
-    /** Convert default texts to IDs once, after legacy updates have used their old names. */
-    public static function updateStep51TranslateDefaultEntries(): void
+    /**
+     * The two helpers of the conversion of default texts to translation IDs: $findId returns the
+     * one ID among the given IDs whose text in any available language is the stored value, and
+     * $convert stores that ID in every matching row of a table.
+     *
+     * @return array{0: callable(string, array<int,string>, string): ?string, 1: callable(string, string, string, array<int,string>, string=, array<int,mixed>=): void}
+     */
+    private static function translationIdConverters(): array
     {
         $db = self::$db;
         $translations = array();
@@ -227,19 +233,75 @@ final class UpdateStepsCode
             }
         };
 
+        return array($findId, $convert);
+    }
+
+    /**
+     * Store the translation ID SYS_SYSTEM as login and last name of the system user, and the IDs of
+     * the conference room it created during the installation.
+     *
+     * The system user is the disabled account without creator whose login is "System" or one of
+     * its translations. It is usually, but not always, the first user: the demo data has the
+     * administrator as user 1. Rows that already hold the IDs are left alone.
+     *
+     * @param callable $findId The ID finder of translationIdConverters().
+     * @param callable $convert The row converter of translationIdConverters().
+     */
+    private static function convertSystemUserEntries(callable $findId, callable $convert): void
+    {
+        $users = self::$db->queryPrepared(
+            'SELECT usr_id, usr_login_name, usr_usr_id_create FROM ' . TBL_USERS . ' WHERE usr_valid = false ORDER BY usr_id'
+        )->fetchAll();
+        $systemId = null;
+        foreach ($users as $user) {
+            if (empty($user['usr_usr_id_create'])
+                && $findId((string) $user['usr_login_name'], array('SYS_SYSTEM'), 'usr_login_name') === 'SYS_SYSTEM') {
+                $systemId = (int) $user['usr_id'];
+                break;
+            }
+        }
+        if ($systemId === null) {
+            return;
+        }
+
+        $convert(TBL_USERS, 'usr_id', 'usr_login_name', array('SYS_SYSTEM'), 'usr_id = ?', array($systemId));
+        $convert(TBL_USER_DATA, 'usd_id', 'usd_value', array('SYS_SYSTEM'),
+            'usd_usr_id = ? AND usd_usf_id IN (SELECT usf_id FROM ' . TBL_USER_FIELDS . " WHERE usf_name_intern = 'LAST_NAME')", array($systemId));
+        $convert(TBL_ROOMS, 'room_id', 'room_name', array('INS_CONFERENCE_ROOM'), 'room_usr_id_create = ?', array($systemId));
+        $convert(TBL_ROOMS, 'room_id', 'room_description', array('INS_DESCRIPTION_CONFERENCE_ROOM'), 'room_usr_id_create = ?', array($systemId));
+    }
+
+    /**
+     * Repeat the conversion of the system user's entries for databases that ran
+     * updateStep51TranslateDefaultEntries() before it found the system user by more than its
+     * position: there the login stayed "System", and creating an organization failed because
+     * Organization::createBasicData() looks the system user up by SYS_SYSTEM.
+     *
+     * @throws \Throwable
+     */
+    public static function updateStep60ConvertSystemUserEntries(): void
+    {
+        [$findId, $convert] = self::translationIdConverters();
+
+        self::$db->startTransaction();
+        try {
+            self::convertSystemUserEntries($findId, $convert);
+            self::$db->endTransaction();
+        } catch (\Throwable $exception) {
+            self::$db->rollback();
+            throw $exception;
+        }
+    }
+
+    /** Convert default texts to IDs once, after legacy updates have used their old names. */
+    public static function updateStep51TranslateDefaultEntries(): void
+    {
+        $db = self::$db;
+        [$findId, $convert] = self::translationIdConverters();
+
         $db->startTransaction();
         try {
-            // The installer creates the disabled system account before any other user.
-            $systemUser = $db->queryPrepared('SELECT usr_id, usr_login_name, usr_valid, usr_usr_id_create FROM ' . TBL_USERS . ' ORDER BY usr_id')->fetch();
-            $systemId = null;
-            if ($systemUser && !$systemUser['usr_valid'] && empty($systemUser['usr_usr_id_create'])
-                && $findId((string) $systemUser['usr_login_name'], array('SYS_SYSTEM'), 'usr_login_name') === 'SYS_SYSTEM') {
-                $systemId = (int) $systemUser['usr_id'];
-                $convert(TBL_USERS, 'usr_id', 'usr_login_name', array('SYS_SYSTEM'), 'usr_id = ?', array($systemId));
-                $convert(TBL_USER_DATA, 'usd_id', 'usd_value', array('SYS_SYSTEM'),
-                    'usd_usr_id = ? AND usd_usf_id IN (SELECT usf_id FROM ' . TBL_USER_FIELDS . " WHERE usf_name_intern = 'LAST_NAME')", array($systemId));
-            }
-
+            self::convertSystemUserEntries($findId, $convert);
             $mails = Text::SYSTEM_MAIL_DEFAULTS;
             foreach ($mails as $name => $id) {
                 $convert(TBL_TEXTS, 'txt_id', 'txt_text', array($id), 'txt_name = ?', array($name));
@@ -253,10 +315,6 @@ final class UpdateStepsCode
             // Additional organizations' default lists belong to their administrator. Personal lists are excluded.
             $convert(TBL_LISTS, 'lst_id', 'lst_name', array('INS_ADDRESS_LIST', 'INS_PHONE_LIST', 'SYS_CONTACT_DETAILS', 'INS_MEMBERSHIP', 'SYS_PARTICIPANTS', 'SYS_CONTACTS'),
                 'lst_global = true');
-            if ($systemId !== null) {
-                $convert(TBL_ROOMS, 'room_id', 'room_name', array('INS_CONFERENCE_ROOM'), 'room_usr_id_create = ?', array($systemId));
-                $convert(TBL_ROOMS, 'room_id', 'room_description', array('INS_DESCRIPTION_CONFERENCE_ROOM'), 'room_usr_id_create = ?', array($systemId));
-            }
             $convert(TBL_CATEGORY_REPORT, 'crt_id', 'crt_name', array('SYS_GENERAL_ROLE_ASSIGNMENT'));
 
             $categories = array('COMMON' => 'SYS_COMMON', 'GROUPS' => 'INS_GROUPS', 'COURSES' => 'INS_COURSES',
@@ -399,9 +457,9 @@ final class UpdateStepsCode
     /**
      * This method will check if there are still plugins in the old adm_plugins folder. If yes, it will try to move
      * them to the new plugins' folder. If there are old overview plugins, it will try to delete them because they
-     * are no longer supported. If there are 3rd party plugins, it will try to move them to the new plugins folder
-     * and update the menu entries if necessary. If there are problems with the file system operations, it will set
-     * a cookie to show a warning after the update process.
+     * are no longer supported. If there are 3rd party plugins, it will try to move them to the new plugins folder.
+     * Their menu entries have already been changed by step 40 of update 5.1. If there are problems with the file
+     * system operations, it will set a cookie to show a warning after the update process.
      */
     public static function updateStep51CheckFor3rdPartyPlugins(): void
     {
@@ -446,9 +504,6 @@ final class UpdateStepsCode
                 $newPluginPath = ADMIDIO_PATH . FOLDER_PLUGINS . DIRECTORY_SEPARATOR . $folderName;
                 try {
                     FileSystemUtils::moveDirectory($oldPluginPath, $newPluginPath);
-                    // now we need to check if there is a menu entry for this plugin and if yes we need to update the path by replacing adm_plugins with plugins
-                    $sql = 'UPDATE ' . TBL_MENU . ' SET men_url = REPLACE(men_url, \'adm_plugins/' . $folderName . '\', \'' . DIRECTORY_SEPARATOR . FOLDER_PLUGINS . DIRECTORY_SEPARATOR . $folderName . '\') WHERE men_url LIKE \'%adm_plugins/' . $folderName . '%\' ';
-                    self::$db->queryPrepared($sql);
                     $gInfo3rdPartyPlugins = true;
                 } catch (Exception|PDOException|RuntimeException|UnexpectedValueException) {
                     // no rights to move the old folder, then continue the update process

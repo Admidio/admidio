@@ -238,7 +238,7 @@
   <string name="SYS_ALLOW_ADDITIONAL_GUESTS">Participants can register anonymous guests</string>
   <string name="SYS_ALLOW_ADDITIONAL_GUESTS_DESC">Participants can add extra seats to their registration. These seats count toward the maximum number of participants and reduce the remaining availability. This is useful when participants bring guests and need more than one seat.</string>
   <string name="SYS_ALLOW_USER_COMMENTS">Allow registration comments</string>
-  <string name="SYS_ALLOW_USER_COMMENTS_DESC">Participants can add comments to their registration. These comments are visible in the participant list.</string>
+  <string name="SYS_ALLOW_USER_COMMENTS_DESC">Participants can add comments to their registration. These comments are visible in the participant list, unless comment privacy restricts them to the users who manage this event.</string>
   <string name="SYS_ALL_CONTACTS">All contacts</string>
   <string name="SYS_ALL_DAY">All day</string>
   <string name="SYS_ALL_MEMBERS">All members</string>
@@ -406,6 +406,8 @@
   <string name="SYS_COMMAND_LINE_UNKNOWN_ACCOUNT">Unknown account</string>
   <string name="SYS_COMMA_SEPARATED_FILE">Comma-separated file (*.csv)</string>
   <string name="SYS_COMMENT">Comment</string>
+  <string name="SYS_COMMENT_PRIVACY">Comment privacy</string>
+  <string name="SYS_COMMENT_PRIVACY_DESC">If enabled, only the users who manage this event can see the registration comments.</string>
   <string name="SYS_COMMON">General</string>
   <string name="SYS_COMMUNICATION">Communication</string>
   <string name="SYS_COMPACT">Compact</string>
@@ -2279,6 +2281,7 @@
   <string name="SYS_SYSTEM_MAIL_TEXTS_DESC">Customize the text of each system notification here. Each notification has two sections, identified by #subject# and #content#. Enter the subject and message text after the corresponding marker. Leave the text field empty to disable a notification.\n\nYou can use the following placeholders in each email. They are replaced with the corresponding values when the email is sent.</string>
   <string name="SYS_SYSTEM_MAIL_USE_DEFAULT">Use system default</string>
   <string name="SYS_SYSTEM_MAIL_USE_DEFAULT_DESC">When enabled, the current system template is used and cannot be edited. Disable this switch to edit your own text. Enable it again to restore the system default. Your own text is retained and restored when you disable the switch again.</string>
+  <string name="SYS_SYSTEM_USER_MISSING">The system user of this installation was not found, so no organization can be created. Run the database update to repair it.</string>
   <string name="SYS_TAB">Tab</string>
   <string name="SYS_TABLE">Table</string>
   <string name="SYS_TEMPLATE">Template</string>

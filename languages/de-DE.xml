@@ -239,7 +239,7 @@
   <string name="SYS_ALLOW_ADDITIONAL_GUESTS">Teilnehmende können anonyme Gäste anmelden</string>
   <string name="SYS_ALLOW_ADDITIONAL_GUESTS_DESC">Teilnehmende können zu ihrer Anmeldung weitere zusätzliche Plätze belegen. Diese werden dann von der maximalen Anzahl an Teilnehmenden abgezogen und die übrigen freien Plätze werden dadurch reduziert. Dies ist z. B. sinnvoll, wenn eine teilnehmende Person weitere Gäste mitbringen kann und dadurch eine Gesamtanzahl von freien Plätzen benötigt.</string>
   <string name="SYS_ALLOW_USER_COMMENTS">Kommentare zur Anmeldung erlauben</string>
-  <string name="SYS_ALLOW_USER_COMMENTS_DESC">Teilnehmende können ihre Teilnahme kommentieren. Die Kommentare können über die Liste der Teilnehmenden eingesehen werden</string>
+  <string name="SYS_ALLOW_USER_COMMENTS_DESC">Teilnehmende können ihre Teilnahme kommentieren. Die Kommentare können über die Liste der Teilnehmenden eingesehen werden, sofern sie nicht durch die Kommentar-Privatsphäre auf die Benutzer beschränkt werden, die diese Veranstaltung verwalten</string>
   <string name="SYS_ALL_CONTACTS">Alle Kontakte</string>
   <string name="SYS_ALL_DAY">Ganztägig</string>
   <string name="SYS_ALL_MEMBERS">Alle Mitglieder</string>
@@ -403,6 +403,8 @@
   <string name="SYS_COMMAND_LINE_UNKNOWN_ACCOUNT">Unbekanntes Konto</string>
   <string name="SYS_COMMA_SEPARATED_FILE">Kommagetrennte Datei (*.csv)</string>
   <string name="SYS_COMMENT">Kommentar</string>
+  <string name="SYS_COMMENT_PRIVACY">Kommentar-Privatsphäre</string>
+  <string name="SYS_COMMENT_PRIVACY_DESC">Wenn aktiviert, können nur die Benutzer, die diese Veranstaltung verwalten, die Anmeldekommentare sehen.</string>
   <string name="SYS_COMMON">Allgemein</string>
   <string name="SYS_COMMUNICATION">Kommunikation</string>
   <string name="SYS_COMPACT">Kompakt</string>
@@ -2225,6 +2227,7 @@
   <string name="SYS_SYSTEM_MAIL_TEXTS_DESC">Hier können die Texte aller Systembenachrichtigungen angepasst werden. Die Texte sind in zwei Teile unterteilt (Betreff und Inhalt) und werden durch #subject# und #content# gekennzeichnet. Der Inhalt für jeden Abschnitt folgt. Wenn Sie keine dieser Benachrichtigungen senden möchten, lassen Sie das Textfeld leer.\n\nIn jeder Mail können die folgenden Platzhalter verwendet werden. Sie werden zur Laufzeit durch den entsprechenden Inhalt ersetzt.</string>
   <string name="SYS_SYSTEM_MAIL_USE_DEFAULT">Systemstandard verwenden</string>
   <string name="SYS_SYSTEM_MAIL_USE_DEFAULT_DESC">Wenn aktiviert, wird die aktuelle Systemvorlage verwendet und kann nicht bearbeitet werden. Deaktivieren Sie den Schalter, um Ihren eigenen Text zu bearbeiten. Aktivieren Sie ihn erneut, um zum Systemstandard zurückzukehren. Ihr eigener Text bleibt erhalten und wird beim erneuten Deaktivieren wiederhergestellt.</string>
+  <string name="SYS_SYSTEM_USER_MISSING">Der Systembenutzer dieser Installation wurde nicht gefunden, daher kann keine Organisation angelegt werden. Führen Sie das Datenbank-Update aus, um ihn zu reparieren.</string>
   <string name="SYS_TAB">Tabulator</string>
   <string name="SYS_TABLE">Tabelle</string>
   <string name="SYS_TEMPLATE">Template</string>
