@@ -247,6 +247,20 @@ try {
             } else {
                 $folder = new Folder($gDb);
                 $folder->readDataByUuid($getFolderUUID);
+
+                // Moving a folder adopts the role rights of the destination folder for the moved folder
+                // and all its subfolders. Therefore, the user must also have the upload right on the
+                // folder that currently contains the moved folder. Otherwise, a user with upload rights
+                // only on the moved folder could move it and grant their roles access to subfolders that
+                // are restricted to other roles.
+                $parentFolderId = (int)$folder->getValue('fol_fol_id_parent');
+                if ($parentFolderId > 0) {
+                    $parentFolder = new Folder($gDb, $parentFolderId);
+                    if (!$parentFolder->hasUploadRight()) {
+                        throw new Exception('SYS_NO_RIGHTS');
+                    }
+                }
+
                 $folder->moveToFolder($formValues['adm_destination_folder_uuid']);
             }
 
