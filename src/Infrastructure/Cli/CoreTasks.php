@@ -82,6 +82,7 @@ use Admidio\SSO\Service\KeyService;
 use Admidio\SSO\Service\SAMLMetadataRefreshService;
 use Admidio\SSO\Service\OIDCService;
 use Admidio\SSO\Service\SAMLService;
+use Admidio\UI\Theme\ThemeTemplateGuard;
 use Admidio\Users\Entity\User;
 use Admidio\Users\Entity\UserRegistration;
 use Admidio\Users\Entity\UserRelation;
@@ -675,6 +676,10 @@ final class CoreTasks
         self::task('htaccess:disable', 'htaccessDisable', 'Remove the Admidio .htaccess protection file.',
             'htaccess:disable [--yes]', 'PREFERENCES', true, array(),
             array(self::opt('yes', 'Confirm removal of protection.', '', false, false, true)));
+        self::task('theme:check', 'themeCheck',
+            'Compile the templates of the custom themes the organizations use. Templates that do not work with this version are replaced by the templates of the fallback theme. Exits with 3 if any template is broken.',
+            'theme:check [--format=table|json|json-api|csv|md|dokuwiki]', 'PREFERENCES', true, array(),
+            array(self::opt('format', 'Output format.', 'FORMAT', false, false, false, array('table', 'json', 'json-api', 'csv', 'md', 'dokuwiki'))));
         self::task('maintenance:repair-categories', 'repairCategories', 'Run the native category repair operation.',
             'maintenance:repair-categories [--yes]', 'CORE', true, array(),
             array(self::opt('yes', 'Confirm the repair.', '', false, false, true)));
@@ -3344,6 +3349,38 @@ final class CoreTasks
         );
 
         return $protected ? CliApplication::EXIT_SUCCESS : CliApplication::EXIT_STATE_NOT_OK;
+    }
+
+    /**
+     * Check the templates of the custom themes the organizations use and list those that do not
+     * work with this version of Admidio, see ThemeTemplateGuard::checkThemesInUse().
+     * @param array<int,string> $arguments The arguments of the command; it has none.
+     * @param array<string,mixed> $options The options of the command, of which only --format is used.
+     * @return int Returns EXIT_SUCCESS if all templates work, otherwise EXIT_STATE_NOT_OK.
+     * @throws Exception
+     */
+    public static function themeCheck(array $arguments, array $options): int
+    {
+        $rows = array();
+        foreach (ThemeTemplateGuard::checkThemesInUse() as $theme => $templates) {
+            foreach ($templates as $template => $result) {
+                $rows[] = array(
+                    'theme' => $theme,
+                    'template' => $template,
+                    'replaced' => $result['replaced'] ? 'yes' : 'no',
+                    'error' => $result['error']
+                );
+            }
+        }
+
+        $format = CliApplication::optionString($options, 'format', 'table');
+        if ($rows === array() && $format === 'table') {
+            CliApplication::writeSuccess('All templates of the custom themes work with this version.', $options);
+        } else {
+            CliApplication::writeRows($rows, $format, $options);
+        }
+
+        return $rows === array() ? CliApplication::EXIT_SUCCESS : CliApplication::EXIT_STATE_NOT_OK;
     }
 
     public static function htaccessEnable(array $arguments, array $options): int
