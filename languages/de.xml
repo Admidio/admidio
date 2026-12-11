@@ -2232,6 +2232,7 @@
   <string name="SYS_TABLE">Tabelle</string>
   <string name="SYS_TEMPLATE">Template</string>
   <string name="SYS_TEMPLATE_DESC">Lege die Vorlage fest, die bei der Erstellung der E-Card vorausgewählt wird. (Standard: Postkarte)</string>
+  <string name="SYS_TEMPLATE_ERROR">Diese Seite kann wegen eines Fehlers in einer Vorlage nicht angezeigt werden.</string>
   <string name="SYS_TEMPLATE_FOLDER_OPEN">Template-Ordner konnte nicht geöffnet/gelesen werden.</string>
   <string name="SYS_TENANT_ID_NOT_INITIALIZED">Die Installations-ID wurde noch nicht initialisiert.</string>
   <string name="SYS_TEST_MAIL">Testmail</string>
@@ -2251,6 +2252,7 @@
   <string name="SYS_TFA_SETUP_INSTRUCTIONS_STEP_3">Bestätigen: Sende den Code, um die Einrichtung abzuschließen.</string>
   <string name="SYS_TFA_SETUP_SUCCESSFUL">Zwei-Faktor-Authentifizierung erfolgreich eingerichtet.</string>
   <string name="SYS_TFA_TOTP_CODE_MISSING">Du hast die Zwei-Faktor-Authentifizierung für dein Konto aktiviert. Bitte gib den Authentifizierungscode aus deiner Authenticator-App ein.</string>
+  <string name="SYS_THEME_TEMPLATE_INCOMPATIBLE">Diese Seite kann nicht angezeigt werden, weil die Vorlage #VAR1_BOLD# des Themes #VAR2_BOLD# nicht mit dieser Admidio-Version funktioniert. Ein Administrator muss diese Datei im Ordner themes/#VAR2#/templates anpassen oder entfernen oder in den Einstellungen ein anderes Theme auswählen.</string>
   <string name="SYS_THUMBNAILS_PER_PAGE">Vorschaubilder pro Seite</string>
   <string name="SYS_THUMBNAILS_PER_PAGE_DESC">Mit dieser Option legst du fest, wie viele Miniaturvorschauen auf jeder Seite angezeigt werden sollen. Wenn es mehr Bilder in diesem Album gibt, wird automatisch eine Seitennavigation hinzugefügt. (Standard: #VAR1#)</string>
   <string name="SYS_THUMBNAIL_SCALING">Skalierung Vorschaubild</string>
