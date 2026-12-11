@@ -2303,6 +2303,13 @@
   <string name="SYS_TFA_SETUP_INSTRUCTIONS_STEP_3">Confirm: Submit the code to complete the setup.</string>
   <string name="SYS_TFA_SETUP_SUCCESSFUL">Two-factor authentication was set up successfully.</string>
   <string name="SYS_TFA_TOTP_CODE_MISSING">You have enabled two-factor authentication for your account. Please enter the code from your authenticator app.</string>
+  <string name="SYS_THEME_CHECK">Check theme</string>
+  <string name="SYS_THEME_CHECK_DESC">Checks whether all templates of the theme work with this version of Admidio. Templates that do not work are replaced by the templates of the fallback theme until they are adapted. The check also runs after every update and when the preferences of the design are saved.</string>
+  <string name="SYS_THEME_CHECK_IN_PREFERENCES">Check the theme in the preferences</string>
+  <string name="SYS_THEME_NOT_CHECKED">The templates of the theme #VAR1_BOLD# have not been checked yet.</string>
+  <string name="SYS_THEME_TEMPLATES_NOT_REPLACED">The following templates of the theme #VAR1_BOLD# do not work with this version of Admidio and cannot be replaced, because the fallback theme has no template with the same name. Pages that use them fail until they are adapted:</string>
+  <string name="SYS_THEME_TEMPLATES_OK">All templates of the theme #VAR1_BOLD# work with this version of Admidio.</string>
+  <string name="SYS_THEME_TEMPLATES_REPLACED">The following templates of the theme #VAR1_BOLD# do not work with this version of Admidio. Until they are adapted, the templates of the fallback theme are used instead:</string>
   <string name="SYS_THEME_TEMPLATE_INCOMPATIBLE">This page cannot be displayed because the template #VAR1_BOLD# of the theme #VAR2_BOLD# does not work with this version of Admidio. An administrator must update or remove this file in the folder themes/#VAR2#/templates or select another theme in the preferences.</string>
   <string name="SYS_THUMBNAILS_PER_PAGE">Thumbnails per page</string>
   <string name="SYS_THUMBNAILS_PER_PAGE_DESC">The number of thumbnail previews displayed on each page. If the album contains more images, page navigation is added automatically. (Default: #VAR1#)</string>

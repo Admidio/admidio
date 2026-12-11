@@ -21,6 +21,7 @@ use Admidio\Preferences\Service\PreferenceDefinitions;
 use Admidio\Preferences\Service\PreferencesService;
 use Admidio\SSO\Service\KeyService;
 use Admidio\SSO\Service\OIDCService;
+use Admidio\UI\Theme\ThemeTemplateGuard;
 
 use Admidio\Infrastructure\Plugins\PluginPages;
 use Admidio\Infrastructure\Plugins\PluginPanel;
@@ -1045,6 +1046,22 @@ class PreferencesPresenter extends PagePresenter
             $themes,
             self::preferenceSelectOptions('theme_fallback', array('defaultValue' => $formValues['theme_fallback'], 'arrayKeyIsNotValue' => true, 'helpTextId' => 'ORG_ADMIDIO_THEME_FALLBACK_DESC'))
         );
+        // a custom theme: the result of the last check of its templates and the button for a new check
+        if ($formValues['theme'] !== $formValues['theme_fallback']) {
+            $status = self::brokenThemeTemplatesHtml($formValues['theme'], $formValues['theme_fallback']);
+            if ($status === '') {
+                $status = '<p>' . $gL10n->get(ThemeTemplateGuard::getCheckTime($formValues['theme']) === '' ? 'SYS_THEME_NOT_CHECKED' : 'SYS_THEME_TEMPLATES_OK',
+                    array(SecurityUtils::encodeHTML($formValues['theme']))) . '</p>';
+            }
+            $formDesign->addCustomContent(
+                'theme_check',
+                $gL10n->get('SYS_THEME_CHECK'),
+                $status . '<a class="btn btn-secondary admidio-send-csrf-token" id="adm_theme_check" href="javascript:void(0);" data-url="'
+                    . SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/preferences.php', array('mode' => 'theme_check'))
+                    . '" data-csrf-token="' . $gCurrentSession->getCsrfToken() . '"><i class="bi bi-check2-circle"></i>' . $gL10n->get('SYS_THEME_CHECK') . '</a>',
+                array('helpTextId' => 'SYS_THEME_CHECK_DESC')
+            );
+        }
         $formDesign->addInput(
             'theme_color_primary',
             $gL10n->get('SYS_COLOR_PRIMARY'),

@@ -8,6 +8,8 @@ use Admidio\Infrastructure\Utils\SecurityUtils;
 use Admidio\Menu\ValueObject\MenuNode;
 use Admidio\Preferences\Service\PreferencesService;
 use Admidio\UI\Component\PageExtensions;
+use Admidio\UI\Theme\ThemeSmarty;
+use Admidio\UI\Theme\ThemeTemplateGuard;
 use Smarty\Smarty;
 
 /**
@@ -442,13 +444,14 @@ class PagePresenter
     /**
      * Create an object of the template engine Smarty. This object uses the template folder of the
      * current theme. All cacheable and compilable files will be stored in the templates folder
-     * of **adm_my_files**.
+     * of **adm_my_files**. With a custom theme, a template of the theme that does not work with this
+     * version of Admidio is replaced by the template of the fallback theme (see ThemeSmarty).
      * @return Smarty Returns the initialized Smarty object.
      * @throws Exception
      */
     public static function createSmartyObject(): Smarty
     {
-        $smartyObject = new Smarty();
+        $smartyObject = new ThemeSmarty();
 
         try {
             // initialize php template engine smarty
@@ -457,6 +460,9 @@ class PagePresenter
             }
             if (defined('THEME_FALLBACK_PATH')) {
                 $smartyObject->addTemplateDir(THEME_FALLBACK_PATH . '/templates/');
+            }
+            if (self::hasCustomTheme()) {
+                $smartyObject->enableThemeFallback(basename(THEME_PATH), THEME_PATH . '/templates/', THEME_FALLBACK_PATH . '/templates/');
             }
 
             $smartyObject->setCacheDir(ADMIDIO_PATH . FOLDER_DATA . '/templates/cache/');
@@ -723,7 +729,7 @@ class PagePresenter
         $hasFrame = !$this->modeInline && !$gLayoutReduced;
         $this->smarty->assign('headerItems', $hasFrame ? PageExtensions::getHeaderItems($this) : array());
         $this->smarty->assign('userMenuItems', $hasFrame && $gValidLogin ? PageExtensions::getUserMenuItems($this) : array());
-        $this->smarty->assign('pageNotices', $hasFrame ? PageExtensions::getNotices($this) : array());
+        $this->smarty->assign('pageNotices', $hasFrame ? array_merge(self::getThemeNotices(), PageExtensions::getNotices($this)) : array());
 
         $this->smarty->assign('id', $this->id);
         $this->smarty->assign('title', $this->title);
@@ -776,6 +782,71 @@ class PagePresenter
         } catch (\Exception $e) {
             echo $e->getMessage();
         }
+    }
+
+    /**
+     * Whether the current theme is a custom theme, that is, a theme with another theme as its
+     * fallback theme.
+     * @return bool Returns true if the theme and the fallback theme differ.
+     */
+    private static function hasCustomTheme(): bool
+    {
+        return defined('THEME_PATH') && defined('THEME_FALLBACK_PATH') && realpath(THEME_PATH) !== realpath(THEME_FALLBACK_PATH);
+    }
+
+    /**
+     * The notice that tells an administrator which templates of the current theme do not work with
+     * this version of Admidio. Nobody else can do anything about them, so everybody else gets nothing.
+     * @return array<int,array{id: string, html: string, type: string}> Returns the notice in the format of PageExtensions, or an empty list.
+     * @throws Exception
+     */
+    private static function getThemeNotices(): array
+    {
+        global $gCurrentUser, $gValidLogin, $gSettingsManager, $gL10n;
+
+        if (!$gValidLogin || !isset($gCurrentUser) || !$gCurrentUser->isAdministrator() || !self::hasCustomTheme()) {
+            return array();
+        }
+
+        $html = self::brokenThemeTemplatesHtml($gSettingsManager->getString('theme'), $gSettingsManager->getString('theme_fallback'));
+        if ($html === '') {
+            return array();
+        }
+
+        return array(array(
+            'id' => 'theme_templates',
+            'type' => 'warning',
+            'html' => $html . '<a href="' . SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/preferences.php', array('panel' => 'design'))
+                . '">' . $gL10n->get('SYS_THEME_CHECK_IN_PREFERENCES') . '</a>'
+        ));
+    }
+
+    /**
+     * The HTML that lists the templates of a theme that do not work with this version of Admidio:
+     * those the fallback theme replaces and those it cannot replace.
+     * @param string $theme The name of the theme.
+     * @param string $fallbackTheme The name of the fallback theme.
+     * @return string Returns the HTML, or an empty string if no template of the theme is broken.
+     * @throws Exception
+     */
+    public static function brokenThemeTemplatesHtml(string $theme, string $fallbackTheme): string
+    {
+        global $gL10n;
+
+        $lists = array('SYS_THEME_TEMPLATES_REPLACED' => array(), 'SYS_THEME_TEMPLATES_NOT_REPLACED' => array());
+        foreach (ThemeTemplateGuard::getBrokenTemplates($theme, $fallbackTheme) as $template => $entry) {
+            $lists[$entry['replaced'] ? 'SYS_THEME_TEMPLATES_REPLACED' : 'SYS_THEME_TEMPLATES_NOT_REPLACED'][]
+                = '<li><code>' . SecurityUtils::encodeHTML($template) . '</code>: <small>' . SecurityUtils::encodeHTML($entry['error']) . '</small></li>';
+        }
+
+        $html = '';
+        foreach ($lists as $text => $items) {
+            if ($items !== array()) {
+                $html .= '<p class="mb-1">' . $gL10n->get($text, array(SecurityUtils::encodeHTML($theme))) . '</p><ul>' . implode('', $items) . '</ul>';
+            }
+        }
+
+        return $html;
     }
 
     /**
