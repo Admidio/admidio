@@ -488,6 +488,7 @@
   <string name="SYS_CORE_UPDATE_CHECK_SPACE_MISSING">Das Update benötigt etwa #VAR1# MB freien Speicherplatz, frei sind aber nur #VAR2# MB.</string>
   <string name="SYS_CORE_UPDATE_CHECK_SPACE_UNKNOWN">Der freie Speicherplatz konnte nicht ermittelt werden. Das Update benötigt etwa #VAR1# MB.</string>
   <string name="SYS_CORE_UPDATE_CHECK_SYMLINK">Diese Pfade sind symbolische Links und können nicht ersetzt werden: #VAR1#</string>
+  <string name="SYS_CORE_UPDATE_CHECK_THEME_TEMPLATES">Folgende Vorlagen Ihrer eigenen Themes ersetzen Standardvorlagen, die dieses Update ändert, hinzufügt oder entfernt. Prüfen Sie sie nach dem Update und passen Sie sie an die neue Version an, sonst können die Seiten, die sie verwenden, fehlschlagen:</string>
   <string name="SYS_CORE_UPDATE_CHECK_VERSION">Update von Version #VAR1# auf #VAR2#.</string>
   <string name="SYS_CORE_UPDATE_CHECK_WITHOUT_UPDATER">Diese Version enthält das automatische Update nicht. Der installierte Updater installiert ihre Dateien und bleibt erhalten; danach aktualisieren Sie die Datenbank selbst mit install/update.php. Danach kann das Update nicht mehr rückgängig gemacht werden.</string>
   <string name="SYS_CORE_UPDATE_CHECK_WRITABLE">Alle Dateien von Admidio können ersetzt werden.</string>

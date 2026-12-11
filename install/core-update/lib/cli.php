@@ -462,14 +462,19 @@ function commandPlanReport(array $ctx, array $state): string
 }
 
 /**
- * @param array<int,array{check: string, status: string, text: string, params: array<int,string>}> $checks
- * @param array{language: string, texts: array<string,string>} $texts
+ * The result of the checks, one line each; the items of a check, such as the files it names,
+ * follow on their own lines.
+ * @param array<int,array{check: string, status: string, text: string, params: array<int,string>, items?: array<int,string>}> $checks The checks to show.
+ * @param array{language: string, texts: array<string,string>} $texts The texts of the updater's language.
  */
 function commandChecks(array $checks, array $texts): string
 {
     $lines = array();
     foreach ($checks as $check) {
         $lines[] = sprintf('  %-8s%-4s%s', $check['status'], $check['check'], text($texts, $check['text'], $check['params']));
+        foreach ($check['items'] ?? array() as $item) {
+            $lines[] = '              - ' . $item;
+        }
     }
 
     return implode(PHP_EOL, $lines);
