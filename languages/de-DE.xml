@@ -539,7 +539,7 @@
   <string name="SYS_CORE_UPDATE_LOGIN_NAME">Benutzername</string>
   <string name="SYS_CORE_UPDATE_LOGIN_OUTDATED_PASSWORD">Ihr Passwort ist in einem veralteten Format gespeichert. Melden Sie sich einmal bei Admidio an, um es umzuwandeln, und versuchen Sie es dann erneut.</string>
   <string name="SYS_CORE_UPDATE_LOG_FILE">Das Protokoll dieses Updates liegt in #VAR1#.</string>
-  <string name="SYS_CORE_UPDATE_MAINTENANCE_ACTIVE">Der Wartungsmodus ist aktiv. Besucher sehen eine Wartungsseite, bis das Update abgeschlossen ist.</string>
+  <string name="SYS_CORE_UPDATE_MAINTENANCE_ACTIVE">Der Wartungsmodus ist aktiv. Gäste sehen eine Wartungsseite, bis das Update abgeschlossen ist.</string>
   <string name="SYS_CORE_UPDATE_MAINTENANCE_MESSAGE">Admidio wird gerade aktualisiert. Bitte versuchen Sie es in ein paar Minuten erneut.</string>
   <string name="SYS_CORE_UPDATE_MAINTENANCE_OTHER">Admidio ist bereits wegen einer anderen Aufgabe im Wartungsmodus. Warten Sie, bis sie abgeschlossen ist, und versuchen Sie es dann erneut.</string>
   <string name="SYS_CORE_UPDATE_MANAGE_BACKUPS">Sicherungen herunterladen oder löschen</string>
@@ -581,7 +581,7 @@
   <string name="SYS_CORE_UPDATE_RESTORE_VERSION">Version #VAR1# wiederherstellen</string>
   <string name="SYS_CORE_UPDATE_RESTORE_VERSION_DESC">Empfohlen. Stellt zuerst die Datenbank aus der Sicherung vor dem Update und dann die Dateien der Version #VAR1# wieder her. Admidio funktioniert danach genau wie vor dem Update, und Sie können das Update später erneut installieren, zum Beispiel sobald eine korrigierte Version verfügbar ist.</string>
   <string name="SYS_CORE_UPDATE_RESTORING_DATABASE">Die Datenbank wird wiederhergestellt ...</string>
-  <string name="SYS_CORE_UPDATE_REVIEW_DESC">Die Version #VAR1# wird durch die Version #VAR2# ersetzt. Während des Updates ist Admidio im Wartungsmodus und Besucher sehen eine Wartungsseite. Das Update bewahrt zuerst eine Kopie jeder Datei auf, die es ersetzt oder entfernt, damit die bisherige Version wiederhergestellt werden kann, falls etwas schiefgeht.</string>
+  <string name="SYS_CORE_UPDATE_REVIEW_DESC">Die Version #VAR1# wird durch die Version #VAR2# ersetzt. Während des Updates ist Admidio im Wartungsmodus und Gäste sehen eine Wartungsseite. Das Update bewahrt zuerst eine Kopie jeder Datei auf, die es ersetzt oder entfernt, damit die bisherige Version wiederhergestellt werden kann, falls etwas schiefgeht.</string>
   <string name="SYS_CORE_UPDATE_REVIEW_DETAILS">Details der Änderungen</string>
   <string name="SYS_CORE_UPDATE_REVIEW_TITLE">Bereit für das Update auf Version #VAR1#</string>
   <string name="SYS_CORE_UPDATE_ROLLBACK_REQUIRED">Es ist nichts verloren: Das Update hat alle bisherigen Dateien aufbewahrt, und die Datenbank wurde noch nicht verändert. Bis Sie das Update fortsetzen oder die Version #VAR1# wiederherstellen, bleibt Admidio im Wartungsmodus.</string>
@@ -1927,7 +1927,7 @@
   <string name="SYS_SMTP_USER">SMTP-Anmeldename</string>
   <string name="SYS_SMTP_USER_DESC">Der Anmeldename, der bei der SMTP-Authentifizierung verwendet wird.</string>
   <string name="SYS_SOCIAL_NETWORKS">Soziale Netzwerke</string>
-  <string name="SYS_SOCIAL_NETWORK_FIELD_URL_DESC">Möchten Sie einen Link zu Ihrem Profil in diesem sozialen Netzwerk setzen? Ihr Anmeldename ist erforderlich. Melden Sie sich bei Ihrem Konto des sozialen Netzwerks an und gehen Sie zu Ihrem Profil. Kopieren Sie nun die URL in dieses Feld und speichern Sie Ihr Profil hier. Besucher Ihres Profils können nun direkt Ihr Profil des sozialen Netzwerks öffnen.</string>
+  <string name="SYS_SOCIAL_NETWORK_FIELD_URL_DESC">Möchten Sie einen Link zu Ihrem Profil in diesem sozialen Netzwerk setzen? Ihr Anmeldename ist erforderlich. Melden Sie sich bei Ihrem Konto des sozialen Netzwerks an und gehen Sie zu Ihrem Profil. Kopieren Sie nun die URL in dieses Feld und speichern Sie Ihr Profil hier. Gäste Ihres Profils können nun direkt Ihr Profil des sozialen Netzwerks öffnen.</string>
   <string name="SYS_SON">Sohn</string>
   <string name="SYS_SPOUSE">Ehepartner/-in</string>
   <string name="SYS_SSO">Single-Sign-On</string>
@@ -2395,7 +2395,7 @@
   <string name="SYS_RESERVATION_APPROVAL_DESC">Legt fest, ob Reservierungsanfragen automatisch freigegeben werden oder erst durch einen Administrator geprüft werden müssen. (Voreinstellung: manuell)</string>
   <string name="SYS_AUTOMATIC_APPROVAL">Automatische Freigabe</string>
   <string name="SYS_RESERVATION_REQUESTERS">Wer darf Reservierungen anfragen?</string>
-  <string name="SYS_RESERVATION_REQUESTERS_DESC">Legt fest, ob alle Besucher, nur angemeldete Benutzer oder Benutzer bestimmter Rollen Reservierungsanfragen stellen dürfen. (Voreinstellung: nur angemeldete Benutzer)</string>
+  <string name="SYS_RESERVATION_REQUESTERS_DESC">Legt fest, ob alle (Gäste und angemeldete Benutzer), nur angemeldete Benutzer oder Benutzer bestimmter Rollen Reservierungsanfragen stellen dürfen. (Voreinstellung: nur angemeldete Benutzer)</string>
   <string name="SYS_RESERVATION_REQUESTER_ROLES">Rollen mit Anfragerecht</string>
   <string name="SYS_RESERVATION_REQUESTER_ROLES_DESC">Wähle die Rollen aus, deren Mitglieder Reservierungsanfragen stellen dürfen. Diese Einstellung wird nur verwendet, wenn bei „Wer darf Reservierungen anfragen?“ die Option „Rollen“ gewählt wurde.</string>
   <string name="SYS_RESERVATION_NOTIFICATIONS_ENABLED">E-Mail-Benachrichtigungen für Reservierungen aktivieren</string>

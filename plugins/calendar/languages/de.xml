@@ -12,8 +12,8 @@
     <string name="PLG_CALENDAR_PREFERENCES_ROLES_VIEW_PLUGIN_DESC">Auswahl der Rollen, die den Inhalt dieses Plugins sehen dürfen. Ohne Mitgliedschaft in einer ausgewählten Rolle wird nur die Anzahl der Termine und Geburtstage angezeigt. (Standard: alle Rollen)</string>
     <string name="PLG_CALENDAR_PREFERENCES_SHOW_BIRTHDAYS">Geburtstage anzeigen</string>
     <string name="PLG_CALENDAR_PREFERENCES_SHOW_BIRTHDAYS_DESC">Bei aktivierter Einstellung werden die Geburtstage der Mitglieder im Kalender angezeigt. (Standard: aktiviert)</string>
-    <string name="PLG_CALENDAR_PREFERENCES_SHOW_BIRTHDAYS_TO_GUESTS">Geburtstage für Besucher anzeigen</string>
-    <string name="PLG_CALENDAR_PREFERENCES_SHOW_BIRTHDAYS_TO_GUESTS_DESC">Bei aktivierter Einstellung werden Besuchern die Geburtstage der Mitglieder angezeigt. (Standard: deaktiviert)</string>
+    <string name="PLG_CALENDAR_PREFERENCES_SHOW_BIRTHDAYS_TO_GUESTS">Geburtstage für Gäste anzeigen</string>
+    <string name="PLG_CALENDAR_PREFERENCES_SHOW_BIRTHDAYS_TO_GUESTS_DESC">Bei aktivierter Einstellung werden Gästen die Geburtstage der Mitglieder angezeigt. (Standard: deaktiviert)</string>
     <string name="PLG_CALENDAR_PREFERENCES_SHOW_BIRTHDAY_ICON">Geburtstagssymbol anzeigen</string>
     <string name="PLG_CALENDAR_PREFERENCES_SHOW_BIRTHDAY_ICON_DESC">Bei aktivierter Einstellung wird ein Geburtstagssymbol im Kalender angezeigt. (Standard: aktiviert)</string>
     <string name="PLG_CALENDAR_PREFERENCES_SHOW_BIRTHDAY_NAMES">Namensdarstellung der Geburtstagskinder</string>

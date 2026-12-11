@@ -5,7 +5,7 @@
   <string name="PLG_BIRTHDAY_HEADLINE">Geburtstage</string>
   <string name="PLG_BIRTHDAY_MAN_VAR">Herr #VAR1#</string>
   <string name="PLG_BIRTHDAY_MORE_MEMBERS">Heute haben #VAR1# Mitglieder Geburtstag.</string>
-  <string name="PLG_BIRTHDAY_NO_ENTRIES_VISITORS">Für Besucher sind keine Geburtstage von Mitgliedern verfügbar. Melde dich an, um die Geburtstage der Mitglieder zu sehen.</string>
+  <string name="PLG_BIRTHDAY_NO_ENTRIES_VISITORS">Für Gäste sind keine Geburtstage von Mitgliedern verfügbar. Melde dich an, um die Geburtstage der Mitglieder zu sehen.</string>
   <string name="PLG_BIRTHDAY_NO_MEMBERS">Heute hat kein Mitglied Geburtstag.</string>
   <string name="PLG_BIRTHDAY_NO_MEMBERS_FUTURE">Keine Geburtstage in den nächsten #VAR1# Tagen.</string>
   <string name="PLG_BIRTHDAY_NO_MEMBERS_PAST">Keine Geburtstage in den letzten #VAR1# Tagen.</string>
@@ -22,18 +22,18 @@
   <string name="PLG_BIRTHDAY_PREFERENCES_SHOW_AGE">Alter anzeigen</string>
   <string name="PLG_BIRTHDAY_PREFERENCES_SHOW_AGE_DESC">Wenn diese Einstellung aktiviert ist, sehen angemeldete Benutzer das Alter der Geburtstagskinder. (Standard: deaktiviert)</string>
   <string name="PLG_BIRTHDAY_PREFERENCES_SHOW_AGE_SALUTATION">Name mit Anrede anzeigen</string>
-  <string name="PLG_BIRTHDAY_PREFERENCES_SHOW_AGE_SALUTATION_DESC">Legt das Alter fest, ab dem der Vorname eines Geburtstagskinds für Besucher durch die Anrede ersetzt wird. (deaktivieren: -1, Standard: 18)</string>
+  <string name="PLG_BIRTHDAY_PREFERENCES_SHOW_AGE_SALUTATION_DESC">Legt das Alter fest, ab dem der Vorname eines Geburtstagskinds für Gäste durch die Anrede ersetzt wird. (deaktivieren: -1, Standard: 18)</string>
   <string name="PLG_BIRTHDAY_PREFERENCES_SHOW_DISPLAY_LIMIT">Maximale Anzahl Geburtstagskinder</string>
   <string name="PLG_BIRTHDAY_PREFERENCES_SHOW_DISPLAY_LIMIT_DESC">Mit dieser Einstellung kannst du die maximale Anzahl an Geburtstagskindern festlegen, die angezeigt werden. (Standard: 200)</string>
-  <string name="PLG_BIRTHDAY_PREFERENCES_SHOW_EMAIL_EXTERN">E-Mail-Adresse für Besucher anzeigen</string>
-  <string name="PLG_BIRTHDAY_PREFERENCES_SHOW_EMAIL_EXTERN_DESC">Mit dieser Einstellung kannst du festlegen, ob die E-Mail-Adresse von Geburtstagskindern für Besucher angezeigt werden soll. (Standard: nur Name (Besucher))</string>
+  <string name="PLG_BIRTHDAY_PREFERENCES_SHOW_EMAIL_EXTERN">E-Mail-Adresse für Gäste anzeigen</string>
+  <string name="PLG_BIRTHDAY_PREFERENCES_SHOW_EMAIL_EXTERN_DESC">Mit dieser Einstellung kannst du festlegen, ob die E-Mail-Adresse von Geburtstagskindern für Gäste angezeigt werden soll. (Standard: nur Name (Gäste))</string>
   <string name="PLG_BIRTHDAY_PREFERENCES_SHOW_FUTURE">Zukünftige Geburtstage anzeigen (Tage)</string>
   <string name="PLG_BIRTHDAY_PREFERENCES_SHOW_FUTURE_DESC">Mit dieser Einstellung kannst du festlegen, wie viele Tage in der Zukunft Geburtstage angezeigt werden sollen. (Standard: 2)</string>
   <string name="PLG_BIRTHDAY_PREFERENCES_SHOW_NAMES">Anzeigestil für den Namen des Geburtstagskinds</string>
   <string name="PLG_BIRTHDAY_PREFERENCES_SHOW_NAMES_DESC">Mit dieser Einstellung kannst du festlegen, wie die Namen von Geburtstagskindern angezeigt werden. (Standard: Vorname Nachname)</string>
   <!-- Plugin preferences -->
-  <string name="PLG_BIRTHDAY_PREFERENCES_SHOW_NAMES_EXTERN">Namen für Besucher anzeigen</string>
-  <string name="PLG_BIRTHDAY_PREFERENCES_SHOW_NAMES_EXTERN_DESC">Wenn diese Einstellung aktiviert ist, sehen Besucher alle Namen (nicht das Alter) von Geburtstagskindern heute, in der Zukunft und in der Vergangenheit. Andernfalls sehen Besucher nur die Anzahl der Personen, die heute Geburtstag haben, nichts weiter. (Standard: deaktiviert)</string>
+  <string name="PLG_BIRTHDAY_PREFERENCES_SHOW_NAMES_EXTERN">Namen für Gäste anzeigen</string>
+  <string name="PLG_BIRTHDAY_PREFERENCES_SHOW_NAMES_EXTERN_DESC">Wenn diese Einstellung aktiviert ist, sehen Gäste alle Namen (nicht das Alter) von Geburtstagskindern heute, in der Zukunft und in der Vergangenheit. Andernfalls sehen Gäste nur die Anzahl der Personen, die heute Geburtstag haben, nichts weiter. (Standard: deaktiviert)</string>
   <string name="PLG_BIRTHDAY_PREFERENCES_SHOW_NOTICE_NONE">Hinweis bei keinen Geburtstagskindern anzeigen</string>
   <string name="PLG_BIRTHDAY_PREFERENCES_SHOW_NOTICE_NONE_DESC">Wenn diese Einstellung aktiviert ist, wird ein Hinweis angezeigt, wenn im ausgewählten Zeitraum kein Mitglied Geburtstag hat. (Standard: aktiviert)</string>
   <string name="PLG_BIRTHDAY_PREFERENCES_SHOW_PAST">Vergangene Geburtstage anzeigen (Tage)</string>
