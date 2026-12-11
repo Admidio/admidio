@@ -506,7 +506,8 @@ function coreUpdatePageRun(array $context, array $state): void
 
 /**
  * The review: the plan of the installation, the choice of the database backup, and the start of
- * the installation. The decision comes first; what changes in detail is folded away.
+ * the installation. The folded-away details of the file changes follow the summary, before the
+ * backup and statistics choices, so that they are not mistaken for part of the statistics.
  * @param array<string,mixed> $context
  * @param array<string,mixed> $state
  */
@@ -563,8 +564,8 @@ function coreUpdatePageReview(array $context, array $state): void
             . coreUpdateLastError($state)
             . ($problems !== array() ? '<div class="alert alert-' . (U\checksHaveErrors($checks) ? 'danger' : 'warning') . '" role="alert">' . coreUpdateCheckList($problems, $texts) . '</div>' : '')
             . '<p>' . U\h(U\text($texts, 'SYS_CORE_UPDATE_REVIEW_DESC', array((string)$state['installedVersion'], $target))) . '</p>'
-            . (U\checksHaveErrors($checks) ? '' : $backup . coreUpdateStatistics($state, $texts))
-            . $details,
+            . $details
+            . (U\checksHaveErrors($checks) ? '' : $backup . coreUpdateStatistics($state, $texts)),
         $actions
     );
 }
