@@ -1038,6 +1038,14 @@ class Entity
         ), true);
     }
 
+    /**
+     * The text of a stored translation ID, as plain text: the translations are written as HTML
+     * ("Association&rsquo;s board"), and getValue() encodes the value once more for output, which
+     * would otherwise show the entity literally. A value that is no translation ID is returned as stored.
+     *
+     * @param string $column The column the value belongs to; mail texts also lose their HTML line breaks and tags.
+     * @param string $value The stored value.
+     */
     protected static function translateColumnValue(string $column, string $value): string
     {
         if (!Language::isTranslationStringId($value)) {
@@ -1047,9 +1055,9 @@ class Entity
         // Mail templates and their textareas use real line breaks, not HTML breaks.
         if ($column === 'txt_text') {
             $value = preg_replace('/<br[[:space:]]*\/?[[:space:]]*>/', "\r\n", $value);
-            $value = StringUtils::strStripTags(html_entity_decode($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
+            return StringUtils::strStripTags(html_entity_decode($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
         }
-        return $value;
+        return html_entity_decode($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 
     /** Keep the ID when an edit form submits its unchanged, translated value. */

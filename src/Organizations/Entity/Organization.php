@@ -168,6 +168,10 @@ class Organization extends Entity
                  WHERE usr_login_name = ? AND usr_valid = false';
         $systemUserStatement = $this->db->queryPrepared($sql, array('SYS_SYSTEM'));
         $systemUserId = (int)$systemUserStatement->fetchColumn();
+        if ($systemUserId === 0) {
+            // Every record of the new organization names the system user as its creator.
+            throw new Exception('SYS_SYSTEM_USER_MISSING');
+        }
 
         // create all systemmail texts and write them into table adm_texts
         $systemmailsTexts = Text::SYSTEM_MAIL_DEFAULTS;

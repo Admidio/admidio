@@ -2224,6 +2224,7 @@
   <string name="SYS_SYSTEM_MAIL_TEXTS_DESC">Hier können die Texte aller Systembenachrichtigungen angepasst werden. Die Texte sind in zwei Teile unterteilt (Betreff und Inhalt) und werden durch #subject# und #content# gekennzeichnet. Der Inhalt für jeden Abschnitt folgt. Wenn Sie keine dieser Benachrichtigungen senden möchten, lassen Sie das Textfeld leer.\n\nIn jeder Mail können die folgenden Platzhalter verwendet werden. Sie werden zur Laufzeit durch den entsprechenden Inhalt ersetzt.</string>
   <string name="SYS_SYSTEM_MAIL_USE_DEFAULT">Systemstandard verwenden</string>
   <string name="SYS_SYSTEM_MAIL_USE_DEFAULT_DESC">Wenn aktiviert, wird die aktuelle Systemvorlage verwendet und kann nicht bearbeitet werden. Deaktivieren Sie den Schalter, um Ihren eigenen Text zu bearbeiten. Aktivieren Sie ihn erneut, um zum Systemstandard zurückzukehren. Ihr eigener Text bleibt erhalten und wird beim erneuten Deaktivieren wiederhergestellt.</string>
+  <string name="SYS_SYSTEM_USER_MISSING">Der Systembenutzer dieser Installation wurde nicht gefunden, daher kann keine Organisation angelegt werden. Führen Sie das Datenbank-Update aus, um ihn zu reparieren.</string>
   <string name="SYS_TAB">Tabulator</string>
   <string name="SYS_TABLE">Tabelle</string>
   <string name="SYS_TEMPLATE">Template</string>
