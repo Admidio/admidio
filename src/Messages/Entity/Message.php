@@ -342,9 +342,11 @@ class Message extends Entity
                      WHERE msc_msg_id = ? -- $this->getValue(\'msg_id\')
                   ORDER BY msc_id DESC';
             $messageContentStatement = $this->db->queryPrepared($sql, array($this->getValue('msg_id')));
-
-            $this->msgContentObject = new MessageContent($this->db);
-            $this->msgContentObject->setArray($messageContentStatement->fetch());
+            $messageContent = $messageContentStatement->fetch();
+            if ($messageContent !== false) {
+                $this->msgContentObject = new MessageContent($this->db);
+                $this->msgContentObject->setArray($messageContent);
+            }
         }
 
         // read content of the content object
