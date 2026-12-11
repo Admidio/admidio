@@ -71,18 +71,19 @@ trait PreparedUpdate
      * The workspace as the verification of phase A leaves it: a verified package of 5.1.0, its
      * manifest and the signed update.txt, in state extracting.
      * @param array<string,string> $tamper path => content packaged instead of what the manifest names
+     * @param array<string,string> $releaseFiles path => content of further files of the release, packaged and in the manifest
      * @return array{0: array<string,mixed>, 1: string} context and update ID
      */
-    private function prepared(array $tamper = array()): array
+    private function prepared(array $tamper = array(), array $releaseFiles = array()): array
     {
-        $files = array(
+        $files = array_merge(array(
             'index.php' => 'NEW INDEX',
             'system/bootstrap/bootstrap.php' => 'NEW BOOTSTRAP',
             'src/Same.php' => 'SAME',
             'src/New/Fresh.php' => 'NEW FILE',
             'install/core-update/index.php' => 'NEW UPDATER',
             'adm_my_files/config_example.php' => 'EXAMPLE'
-        );
+        ), $releaseFiles);
         $manifest = json_encode(array(
             'version' => '5.1.0',
             'managedDirectories' => array('src', 'system', 'install'),
