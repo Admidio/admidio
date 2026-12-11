@@ -389,11 +389,11 @@ try {
                 }
             }
         }
-    }
 
-    // combine postcode and city in the order of the profile fields to display them in one line;
-    // either field may be hidden, empty or not in the master data
-    $masterData['postcodeCity'] = array('id' => 'postcodeCity', 'label' => '', 'value' => trim(implode(' ', $postcodeCityData)));
+        // combine postcode and city in the order of the profile fields to display them in one line;
+        // either field may be hidden, empty or not in the master data
+        $masterData['postcodeCity'] = array('id' => 'postcodeCity', 'label' => '', 'value' => trim(implode(' ', $postcodeCityData)));
+    }
 
     $page->assignSmartyVariable('showCurrentRoles', $gSettingsManager->getBool('profile_show_roles'));
     $page->assignSmartyVariable('showFormerRoles', $gSettingsManager->getBool('profile_show_former_roles'));
