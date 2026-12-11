@@ -200,8 +200,9 @@ final class AnnouncementList
                     $plgNewDescription = $plgAnnouncement->getValue('ann_description');
                 } elseif ($config['announcement_list_show_preview_chars'] > 0) {
                     $preview = StringUtils::truncateAtWordBoundary(
-                        $plgAnnouncement->getValue('ann_description', 'database'),
-                        (int)$config['announcement_list_show_preview_chars']
+                        $plgAnnouncement->getValue('ann_description'),
+                        (int)$config['announcement_list_show_preview_chars'],
+                        isHtml: true
                     );
                     $plgNewDescription = SecurityUtils::encodeHTML($preview) . '
                         <a class="admidio-icon-link" data-bs-toggle="tooltip" title="' . $moreLabel . '" aria-label="' . $moreLabel . '"

@@ -201,8 +201,9 @@ final class EventList
                     $plgNewDescription = $plgEvent->getValue('dat_description');
                 } elseif ($config['event_list_show_preview_chars'] > 0) {
                     $preview = StringUtils::truncateAtWordBoundary(
-                        $plgEvent->getValue('dat_description', 'database'),
-                        (int)$config['event_list_show_preview_chars']
+                        $plgEvent->getValue('dat_description'),
+                        (int)$config['event_list_show_preview_chars'],
+                        isHtml: true
                     );
                     $plgNewDescription = SecurityUtils::encodeHTML($preview) . '
                         <a class="admidio-icon-link" data-bs-toggle="tooltip" title="' . $moreLabel . '" aria-label="' . $moreLabel . '"
