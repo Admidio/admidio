@@ -466,22 +466,16 @@ final class Birthday
     /**
      * Build the widget of the overview page. Whether it is shown at all was decided before this is
      * called, by the preference **birthday_plugin_enabled**.
-     * @param PagePresenter $page
-     * @param Plugin $plugin
+     * @param PagePresenter $page Page that renders the birthday template.
+     * @param Plugin $plugin Birthday plugin providing the settings and template.
      * @return string
      * @throws Exception|\Smarty\Exception
      */
     public static function renderWidget(PagePresenter $page, Plugin $plugin): string
     {
-        global $gSettingsManager, $gL10n;
+        global $gL10n;
 
         $variables = array('name' => $plugin->id, 'message' => '', 'birthdays' => array());
-
-        if ($gSettingsManager->getInt('events_module_enabled') === 0) {
-            $variables['message'] = $gL10n->get('SYS_MODULE_DISABLED');
-
-            return $plugin->renderTemplate($page, 'plugin.birthday.tpl', $variables);
-        }
 
         $config = self::getConfig($plugin);
         $birthdaysArray = self::getBirthdaysData($config);

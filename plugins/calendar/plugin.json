@@ -8,8 +8,7 @@
     "menu": false,
     "requires": {
         "admidio": ">=5.1",
-        "php": ">=8.2",
-        "modules": ["announcements", "events"]
+        "php": ">=8.2"
     },
     "autoload": {
         "AdmidioPlugin\\Calendar\\": "src/"

@@ -123,8 +123,8 @@ final class Calendar
      * Build the widget of the overview page, and the fragment that the month buttons of the calendar
      * request. Whether it is shown at all was decided before this is called, by the preference
      * **calendar_plugin_enabled**.
-     * @param PagePresenter $page
-     * @param Plugin $plugin
+     * @param PagePresenter $page Page that renders the calendar template.
+     * @param Plugin $plugin Calendar plugin providing the settings and template.
      * @param string $dateId Month and year the calendar should show, as **mmyyyy**. Empty for the
      *                       month the visitor last looked at, or the current one.
      * @return string
@@ -132,21 +132,11 @@ final class Calendar
      */
     public static function renderWidget(PagePresenter $page, Plugin $plugin, string $dateId = ''): string
     {
-        global $gSettingsManager, $gL10n;
-
-        $variables = array('name' => $plugin->id, 'message' => '');
-
-        if ($gSettingsManager->getInt('events_module_enabled') === 0
-            || $gSettingsManager->getInt('announcements_module_enabled') === 0) {
-            $variables['message'] = $gL10n->get('SYS_MODULE_DISABLED');
-
-            return $plugin->renderTemplate($page, 'plugin.calendar.tpl', $variables);
-        }
-
         self::initParams(array('date_id' => $dateId));
         self::$pluginConfig = self::getConfig($plugin);
         $tableContent = self::getCalendarsData();
 
+        $variables = array('name' => $plugin->id, 'message' => '');
         $variables['calendarUrl'] = $plugin->getUrl('index.php');
         $variables['monthYearHeadline'] = self::$months[(int) self::$currentMonth - 1] . ' ' . self::$currentYear;
         $variables['monthYear'] = self::$currentMonth . self::$currentYear;
@@ -186,9 +176,15 @@ final class Calendar
         return $allRolesSet;
     }
 
+    /**
+     * Render the day cells for the selected month.
+     * @param array $eventsMonthDayArray Visible events grouped by day of the month.
+     * @param array $birthdaysMonthDayArray Birthdays grouped by day of the month.
+     * @return string
+     */
     private static function createCalendar(array $eventsMonthDayArray, array $birthdaysMonthDayArray) : string
     {
-        global $gSettingsManager, $gL10n, $gValidLogin;
+        global $gSettingsManager, $gL10n;
         // Kalender erstellen
         $firstWeekdayOfMonth = (int)date('w', mktime(0, 0, 0, self::$currentMonth, 1, self::$currentYear));
         self::$months = explode(',', $gL10n->get('PLG_CALENDAR_MONTH'));
@@ -218,40 +214,34 @@ final class Calendar
 
             $dateObj = DateTime::createFromFormat('Y-m-j', self::$currentYear . '-' . self::$currentMonth . '-' . $currentDay);
 
-            // add events to the calendar
-            if (self::$pluginConfig['calendar_show_events']) {
-                // only show events in dependence of the events module view settings
-                if (array_key_exists($currentDay, $eventsMonthDayArray)
-                    && ($gSettingsManager->getInt('events_module_enabled') === 1
-                        || ($gSettingsManager->getInt('events_module_enabled') === 2 && $gValidLogin))) {
-                    $hasEvents = true;
+            if (array_key_exists($currentDay, $eventsMonthDayArray)) {
+                $hasEvents = true;
 
-                    foreach ($eventsMonthDayArray[$currentDay] as $eventArray) {
-                        if ($eventArray['location'] !== '') {
-                            $eventArray['location'] = ', ' . $eventArray['location'];
-                        }
+                foreach ($eventsMonthDayArray[$currentDay] as $eventArray) {
+                    if ($eventArray['location'] !== '') {
+                        $eventArray['location'] = ', ' . $eventArray['location'];
+                    }
 
-                        if ($htmlContent !== '') {
-                            $htmlContent .= '<br />';
-                        }
-                        if ($eventArray['all_day'] == 1) {
-                            if ($eventArray['one_day']) {
-                                $htmlContent .= '<strong>' . $gL10n->get('SYS_ALL_DAY') . '</strong> ' . $eventArray['headline'] . $eventArray['location'];
-                                $textContent .= $gL10n->get('SYS_ALL_DAY') . ' ' . $eventArray['headline'] . $eventArray['location'];
-                            } else {
-                                $htmlContent .= '<strong>' . $gL10n->get('PLG_CALENDAR_SEVERAL_DAYS') . '</strong> ' . $eventArray['headline'] . $eventArray['location'];
-                                $textContent .= $gL10n->get('PLG_CALENDAR_SEVERAL_DAYS') . ' ' . $eventArray['headline'] . $eventArray['location'];
-                            }
+                    if ($htmlContent !== '') {
+                        $htmlContent .= '<br />';
+                    }
+                    if ($eventArray['all_day'] == 1) {
+                        if ($eventArray['one_day']) {
+                            $htmlContent .= '<strong>' . $gL10n->get('SYS_ALL_DAY') . '</strong> ' . $eventArray['headline'] . $eventArray['location'];
+                            $textContent .= $gL10n->get('SYS_ALL_DAY') . ' ' . $eventArray['headline'] . $eventArray['location'];
                         } else {
-                            $htmlContent .= '<strong>' . $eventArray['time'] . ' ' . $gL10n->get('SYS_CLOCK') . '</strong> ' . $eventArray['headline'] . $eventArray['location'];
-                            $textContent .= $eventArray['time'] . ' ' . $gL10n->get('SYS_CLOCK') . ' ' . $eventArray['headline'] . $eventArray['location'];
+                            $htmlContent .= '<strong>' . $gL10n->get('PLG_CALENDAR_SEVERAL_DAYS') . '</strong> ' . $eventArray['headline'] . $eventArray['location'];
+                            $textContent .= $gL10n->get('PLG_CALENDAR_SEVERAL_DAYS') . ' ' . $eventArray['headline'] . $eventArray['location'];
                         }
-                        ++$countEvents;
+                    } else {
+                        $htmlContent .= '<strong>' . $eventArray['time'] . ' ' . $gL10n->get('SYS_CLOCK') . '</strong> ' . $eventArray['headline'] . $eventArray['location'];
+                        $textContent .= $eventArray['time'] . ' ' . $gL10n->get('SYS_CLOCK') . ' ' . $eventArray['headline'] . $eventArray['location'];
                     }
+                    ++$countEvents;
+                }
 
-                    if ($countEvents > 0) {
-                        $plgLink = SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/events.php', array('date_from' => $dateObj->format('Y-m-d'), 'date_to' => $dateObj->format('Y-m-d')));
-                    }
+                if ($countEvents > 0) {
+                    $plgLink = SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/events.php', array('date_from' => $dateObj->format('Y-m-d'), 'date_to' => $dateObj->format('Y-m-d')));
                 }
             }
 
@@ -355,6 +345,10 @@ final class Calendar
         return $tableContent;
     }
 
+    /**
+     * Load birthdays and eligible events, then render the selected month.
+     * @return string
+     */
     private static function getCalendarsData() : string
     {
         global $gSettingsManager, $gCurrentUser, $gDb, $gL10n, $gProfileFields, $gValidLogin, $gDbType, $gCurrentOrgId;
@@ -387,8 +381,9 @@ final class Calendar
         $eventsMonthDayArray = array();
         $birthdaysMonthDayArray = array();
 
-        // query of all events
-        if (self::$pluginConfig['calendar_show_events']) {
+        $eventsModuleEnabled = $gSettingsManager->getInt('events_module_enabled');
+        if (self::$pluginConfig['calendar_show_events']
+            && ($eventsModuleEnabled === 1 || ($eventsModuleEnabled === 2 && $gValidLogin))) {
             $catIdParams = array_merge(array(0), $gCurrentUser->getAllVisibleCategories('EVT'));
             $queryParams = array_merge($catIdParams, array($dateMonthEnd, $dateMonthStart));
 
