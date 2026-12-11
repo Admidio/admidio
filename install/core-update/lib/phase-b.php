@@ -314,7 +314,7 @@ function startPlanning(array $ctx, array $state): array
 /**
  * Compare the next files of the installation with the new release. The files of the release are
  * compared by hash; a file that is already right gets no operation. When all are done, the managed
- * directories are scanned for files the release does not have, and the plan is checked (D1-D3, D5).
+ * directories are scanned for files the release does not have, and the plan is checked (D1-D3, D5, D6).
  * @param array<string,mixed> $ctx
  * @param array<string,mixed> $state
  * @return array<string,mixed>
@@ -398,6 +398,13 @@ function planPart(array $ctx, array $state): array
     if (!canCreateAndRename($backupsDirectory)) {
         $checks[] = array('check' => 'D5', 'status' => 'error', 'text' => 'SYS_CORE_UPDATE_CHECK_BACKUPS_NOT_WRITABLE',
             'params' => array(displayPath($root, $backupsDirectory)));
+    }
+    // D6: templates of the administrator's own themes that replace a standard template which the
+    // update changes, adds or removes, so that they can be checked; they do not stop the update.
+    $themeTemplates = changedThemeOverrides($root, $manifest, $plan);
+    if ($themeTemplates !== array()) {
+        $checks[] = array('check' => 'D6', 'status' => 'warning', 'text' => 'SYS_CORE_UPDATE_CHECK_THEME_TEMPLATES',
+            'params' => array(), 'items' => $themeTemplates);
     }
 
     return array_merge($state, array(
@@ -594,6 +601,62 @@ function planChecks(string $root, string $workspace, array $plan): array
     $checks[] = $space;
 
     return $checks;
+}
+
+/**
+ * D6: the templates of the administrator's own themes that replace a template of the standard
+ * theme which the update changes, adds or removes. A theme in themes/ is the administrator's own if
+ * the release has no file of it. Smarty takes the template of the theme first and the standard
+ * template only if the theme has none, so such a template keeps the old markup and may use tags or
+ * variables the new version no longer has. Templates of a theme that the standard theme does not
+ * have are its own parts and are not listed.
+ * @param string $root The directory of the installation.
+ * @param array<string,mixed> $manifest The manifest of the release, whose files name the new standard templates.
+ * @param array<int,array<string,string>> $plan The operations of the plan, which name the standard templates that change.
+ * @return array<int,string> Returns the paths of the templates, relative to the installation and sorted.
+ */
+function changedThemeOverrides(string $root, array $manifest, array $plan): array
+{
+    $standard = 'themes/simple/templates/';
+    $releasedThemes = array();
+    foreach (array_keys($manifest['files']) as $path) {
+        if (preg_match('#^themes/([^/]+)/#', $path, $matches) === 1) {
+            $releasedThemes[$matches[1]] = true;
+        }
+    }
+    // A package without the standard theme says nothing about its templates.
+    if (!isset($releasedThemes['simple']) || !is_dir($root . '/themes')) {
+        return array();
+    }
+
+    $changed = array();
+    foreach ($plan as $operation) {
+        if ($operation['action'] !== 'delete' && str_starts_with($operation['path'], $standard)) {
+            $changed[$operation['path']] = true;
+        }
+    }
+
+    $overrides = array();
+    foreach (scandir($root . '/themes') ?: array() as $theme) {
+        $templates = $root . '/themes/' . $theme . '/templates';
+        if ($theme === '.' || $theme === '..' || isset($releasedThemes[$theme]) || !is_dir($templates) || is_link($templates)) {
+            continue;
+        }
+        $entries = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($templates, \FilesystemIterator::SKIP_DOTS));
+        foreach ($entries as $entry) {
+            if (!$entry->isFile() || !str_ends_with($entry->getFilename(), '.tpl')) {
+                continue;
+            }
+            $relative = substr(str_replace('\\', '/', $entry->getPathname()), strlen($templates) + 1);
+            $original = $standard . $relative;
+            if (isset($changed[$original]) || (!isset($manifest['files'][$original]) && is_file($root . '/' . $original))) {
+                $overrides[] = 'themes/' . $theme . '/templates/' . $relative;
+            }
+        }
+    }
+    sort($overrides, SORT_STRING);
+
+    return $overrides;
 }
 
 /** @param array<int,array<string,string>> $operations */

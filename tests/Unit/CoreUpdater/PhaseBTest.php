@@ -735,6 +735,50 @@ final class PhaseBTest extends AdmidioTestCase
     }
 
     /**
+     * @testdox The review warns about templates of an own theme whose standard template the update changes, adds or removes (D6)
+     */
+    public function testChangedThemeTemplatesAreReported(): void
+    {
+        $this->write(array(
+            'themes/simple/templates/index.tpl' => 'INDEX',
+            'themes/simple/templates/system/overview.tpl' => 'OLD OVERVIEW',
+            'themes/simple/templates/old.tpl' => 'OLD PART',
+            'themes/club/templates/index.tpl' => 'CLUB INDEX',
+            'themes/club/templates/system/overview.tpl' => 'CLUB OVERVIEW',
+            'themes/club/templates/old.tpl' => 'CLUB OLD PART',
+            'themes/club/templates/new.tpl' => 'CLUB NEW PART',
+            'themes/club/templates/club-banner.tpl' => 'OWN PART',
+            'themes/club/css/club.css' => 'body { color: red; }'
+        ));
+        [$context, $updateId] = $this->prepared(array(), array(
+            'themes/simple/templates/index.tpl' => 'INDEX',
+            'themes/simple/templates/system/overview.tpl' => 'NEW OVERVIEW',
+            'themes/simple/templates/new.tpl' => 'NEW PART'
+        ));
+        $this->assertSame('review', $this->runToDecision($context, $updateId)['status']);
+
+        $checks = array_column(U\readState($this->root, $updateId)['planChecks'], null, 'check');
+        $this->assertSame('warning', $checks['D6']['status'], 'a warning, the update can go on');
+        $this->assertSame(array('themes/club/templates/new.tpl', 'themes/club/templates/old.tpl', 'themes/club/templates/system/overview.tpl'),
+            $checks['D6']['items'], 'changed, added and removed standard templates; not the unchanged one, not the theme\'s own part');
+        $this->assertSame('CLUB OVERVIEW', $this->read('themes/club/templates/system/overview.tpl'), 'the theme is not touched');
+    }
+
+    /**
+     * @testdox Without an own theme, or when the release has no standard theme, the review shows no D6
+     */
+    public function testNoThemeTemplateWarningWithoutOwnTheme(): void
+    {
+        $this->write(array('themes/simple/templates/index.tpl' => 'OLD INDEX'));
+        [$context, $updateId] = $this->prepared(array(), array('themes/simple/templates/index.tpl' => 'NEW INDEX'));
+        $this->runToDecision($context, $updateId);
+        $this->assertNotContains('D6', array_column(U\readState($this->root, $updateId)['planChecks'], 'check'));
+
+        $this->assertSame(array(), U\changedThemeOverrides($this->root, array('files' => array()), array()),
+            'a package without the standard theme says nothing about its templates');
+    }
+
+    /**
      * @testdox The backups of an update go to the directory its plan recorded
      */
     public function testBackupsGoToTheRecordedDirectory(): void

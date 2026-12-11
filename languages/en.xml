@@ -491,6 +491,7 @@
   <string name="SYS_CORE_UPDATE_CHECK_SPACE_MISSING">The update needs about #VAR1# MB of free disk space, but only #VAR2# MB are free.</string>
   <string name="SYS_CORE_UPDATE_CHECK_SPACE_UNKNOWN">The free disk space could not be determined. The update needs about #VAR1# MB.</string>
   <string name="SYS_CORE_UPDATE_CHECK_SYMLINK">These paths are symbolic links and cannot be replaced: #VAR1#</string>
+  <string name="SYS_CORE_UPDATE_CHECK_THEME_TEMPLATES">The following templates of your own themes replace standard templates that this update changes, adds or removes. Check them after the update and adapt them to the new version, otherwise the pages that use them may fail:</string>
   <string name="SYS_CORE_UPDATE_CHECK_VERSION">Update from version #VAR1# to #VAR2#.</string>
   <string name="SYS_CORE_UPDATE_CHECK_WITHOUT_UPDATER">This version does not contain the automatic update. The installed updater installs its files and stays; afterwards update the database yourself with install/update.php. The update cannot be undone after that.</string>
   <string name="SYS_CORE_UPDATE_CHECK_WRITABLE">All files of Admidio can be replaced.</string>
