@@ -108,7 +108,6 @@ try {
 
         $javascriptCode = '';
         $headline = $gL10n->get('SYS_MEMBER_ASSIGNMENT') . ' - ' . $role->getValue('rol_name');
-        $_SESSION['set_rol_id'] = $role->getValue('rol_id');
 
         if ($getMembersShowAll) {
             $getFilterRoleUuid = '';
