@@ -234,6 +234,11 @@ class RolesService
             throw new Exception('SYS_NO_RIGHTS');
         }
 
+        // the administrator role could only be edited by administrators
+        if ($this->roleRessource->getValue('rol_administrator') == 1 && !$gCurrentUser->isAdministrator()) {
+            throw new Exception('SYS_NO_RIGHTS');
+        }
+
         // check form field input and sanitized it from malicious content
         $groupsRolesEditForm = $gCurrentSession->getFormObject($_POST['adm_csrf_token']);
         $formValues = $groupsRolesEditForm->validate($_POST);
