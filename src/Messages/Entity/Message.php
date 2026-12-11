@@ -337,9 +337,11 @@ class Message extends Entity
                               AND msc2.msc_timestamp > msc1.msc_timestamp
                            )';
             $messageContentStatement = $this->db->queryPrepared($sql, array($this->getValue('msg_id')));
-
-            $this->msgContentObject = new MessageContent($this->db);
-            $this->msgContentObject->setArray($messageContentStatement->fetch());
+            $messageContent = $messageContentStatement->fetch();
+            if ($messageContent !== false) {
+                $this->msgContentObject = new MessageContent($this->db);
+                $this->msgContentObject->setArray($messageContent);
+            }
         }
 
         // read content of the content object
