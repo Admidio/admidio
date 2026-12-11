@@ -12,7 +12,6 @@
 :root {
     --admidio-header-font-color: #ffffff;
     --admidio-header-link-color: #263340;
-    --admidio-clamp-text-lines: 0;
     --bs-primary: #349aaa;
     --bs-primary-rgb: 52, 154, 170;
     --bs-secondary: #A7D9E0;
@@ -1388,23 +1387,6 @@ div.adm-changelog-details-table {
   width: 75%;
   padding-bottom: 0;
   padding-top: 0;
-}
-
-/***********************************/
-/* Clamp text */
-/***********************************/
-.clamp-text {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: var(--admidio-clamp-text-lines);
-  line-clamp: var(--admidio-clamp-text-lines);
-  overflow: hidden;
-}
-
-.clamp-text.expanded {
-  -webkit-line-clamp: unset;
-  line-clamp: unset;
-  overflow: visible;
 }
 
 /***********************************/

@@ -367,8 +367,6 @@
   <string name="SYS_CHILD">Child</string>
   <string name="SYS_CHOOSE_FILE">Select file</string>
   <string name="SYS_CITY">City</string>
-  <string name="SYS_CLAMP_TEXT_LINES">Limit text lines</string>
-  <string name="SYS_CLAMP_TEXT_LINES_DESC">This setting allows you to specify the maximum number of lines to be displayed as an #VAR1#. If 0 is selected, the complete text will be displayed. (Default: 0)</string>
   <string name="SYS_CLOCK">o\'clock</string>
   <string name="SYS_CLOSE">Close</string>
   <string name="SYS_CODING">Coding</string>
@@ -1675,6 +1673,7 @@
   <string name="SYS_QUOTE">Single quote (')</string>
   <string name="SYS_RADIO_BUTTON">Radio button</string>
   <string name="SYS_RC">RC</string>
+  <string name="SYS_READ_MORE">Read more</string>
   <string name="SYS_RECENT_ALBUMS_OF_ORGA">Latest photo album of organization #VAR1#</string>
   <string name="SYS_RECIPIENT">Recipient</string>
   <string name="SYS_RECIPIENT_EMAIL">Email recipient</string>
@@ -1927,13 +1926,11 @@
   <string name="SYS_SHOW_FORMER_MEMBERS_RIGHT">User with permission #VAR1_BOLD#</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP">Display former role memberships</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP_DESC">A box will be shown with all roles of the user in the current organization. Membership start and end date will be displayed. (Default: yes)</string>
-  <string name="SYS_SHOW_LESS">Show less</string>
   <string name="SYS_SHOW_LIST">Display list</string>
   <string name="SYS_SHOW_MAP">Show map</string>
   <string name="SYS_SHOW_MAP_LINK">Display link to map</string>
   <string name="SYS_SHOW_MAP_LINK_DESC">If a location is provided, display Google Maps links to the location and directions from your own location. (Default: yes)</string>
   <string name="SYS_SHOW_MAP_LINK_PROFILE_DESC">If an address is stored in the profile, two Google Maps links appear next to it: one to the user\'s location and one with directions from your own location. Opening these links sends the following profile information to Google: street, postal code, city, and country. (Default: no)</string>
-  <string name="SYS_SHOW_MORE">Show more</string>
   <string name="SYS_SHOW_OBSOLETE_SELECT_FIELD_OPTIONS">Display obsolete selection options</string>
   <string name="SYS_SHOW_OBSOLETE_SELECT_FIELD_OPTIONS_DESC">Choose whether obsolete options appear in the profile field configuration so they can be restored.\nThis setting applies only to drop-down lists and option fields. (Default: yes)</string>
   <string name="SYS_SHOW_ORGANIZATION_SELECT">Display organization selection</string>

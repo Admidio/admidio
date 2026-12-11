@@ -12,6 +12,12 @@ use Admidio\Weblinks\Service\WeblinksService;
 
 class WeblinksPresenter extends PagePresenter
 {
+    /**
+     * Render weblink cards with expandable descriptions.
+     * @param string $categoryUUID UUID of the category to display, or an empty string for all categories.
+     * @param string $linkUUID UUID of the specific link to display, or an empty string for the overview.
+     * @param int $start Offset of the first link to display.
+     */
     public function createCards(string $categoryUUID = '', string $linkUUID = '', int $start = 0): void
     {
         global $gDb, $gCurrentUser, $gCurrentSession, $gL10n, $gSettingsManager, $gCurrentOrganization;
@@ -95,7 +101,7 @@ class WeblinksPresenter extends PagePresenter
                 $description,
                 $gSettingsManager->getInt('weblinks_preview_characters'),
                 'viewdetails-link-' . $uuid,
-                $gL10n->get('SYS_SHOW_MORE')
+                $gL10n->get('SYS_READ_MORE')
             );
             if (!isset($categories[$catId])) {
                 $categories[$catId] = array('name' => $weblink->getValue('cat_name'), 'links' => array());

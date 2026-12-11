@@ -12,6 +12,7 @@ use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\Language;
 use Admidio\Infrastructure\Utils\DateTimeUtils;
 use Admidio\Infrastructure\Utils\SecurityUtils;
+use Admidio\UI\Component\CollapsibleHtml;
 use Admidio\UI\Component\DataTables;
 
 /**
@@ -52,6 +53,16 @@ class EventListPresenter extends PagePresenter
 
     /**
      * Create the configured event list/detail view.
+     * @param string $getMode Display mode used to build the event view.
+     * @param string $dateMode Date filter for the events to display.
+     * @param int $getStart Offset of the first event to display.
+     * @param string $getCatUuid UUID of the category filter.
+     * @param string $getEventUuid UUID of the event to display in the detail view.
+     * @param string $getShow Participation filter for the events to display.
+     * @param string $getDateFrom Start date of the selected date range.
+     * @param string $getDateTo End date of the selected date range.
+     * @param string $outputMode Output context for the rendered view.
+     * @param string $getView Name of the selected event view.
      * @throws Exception
      */
     public function createView(string $getMode, string $dateMode, int $getStart, string $getCatUuid, string $getEventUuid, string $getShow, string $getDateFrom, string $getDateTo, string $outputMode, string $getView): void
@@ -104,6 +115,7 @@ class EventListPresenter extends PagePresenter
 
         // data array
         $data = array('headers' => array(), 'rows' => array(), 'column_align' => array(), 'column_width' => array());
+        $previewCharacters = $outputMode === 'html' ? $gSettingsManager->getInt('events_preview_characters') : 0;
 
         if ($outputMode === 'html') {
             $page->assignSmartyVariable('classTable', 'table table-sm table-hover align-middle lh-sm');
@@ -113,17 +125,6 @@ class EventListPresenter extends PagePresenter
             }
 
             $page->addJavascript('
-                $(".clamp-text").each(function(){
-                    var clampHeight = this.offsetHeight;
-                    var fullHeight  = this.scrollHeight;
-
-                    if (fullHeight < clampHeight + 1) {
-                        $(this).next(".clamp-button").hide();
-                    } else {
-                        $(this).next(".clamp-button").show();
-                    }
-                });
-
                 $("#mode").change(function() {
                     self.location.href = "' . SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/events.php', array('date_mode' => $dateMode, 'date_from' => $dateStartFormatted, 'date_to' => $dateEndFormatted, 'cat_uuid' => $getCatUuid)) . '&mode=" + $("#mode").val();
                 });
@@ -337,6 +338,16 @@ class EventListPresenter extends PagePresenter
                 $event->setArray($row);
 
                 $eventUUID = $event->getValue('dat_uuid');
+                $description = '';
+                if ($getView === 'detail' || $getView === 'description') {
+                    $description = CollapsibleHtml::render(
+                        (string)$event->getValue('dat_description'),
+                        $previewCharacters,
+                        'viewdetails-event-' . $eventUUID,
+                        $gL10n->get('SYS_READ_MORE'),
+                        true
+                    );
+                }
                 $eventRolId = $event->getValue('dat_rol_id');
                 $eventRoleUUID = $row['rol_uuid'];
                 $dateHeadline = $event->getValue('dat_headline');
@@ -756,21 +767,10 @@ class EventListPresenter extends PagePresenter
                             <div class="card-body">
                                 ' . $htmlDateElements . '<br />');
 
-                    if ($event->getValue('dat_description') !== '') {
-                        // Show description only if it is not empty
-                        if ($gSettingsManager->getInt('events_clamp_text_lines') > 0) {
-                            $page->addHtml('
-                                <div id="event_description_' . $eventUUID . '" class="clamp-text" style="--admidio-clamp-text-lines: ' . $gSettingsManager->getInt('events_clamp_text_lines') . ';">' . $event->getValue('dat_description') . '</div>
-                                <div class="clamp-button">
-                                    <a id="event_caret_description_' . $eventUUID . '" onclick="showHideMoreText($(this), [\'' . $gL10n->get('SYS_SHOW_MORE') . '\', \'' . $gL10n->get('SYS_SHOW_LESS') . '\']);" role="button" class="admidio-more-less-button" data-target="event_description_' . $eventUUID . '">
-                                        ' . $gL10n->get('SYS_SHOW_MORE') . '
-                                    </a>
-                                </div>' . $attentionDeadline . '</br>');
-                        } else {
-                            $page->addHtml('
-                                <p>' . $event->getValue('dat_description') . '</p>' . $attentionDeadline);
-                        }
+                    if ($description !== '') {
+                        $page->addHtml('<div class="mb-3">' . $description . '</div>');
                     }
+                    $page->addHtml($attentionDeadline);
 
                     if ($outputButtonParticipation !== '' || $outputButtonParticipants !== '' || $outputButtonParticipantsEmail !== '' || $outputButtonParticipantsAssign !== '') {
                         $page->addHtml('<div id="btn_group_' . $eventUUID . '" class="btn-group">' . $outputButtonParticipation . $outputButtonParticipants . $outputButtonParticipantsEmail . $outputButtonParticipantsAssign . '</div>');
@@ -908,18 +908,7 @@ class EventListPresenter extends PagePresenter
                             $columnValues[] = implode(', ', $columnValue);
                             break;
                         case 'description':
-                            if ($gSettingsManager->getInt('events_clamp_text_lines') > 0) {
-                                $descContent = '
-                                    <div id="event_description_' . $eventUUID . '" class="clamp-text" style="--admidio-clamp-text-lines: ' . $gSettingsManager->getInt('events_clamp_text_lines') . ';">' . $event->getValue('dat_description') . '</div>
-                                    <div class="clamp-button">
-                                        <a id=event_caret_description_' . $eventUUID . '"" onclick="showHideMoreText($(this), ["' . $gL10n->get('SYS_SHOW_MORE') . '", "' . $gL10n->get('SYS_SHOW_LESS') . '"]);" role="button" class="admidio-more-less-button" data-target="event_description_' . $eventUUID . '">
-                                            ' . $gL10n->get('SYS_SHOW_MORE') . '
-                                        </a>
-                                    </div>';
-                            } else {
-                                $descContent = $event->getValue('dat_description');
-                            }
-                            $columnValues[] = $descContent;
+                            $columnValues[] = $description;
                             break;
                     }
 

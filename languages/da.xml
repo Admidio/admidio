@@ -357,8 +357,6 @@
   <string name="SYS_CHILD">Barn</string>
   <string name="SYS_CHOOSE_FILE">Vælg fil</string>
   <string name="SYS_CITY">By</string>
-  <string name="SYS_CLAMP_TEXT_LINES">Begræns tekstlinjer</string>
-  <string name="SYS_CLAMP_TEXT_LINES_DESC">Denne indstilling giver dig mulighed for at angive det maksimale antal linjer, der skal vises som en #VAR1#. Hvis 0 er valgt, vises hele teksten. (Standard: 0)</string>
   <string name="SYS_CLOCK">idag</string>
   <string name="SYS_CLOSE">Luk</string>
   <string name="SYS_CODING">Tegnsæt</string>
@@ -1464,6 +1462,7 @@
   <string name="SYS_QUARTERLY">Kvartalsvis</string>
   <string name="SYS_QUOTE">‎Enkelt citat (\')‎</string>
   <string name="SYS_RADIO_BUTTON">Radio knap</string>
+  <string name="SYS_READ_MORE">Vis mere</string>
   <string name="SYS_RECENT_ALBUMS_OF_ORGA">Seneste fotoalbum for organisationen #VAR1#</string>
   <string name="SYS_RECIPIENT">Modtager</string>
   <string name="SYS_RECIPIENT_EMAIL">E-mail modtager</string>
@@ -1691,13 +1690,11 @@
   <string name="SYS_SHOW_FORMER_MEMBERS_RIGHT">Bruger med rettighed #VAR1_BOLD#</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP">Vis tidligere rolle medlemskaber</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP_DESC">En boks vil blive vist med alle roller som brugeren er tildelt i den nuværende organisation. Medlemskabets start og slut dato vil blive vist. (Standard: Ja)</string>
-  <string name="SYS_SHOW_LESS">Vis mindre</string>
   <string name="SYS_SHOW_LIST">Vis liste</string>
   <string name="SYS_SHOW_MAP">Vis på kort</string>
   <string name="SYS_SHOW_MAP_LINK">Vis link til kort</string>
   <string name="SYS_SHOW_MAP_LINK_DESC">Når lokation er sat, bruges Google Maps til at vise lokationen og en rute fra egen lokation til denne. (standard: ja)</string>
   <string name="SYS_SHOW_MAP_LINK_PROFILE_DESC">Hvis adressen gemmes i profilen, vises to links til Google Maps ved siden af adressen. Brugerens bopæl er linket, og ruten fra hans egen bopæl til bopælsstedet for den viste bruger er linket. Når du får adgang til linkene, overføres følgende profilinformation til Google: gade, postnummer, by og land. (Standard: nej)</string>
-  <string name="SYS_SHOW_MORE">Vis mere</string>
   <string name="SYS_SHOW_OBSOLETE_SELECT_FIELD_OPTIONS">Vis forældede valgmuligheder</string>
   <string name="SYS_SHOW_OBSOLETE_SELECT_FIELD_OPTIONS_DESC">Denne indstilling giver dig mulighed for at angive, om forældede valgmuligheder skal vises i profilfeltkonfigurationen. Hvis denne indstilling er indstillet, kan forældede valgmuligheder gendannes.\nDenne indstilling er kun tilgængelig for profilfelter af rullelisten og indstillingsfelttyperne. (Standard: ja)</string>
   <string name="SYS_SHOW_ORGANIZATION_SELECT">Valg af visningsorganisation</string>
