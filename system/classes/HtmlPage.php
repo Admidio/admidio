@@ -3,6 +3,7 @@
 use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\Language;
 use Admidio\Menu\ValueObject\MenuNode;
+use Admidio\UI\Presenter\PagePresenter;
 use Smarty\Smarty;
 
 /**
@@ -684,8 +685,7 @@ class HtmlPage
                 $this->smarty->display('index.tpl');
             }
         } catch (\Smarty\Exception $exception) {
-            echo $exception->getMessage();
-            echo '<br />Please check if the theme folder "<strong>' . $gSettingsManager->getString('theme') . '</strong>" exists within the folder "themes".';
+            echo PagePresenter::templateErrorMessage($exception);
         } catch (\Exception $e) {
             echo $e->getMessage();
         }

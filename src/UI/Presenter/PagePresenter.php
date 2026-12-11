@@ -772,10 +772,45 @@ class PagePresenter
                 $this->smarty->display('index.tpl');
             }
         } catch (\Smarty\Exception $exception) {
-            echo $exception->getMessage();
-            echo '<br />Please check if the theme folder <strong>' . $gSettingsManager->getString('theme') . '</strong> exists within the folder <strong>themes</strong>.';
+            echo self::templateErrorMessage($exception);
         } catch (\Exception $e) {
             echo $e->getMessage();
         }
+    }
+
+    /**
+     * Log a template error and return the message that replaces the page. If the failing template
+     * belongs to a custom theme, the message names the theme and the template file and explains how
+     * an administrator can repair it; otherwise it reports a general template error. The technical
+     * message of Smarty follows in both cases.
+     * @param \Smarty\Exception $exception The exception Smarty threw while rendering the page.
+     * @return string Returns the HTML of the message.
+     */
+    public static function templateErrorMessage(\Smarty\Exception $exception): string
+    {
+        global $gL10n, $gLogger, $gSettingsManager;
+
+        $theme = isset($gSettingsManager) ? $gSettingsManager->getString('theme') : '';
+        $templateFile = '';
+        if (defined('THEME_PATH') && defined('THEME_FALLBACK_PATH') && realpath(THEME_PATH) !== realpath(THEME_FALLBACK_PATH)) {
+            // a compiler exception carries the path of the template file that could not be compiled
+            $themeTemplates = str_replace('\\', '/', THEME_PATH) . '/templates/';
+            $failedFile = str_replace('\\', '/', $exception->getFile());
+            if (str_starts_with($failedFile, $themeTemplates)) {
+                $templateFile = substr($failedFile, strlen($themeTemplates));
+            }
+        }
+
+        if (isset($gLogger)) {
+            $gLogger->error('TEMPLATE: ' . $exception->getMessage(), array('theme' => $theme, 'template' => $templateFile));
+        }
+
+        if ($templateFile !== '') {
+            $message = $gL10n->get('SYS_THEME_TEMPLATE_INCOMPATIBLE', array(SecurityUtils::encodeHTML($templateFile), SecurityUtils::encodeHTML($theme)));
+        } else {
+            $message = $gL10n->get('SYS_TEMPLATE_ERROR');
+        }
+
+        return '<p>' . $message . '</p><p><small>' . SecurityUtils::encodeHTML($exception->getMessage()) . '</small></p>';
     }
 }
