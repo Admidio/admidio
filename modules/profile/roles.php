@@ -35,7 +35,6 @@ try {
     $getAcceptRegistration = admFuncVariableIsValid($_GET, 'accept_registration', 'bool');
 
     $html = '';
-    $setRoleId = 0;
 
     // if user is allowed to assign at least one role then allow access
     if (!$gCurrentUser->isAdministratorRoles()) {
@@ -50,13 +49,6 @@ try {
 
     if (!$getInline) {
         $gNavigation->addUrl(CURRENT_URL, $headline);
-    }
-    // check if a special role should be set
-    if (isset($_SESSION['set_rol_id'])) {
-        $setRoleId = (int)$_SESSION['set_rol_id'];
-        $role = new Role($gDb, $setRoleId);
-        $role->startMembership($user->getValue('usr_id'));
-        unset($_SESSION['set_rol_id']);
     }
 
     // we need a page object even in inline mode for the smarty engine
@@ -252,8 +244,7 @@ try {
         $role->setArray($row);
 
         // if user is assigned to this role
-        // or if user is created in contacts.php of list module
-        if ($row['mem_usr_id'] > 0 || (!$getAcceptRegistration && (int)$role->getValue('rol_id') === $setRoleId)) {
+        if ($row['mem_usr_id'] > 0) {
             $memberChecked = ' checked="checked" ';
         }
 
