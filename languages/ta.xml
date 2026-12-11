@@ -355,8 +355,6 @@
   <string name="SYS_CHILD">குழந்தை</string>
   <string name="SYS_CHOOSE_FILE">கோப்பைத் தேர்ந்தெடுக்கவும்</string>
   <string name="SYS_CITY">நகரம்</string>
-  <string name="SYS_CLAMP_TEXT_LINES">உரை வரிகளை வரம்பிடவும்</string>
-  <string name="SYS_CLAMP_TEXT_LINES_DESC">இந்த அமைப்பு, #VAR1# ஆகக் காட்டப்பட வேண்டிய அதிகபட்ச வரிகளின் எண்ணிக்கையைக் குறிப்பிட உங்களை அனுமதிக்கிறது. 0 தேர்ந்தெடுக்கப்பட்டால், முழு உரையும் காட்டப்படும். (இயல்புநிலை: 0)</string>
   <string name="SYS_CLOCK">மணி</string>
   <string name="SYS_CLOSE">Close</string>
   <string name="SYS_CODING">குறியீட்டு முறை</string>
@@ -1462,6 +1460,7 @@
   <string name="SYS_QUARTERLY">காலாண்டு</string>
   <string name="SYS_QUOTE">ஒற்றை மேற்கோள் குறி (')</string>
   <string name="SYS_RADIO_BUTTON">ரேடியோ பொத்தான்</string>
+  <string name="SYS_READ_MORE">மேலும் காட்டு</string>
   <string name="SYS_RECENT_ALBUMS_OF_ORGA">#VAR1# அமைப்பின் சமீபத்திய புகைப்படத் தொகுப்பு</string>
   <string name="SYS_RECIPIENT">பெறுநர்</string>
   <string name="SYS_RECIPIENT_EMAIL">மின்னஞ்சல் பெறுநர்</string>
@@ -1689,13 +1688,11 @@
   <string name="SYS_SHOW_FORMER_MEMBERS_RIGHT">#VAR1_BOLD# அனுமதி கொண்ட பயனர்</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP">முந்தைய பாத்திர உறுப்பினர் நிலைகளைக் காண்பி</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP_DESC">தற்போதைய அமைப்பில் பயனரின் அனைத்துப் பாத்திரங்களையும் கொண்ட ஒரு பெட்டி காட்டப்படும். உறுப்பினர் தொடக்க மற்றும் முடிவு தேதி காட்டப்படும். (இயல்புநிலை: ஆம்)</string>
-  <string name="SYS_SHOW_LESS">குறைவாகக் காட்டு</string>
   <string name="SYS_SHOW_LIST">பட்டியலைக் காண்பி</string>
   <string name="SYS_SHOW_MAP">வரைபடத்தைக் காட்டு</string>
   <string name="SYS_SHOW_MAP_LINK">வரைபடத்திற்கான இணைப்பைக் காண்பி</string>
   <string name="SYS_SHOW_MAP_LINK_DESC">இருப்பிடம் அமைக்கப்பட்டிருந்தால், கூகிள் மேப்ஸ் பயன்படுத்தி இருப்பிடமும் சொந்த இருப்பிடத்திலிருந்து செல்லும் வழியும் காட்டப்படும். (இயல்புநிலை: ஆம்)</string>
   <string name="SYS_SHOW_MAP_LINK_PROFILE_DESC">முகவரி சுயவிவரத்தில் சேமிக்கப்பட்டிருந்தால், முகவரிக்கு அருகில் கூகிள் மேப்ஸிற்கான இரண்டு இணைப்புகள் காட்டப்படும். பயனரின் வசிப்பிடத்திற்கு ஒரு இணைப்பும், அவரது சொந்த வசிப்பிடத்திலிருந்து காட்டப்படும் பயனரின் வசிப்பிடத்திற்கான வழித்தடத்திற்கு ஒரு இணைப்பும் வழங்கப்படும். இந்த இணைப்புகளை அணுகும்போது, ​​பின்வரும் சுயவிவரத் தகவல்கள் கூகிளுக்கு அனுப்பப்படும்: தெரு, அஞ்சல் குறியீடு, நகரம் மற்றும் நாடு. (இயல்புநிலை: இல்லை)</string>
-  <string name="SYS_SHOW_MORE">மேலும் காட்டு</string>
   <string name="SYS_SHOW_OBSOLETE_SELECT_FIELD_OPTIONS">காலாவதியான தேர்வு விருப்பங்களைக் காண்பி</string>
   <string name="SYS_SHOW_OBSOLETE_SELECT_FIELD_OPTIONS_DESC">இந்த அமைப்பு, சுயவிவரப் புல உள்ளமைவில் காலாவதியான தேர்வு விருப்பங்களைக் காண்பிக்க வேண்டுமா என்பதை நீங்கள் குறிப்பிட அனுமதிக்கிறது. இந்த அமைப்பு அமைக்கப்பட்டிருந்தால், காலாவதியான தேர்வு விருப்பங்களை மீட்டெடுக்க முடியும்.\nஇந்த விருப்பம் கீழிறங்கு பட்டியல் மற்றும் விருப்பப் புல வகைகளின் சுயவிவரப் புலங்களுக்கு மட்டுமே கிடைக்கும். (இயல்புநிலை: ஆம்)</string>
   <string name="SYS_SHOW_ORGANIZATION_SELECT">நிறுவனத் தேர்வைக் காண்பி</string>
