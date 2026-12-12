@@ -7,8 +7,7 @@
     "icon": "bi-box-arrow-in-right",
     "requires": {
         "admidio": ">=5.1",
-        "php": ">=8.2",
-        "modules": ["messages", "registration"]
+        "php": ">=8.2"
     },
     "autoload": {
         "AdmidioPlugin\\LoginForm\\": "src/"
