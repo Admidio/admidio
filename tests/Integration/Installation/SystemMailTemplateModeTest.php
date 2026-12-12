@@ -251,6 +251,37 @@ class SystemMailTemplateModeTest extends DatabaseTestCase
     }
 
     /**
+     * @testdox Placeholder values are not expanded recursively
+     */
+    public function testPlaceholderValuesAreNotExpandedRecursively(): void
+    {
+        $name = 'SYSMAIL_EVENT_REMINDER';
+        $text = $this->template($name);
+        $text->setSystemMailTemplate(false, "#subject# #event_name#\n#content# #event_name# | #event_url#");
+        $text->save();
+
+        $userId = (int) $this->getDatabase()->queryPrepared(
+            "SELECT usr_id FROM " . TBL_USERS . " WHERE usr_login_name = 'admin'"
+        )->fetchColumn();
+        $user = new User($this->getDatabase(), $GLOBALS['gProfileFields'], $userId);
+
+        $mail = new SystemMail($this->getDatabase());
+        $mail->setHtmlMail();
+        $mail->setCustomVariable('event_name', '#event_url#');
+        $mail->setCustomVariable('event_url', '<a href="https://example.org/events/42">Event</a>', true);
+        $body = $mail->getMailText($name, $user);
+
+        $this->assertStringContainsString('#event_url#', $body);
+        $this->assertStringContainsString('<a href="https://example.org/events/42">Event</a>', $body);
+
+        $headerProperty = new \ReflectionProperty(SystemMail::class, 'smMailHeader');
+        $headerProperty->setAccessible(true);
+        $header = (string) $headerProperty->getValue($mail);
+        $this->assertStringContainsString('#event_url#', $header);
+        $this->assertStringNotContainsString('https://example.org/events/42', $header);
+    }
+
+    /**
      * @testdox HTML system mails decode common values once before escaping them
      */
     public function testHtmlSystemMailDoesNotDoubleEncodeCommonValues(): void

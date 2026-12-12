@@ -142,24 +142,27 @@ class SystemMail extends Email
             '#organization_homepage#' => (string) $this->smOrganization->getValue('org_homepage', 'database')
         );
 
+        $replacements = array();
+
         foreach ($commonValues as $placeholder => $value) {
-            $text = str_replace($placeholder, $this->preparePlaceholderValue($value, $html), $text);
+            $replacements[$placeholder] = $this->preparePlaceholderValue($value, $html);
         }
 
         foreach ($this->smVariables as $number => $value) {
-            $text = str_replace(
-                '#variable' . $number . '#',
-                $this->preparePlaceholderValue($value, $html),
-                $text
-            );
+            $replacements['#variable' . $number . '#'] = $this->preparePlaceholderValue($value, $html);
         }
 
         foreach ($this->smCustomVariables as $name => $variable) {
-            $value = $this->preparePlaceholderValue($variable['value'], $html, $variable['allowHtml']);
-            $text = str_replace('#' . $name . '#', $value, $text);
+            $replacements['#' . $name . '#'] = $this->preparePlaceholderValue(
+                $variable['value'],
+                $html,
+                $variable['allowHtml']
+            );
         }
 
-        return $text;
+        // Replace all placeholders in one pass. Sequential str_replace() calls would re-scan
+        // inserted values, so a value containing a later placeholder token could be expanded.
+        return strtr($text, $replacements);
     }
 
     /**

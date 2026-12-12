@@ -79,25 +79,25 @@ class EventReminderService
         }
 
         $lock = null;
-        if (!$dryRun) {
-            $lock = $this->lock($ignoreRetryDelay);
-            if ($lock === null) {
-                return null;
-            }
-
-            // mayBeDue() reads the possibly session-cached value. Re-read the database after the
-            // lock so a run that another process completed meanwhile does not do the work again.
-            $lastRun = $this->readPreference(self::SETTING);
-            if ($lastRun !== false && (string) $lastRun >= $today) {
-                // Refresh the cached preference as well, otherwise every request of this session
-                // would keep passing mayBeDue() and take the lock just to return here.
-                $gSettingsManager->has(self::SETTING, true);
-                $this->unlock($lock);
-                return null;
-            }
-        }
-
         try {
+            if (!$dryRun) {
+                $lock = $this->lock($ignoreRetryDelay);
+                if ($lock === null) {
+                    return null;
+                }
+
+                // mayBeDue() reads the possibly session-cached value. Re-read the database after
+                // the lock so a run that another process completed meanwhile does not do the work
+                // again. The finally block releases the lock on the early return as well.
+                $lastRun = $this->readPreference(self::SETTING);
+                if ($lastRun !== false && (string) $lastRun >= $today) {
+                    // Refresh the cached preference as well, otherwise every request of this
+                    // session would keep passing mayBeDue() and take the lock just to return here.
+                    $gSettingsManager->has(self::SETTING, true);
+                    return null;
+                }
+            }
+
             $eventIds = $this->repository->getDueEventIds();
             $startedAt = microtime(true);
             $timeBudgetSeconds = max(0, $timeBudgetSeconds);
