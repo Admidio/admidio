@@ -2283,6 +2283,7 @@
   <string name="SYS_TABLE">Table</string>
   <string name="SYS_TEMPLATE">Template</string>
   <string name="SYS_TEMPLATE_DESC">Set the template that is preselected when creating the e-card. (Default: postcard)</string>
+  <string name="SYS_TEMPLATE_ERROR">This page cannot be displayed because of an error in a template.</string>
   <string name="SYS_TEMPLATE_FOLDER_OPEN">Template folder could not be opened/read.</string>
   <string name="SYS_TENANT_ID_NOT_INITIALIZED">The installation ID has not been initialized.</string>
   <string name="SYS_TEST_MAIL">Test mail</string>
@@ -2302,6 +2303,7 @@
   <string name="SYS_TFA_SETUP_INSTRUCTIONS_STEP_3">Confirm: Submit the code to complete the setup.</string>
   <string name="SYS_TFA_SETUP_SUCCESSFUL">Two-factor authentication was set up successfully.</string>
   <string name="SYS_TFA_TOTP_CODE_MISSING">You have enabled two-factor authentication for your account. Please enter the code from your authenticator app.</string>
+  <string name="SYS_THEME_TEMPLATE_INCOMPATIBLE">This page cannot be displayed because the template #VAR1_BOLD# of the theme #VAR2_BOLD# does not work with this version of Admidio. An administrator must update or remove this file in the folder themes/#VAR2#/templates or select another theme in the preferences.</string>
   <string name="SYS_THUMBNAILS_PER_PAGE">Thumbnails per page</string>
   <string name="SYS_THUMBNAILS_PER_PAGE_DESC">The number of thumbnail previews displayed on each page. If the album contains more images, page navigation is added automatically. (Default: #VAR1#)</string>
   <string name="SYS_THUMBNAIL_SCALING">Thumbnail scaling</string>
