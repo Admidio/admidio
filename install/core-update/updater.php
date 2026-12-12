@@ -833,9 +833,10 @@ function coreUpdateCancelForm(string $csrf, array $texts): string
 }
 
 /**
- * The result of the checks, each with its icon.
- * @param array<int,array{status: string, text: string, params: array<int,string>}> $checks
- * @param array{language: string, texts: array<string,string>} $texts
+ * The result of the checks, each with its icon. The items of a check, such as the files it names,
+ * follow its text as a bullet list.
+ * @param array<int,array{status: string, text: string, params: array<int,string>, items?: array<int,string>}> $checks The checks to show.
+ * @param array{language: string, texts: array<string,string>} $texts The texts of the updater's language.
  */
 function coreUpdateCheckList(array $checks, array $texts): string
 {
@@ -847,7 +848,10 @@ function coreUpdateCheckList(array $checks, array $texts): string
             default => 'bi-x-circle-fill text-danger'
         };
         $list .= '<li class="d-flex gap-2 mb-1"><i class="bi ' . $icon . '" aria-hidden="true"></i><span>'
-            . U\h(U\text($texts, $check['text'], $check['params'])) . '</span></li>';
+            . U\h(U\text($texts, $check['text'], $check['params']))
+            . (empty($check['items']) ? '' : '<ul class="mb-0">'
+                . implode('', array_map(static fn(string $item): string => '<li>' . U\h($item) . '</li>', $check['items'])) . '</ul>')
+            . '</span></li>';
     }
 
     return '<ul class="list-unstyled mb-0">' . $list . '</ul>';
