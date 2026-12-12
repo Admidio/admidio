@@ -6,7 +6,7 @@
                 {* An entry with an own URL is a split button: the entry itself opens the URL, the arrow the menu. *}
                 {if $menuItem.url|substr:-1 !== '#'}
                 <li class="nav-item btn-group admidio-menu-function-split">
-                    <a id="{$menuItem.id}" class="nav-link btn btn-primary" href="{$menuItem.url}">
+                    <a {include file='sys-template-parts/menu.functions.link.tpl' menuLink=$menuItem menuLinkClass='nav-link btn btn-primary'}>
                         <i class="{$menuItem.icon}"></i>{$menuItem.name}
                     </a>
                     <button type="button" class="nav-link btn btn-primary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false"
@@ -20,7 +20,7 @@
                     <ul class="dropdown-menu">
                         {foreach $menuItem.items as $subItem}
                             <li>
-                                <a id="{$subItem.id}" class="dropdown-item icon-link" href="{$subItem.url}">
+                                <a {include file='sys-template-parts/menu.functions.link.tpl' menuLink=$subItem menuLinkClass='dropdown-item icon-link'}>
                                     <i class="{$subItem.icon}"></i>{$subItem.name}
                                 </a>
                             </li>
@@ -29,7 +29,7 @@
                 </li>
             {else}
                 <li class="nav-item">
-                    <a id="{$menuItem.id}" class="nav-link btn btn-primary" href="{$menuItem.url}">
+                    <a {include file='sys-template-parts/menu.functions.link.tpl' menuLink=$menuItem menuLinkClass='nav-link btn btn-primary'}>
                         <i class="{$menuItem.icon}"></i>{$menuItem.name}
                         {if $menuItem.badgeCount > 0}
                             <span class="badge bg-light text-dark">{$menuItem.badgeCount}</span>

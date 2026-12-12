@@ -718,8 +718,9 @@ class PagePresenter
         $this->filterText();
         Hooks::doAction('page_before_render', $this);
 
-        // What plugins add to the frame of the page: header bar, profile menu and notices. The
-        // reduced layout has no frame, so the plugins are not asked for it.
+        // What plugins add to the frame of the page: header bar, profile menu and notices (the buttons
+        // below the headline follow further down). The reduced layout has no frame, so the plugins are
+        // not asked for it.
         $hasFrame = !$this->modeInline && !$gLayoutReduced;
         $this->smarty->assign('headerItems', $hasFrame ? PageExtensions::getHeaderItems($this) : array());
         $this->smarty->assign('userMenuItems', $hasFrame && $gValidLogin ? PageExtensions::getUserMenuItems($this) : array());
@@ -747,7 +748,9 @@ class PagePresenter
         $this->smarty->assign('hasPreviousUrl', $hasPreviousUrl);
         $this->smarty->assign('printView', $this->printView);
         $this->smarty->assign('menuNavigation', $gMenu->getAllMenuItems());
-        $this->smarty->assign('menuFunctions', $this->menuNodePageFunctions->getAllItems());
+        $this->smarty->assign('menuFunctions', $hasFrame
+            ? PageExtensions::getFunctionItems($this, $this->menuNodePageFunctions->getAllItems())
+            : $this->menuNodePageFunctions->getAllItems());
         $this->smarty->assign('templateFile', $this->templateFile);
         $this->smarty->assign('content', $this->pageContent);
         // An administrator is told about a new release of Admidio that the last update check found.
