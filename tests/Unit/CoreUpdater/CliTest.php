@@ -151,6 +151,23 @@ final class CliTest extends AdmidioTestCase
     }
 
     /**
+     * @testdox The review lists the templates of an own theme below the D6 warning, one per line
+     */
+    public function testReviewListsThemeTemplates(): void
+    {
+        $this->write(array(
+            'themes/simple/templates/index.tpl' => 'OLD INDEX',
+            'themes/club/templates/index.tpl' => 'CLUB INDEX'
+        ));
+        [$context] = $this->prepared(array(), array('themes/simple/templates/index.tpl' => 'NEW INDEX'));
+
+        $this->apply($context, array('dryRun' => true));
+
+        $output = implode("\n", $this->output);
+        $this->assertStringContainsString("warning D6  SYS_CORE_UPDATE_CHECK_THEME_TEMPLATES\n              - themes/club/templates/index.tpl", $output);
+    }
+
+    /**
      * @testdox A dry run plans the update and cancels it without changing a file
      */
     public function testDryRun(): void

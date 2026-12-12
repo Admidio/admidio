@@ -143,9 +143,12 @@ Phase B runs in the unpacked updater. It compares the installation with the extr
 directories that the release does not have are removed, root files only if the installed manifest
 lists them. A file that is replaced or removed and differs from the original file of the installed
 release, or that the release does not know (every such file when the installed release has no
-manifest), is marked to be kept.
+manifest), is marked to be kept. Themes of an own in `themes/` are not touched, but the review
+warns about their templates that replace a standard template in `themes/simple/templates/` which
+the update changes, adds or removes (D6): Smarty prefers the theme's template, which keeps the old
+markup and may use tags or variables the new version no longer has.
 
-The administrator sees the plan, the files that are removed or kept and the checks D1-D5 (`review`),
+The administrator sees the plan, the files that are removed or kept and the checks D1-D6 (`review`),
 chooses a backup of the database by the updater or confirms an own backup, and starts the
 installation. Then the browser gets the updater cookie and maintenance mode goes on. The database is
 backed up table by table with mysqldump-php from the package (PostgreSQL with `pg_dump`, if PHP may
