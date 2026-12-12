@@ -4,6 +4,7 @@ use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\Language;
 use Admidio\Menu\ValueObject\MenuNode;
 use Admidio\UI\Presenter\PagePresenter;
+use Admidio\UI\Theme\ThemeSmarty;
 use Smarty\Smarty;
 
 /**
@@ -395,14 +396,15 @@ class HtmlPage
     /**
      * Create an object of the template engine Smarty. This object uses the template folder of the
      * current theme. The all cacheable and compilable files will be stored in the templates folder
-     * of **adm_my_files**.
+     * of **adm_my_files**. With a custom theme, a template of the theme that does not work with this
+     * version of Admidio is replaced by the template of the fallback theme (see ThemeSmarty).
      * @return Smarty Returns the initialized Smarty object.
      * @throws Exception
      * @deprecated 5.0.0:5.1.0 Class "HtmlPage" is deprecated, use class "PagePresenter" instead.
      */
     public static function createSmartyObject(): Smarty
     {
-        $smartyObject = new Smarty();
+        $smartyObject = new ThemeSmarty();
 
         try {
             // initialize php template engine smarty
@@ -411,6 +413,9 @@ class HtmlPage
             }
             if (defined('THEME_FALLBACK_PATH')) {
                 $smartyObject->addTemplateDir(THEME_FALLBACK_PATH . '/templates/');
+            }
+            if (defined('THEME_PATH') && defined('THEME_FALLBACK_PATH') && realpath(THEME_PATH) !== realpath(THEME_FALLBACK_PATH)) {
+                $smartyObject->enableThemeFallback(basename(THEME_PATH), THEME_PATH . '/templates/', THEME_FALLBACK_PATH . '/templates/');
             }
 
             $smartyObject->setCacheDir(ADMIDIO_PATH . FOLDER_DATA . '/templates/cache/');
