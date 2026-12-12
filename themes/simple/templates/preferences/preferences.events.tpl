@@ -8,6 +8,7 @@
     {include 'sys-template-parts/form.select.tpl' data=$elements['events_per_page']}
     {include 'sys-template-parts/form.select.tpl' data=$elements['events_weekday_format']}
     {include 'sys-template-parts/form.input.tpl' data=$elements['events_preview_characters']}
+    {include 'sys-template-parts/form.input.tpl' data=$elements['events_reminder_days']}
     {include 'sys-template-parts/form.checkbox.tpl' data=$elements['events_ical_export_enabled']}
     {include 'sys-template-parts/form.checkbox.tpl' data=$elements['events_show_map_link']}
     {include 'sys-template-parts/form.select.tpl' data=$elements['events_list_configuration']}

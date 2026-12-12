@@ -4,6 +4,7 @@ use Admidio\Application\Navigation;
 use Admidio\Changelog\Service\ChangelogService;
 use Admidio\Components\Entity\Component;
 use Admidio\Events\Service\EventChangelog;
+use Admidio\Events\Service\EventReminderService;
 use Admidio\Hooks\Hooks;
 use Admidio\Infrastructure\ChangeNotification;
 use Admidio\Infrastructure\Database;
@@ -347,4 +348,13 @@ if (PHP_SAPI !== 'cli') {
     Hooks::addAction('request_finished', static function () use ($gDb): void {
         InstallationStatistics::sendIfDue($gDb);
     }, Hooks::DEFAULT_PRIORITY, 0, 'installation-statistics');
+}
+
+// Send due event reminders after the response has been sent. On the command line the maintenance
+// job "event-reminders" handles this, so the listener is only registered for web requests and only
+// when today has not been processed yet.
+if (PHP_SAPI !== 'cli' && EventReminderService::mayBeDue()) {
+    Hooks::addAction('request_finished', static function () use ($gDb): void {
+        EventReminderService::runIfDueSilently($gDb);
+    }, Hooks::DEFAULT_PRIORITY, 0, 'event-reminders');
 }
