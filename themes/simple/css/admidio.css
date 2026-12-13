@@ -557,8 +557,8 @@ input[type="file"].btn-secondary:hover:not(:disabled):not([readonly])::file-sele
 
 .btn-check:checked + .btn {
     color: var(--bs-body-bg) !important;
-    background-color: var(--bs-secondary);
-    border-color: var(--bs-secondary) !important;
+    background-color: var(--bs-primary);
+    border-color: var(--bs-primary) !important;
 }
 
 .bg-info {
@@ -1597,19 +1597,6 @@ div.adm-changelog-details-table {
     .admidio-folder-sidebar.collapsed .admidio-folder-sidebar-collapse .bi {
         transform: rotate(-90deg);
     }
-}
-
-/* the selected action of the switch between moving and copying a file */
-.admidio-move-copy-switch .btn {
-    --bs-btn-active-bg: var(--bs-primary);
-    --bs-btn-active-border-color: var(--bs-primary);
-    --bs-btn-active-color: #fff;
-}
-
-.admidio-move-copy-switch .btn-check:checked + .btn {
-    background-color: var(--bs-primary);
-    border-color: var(--bs-primary);
-    color: #fff;
 }
 
 /* the buttons of the switch share the width on small screens, where buttons are as wide as the screen otherwise */
