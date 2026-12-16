@@ -2,11 +2,14 @@
 
 namespace Admidio\UI\Theme;
 
-use Admidio\Infrastructure\Utils\FileSystemUtils;
+use Admidio\Infrastructure\Exception;
+use Admidio\Infrastructure\Utils\SecurityUtils;
 use Admidio\UI\Presenter\PagePresenter;
 use FilesystemIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use RuntimeException;
+use Smarty\CompilerException;
 use Smarty\Resource\FilePlugin;
 use Throwable;
 
@@ -24,8 +27,9 @@ use Throwable;
  * ThemeFilePlugin); all other templates and the CSS of the theme stay in use. The record is kept in
  * **adm_my_files/theme-templates-failed.json** with the modification time of each template. An
  * entry only applies as long as the file is not changed, so a repaired template is used again on
- * the next request. A template the fallback theme does not have cannot be replaced; it is recorded
- * so that the administrator sees it, and a page that uses it still fails.
+ * the next request. The record is replaced as a whole, so a write that is interrupted leaves the
+ * previous record in place. A template the fallback theme does not have cannot be replaced; it is
+ * recorded so that the administrator sees it, and a page that uses it still fails.
  *
  * Only compile errors are found. A template that compiles but expects other variables shows wrong
  * content without an error; for those the core updater warns about the templates of custom themes
@@ -128,12 +132,21 @@ final class ThemeTemplateGuard
         }
 
         $error = self::shorten($exception->getMessage());
-        self::update(static function (array $records) use ($theme, $template, $mtime, $error): array {
-            $records[$theme] ??= array('checked' => '', 'templates' => array());
-            $records[$theme]['templates'][$template] = array('mtime' => $mtime, 'error' => $error, 'time' => date(DATE_ATOM));
+        try {
+            self::update(static function (array $records) use ($theme, $template, $mtime, $error): array {
+                $records[$theme] ??= array('checked' => '', 'templates' => array());
+                $records[$theme]['templates'][$template] = array('mtime' => $mtime, 'error' => $error, 'time' => date(DATE_ATOM));
 
-            return $records;
-        });
+                return $records;
+            });
+        } catch (RuntimeException $saveException) {
+            // without the record the template would not be replaced, so the page fails as before
+            if (isset($gLogger)) {
+                $gLogger->error('TEMPLATE: The broken template "' . $template . '" of the theme "' . $theme . '" could not be recorded: '
+                    . $saveException->getMessage(), array('theme' => $theme, 'template' => $template, 'error' => $error));
+            }
+            return false;
+        }
 
         $replaced = is_file(rtrim($fallbackTemplates, '/\\') . '/' . $template);
         if (isset($gLogger)) {
@@ -147,11 +160,16 @@ final class ThemeTemplateGuard
 
     /**
      * Compile all templates of a theme and record those that fail, replacing what was recorded for
-     * the theme before. Nothing is rendered and no data is needed, so this can run at any time. A
-     * theme that is its own fallback theme has nothing to check.
+     * the theme before. Nothing is rendered or written and no data is needed, so this can run at any
+     * time. A theme that is its own fallback theme has nothing to check.
+     *
+     * Only compile errors of a template count as broken templates. If anything else goes wrong, for
+     * example a template file cannot be read or the record cannot be saved, the check fails as a
+     * whole and the previous record of the theme stays in place.
      * @param string $theme The name of the theme, the name of its folder in themes/.
      * @param string $fallbackTheme The name of the fallback theme.
-     * @return array<string,array{error: string, replaced: bool}> Returns the broken templates of the theme, by their path relative to its templates folder.
+     * @return array<string,array{error: string, replaced: bool}> Returns the broken templates of the theme, by their path relative to its templates folder. A template is only reported as replaced once its record is saved.
+     * @throws Exception SYS_THEME_CHECK_FAILED if the templates could not be checked or the result could not be saved.
      */
     public static function check(string $theme, string $fallbackTheme): array
     {
@@ -164,22 +182,20 @@ final class ThemeTemplateGuard
             return array();
         }
 
-        // The templates are compiled into a folder of their own next to the compiled templates of the
-        // pages, which is removed afterwards: their compiled files would never be used, as a page
-        // loads its templates by name.
-        $compileDir = dirname(self::getRecordFile()) . '/templates/theme-check-' . bin2hex(random_bytes(6)) . '/';
-        $failures = array();
         try {
             $smarty = PagePresenter::createSmartyObject();
             $smarty->setTemplateDir(array($themeTemplates . '/', $fallbackTemplates . '/'));
-            $smarty->setCompileDir($compileDir);
             // every template of the theme is compiled as it is, not its replacement
             $smarty->registerResource('file', new FilePlugin());
 
+            $failures = array();
             foreach (self::findTemplates($themeTemplates) as $template) {
+                // The template is compiled in memory: a page loads its templates by name and never
+                // uses a compiled file of the check, and the check does not depend on the compile folder.
+                $smartyTemplate = $smarty->createTemplate($template);
                 try {
-                    $smarty->createTemplate($template)->compileTemplateSource();
-                } catch (Throwable $exception) {
+                    $smartyTemplate->getCompiler()->compileTemplate($smartyTemplate);
+                } catch (CompilerException $exception) {
                     $failures[$template] = array(
                         'mtime' => (int)filemtime($themeTemplates . '/' . $template),
                         'error' => self::shorten($exception->getMessage()),
@@ -187,19 +203,19 @@ final class ThemeTemplateGuard
                     );
                 }
             }
-        } finally {
-            try {
-                FileSystemUtils::deleteDirectoryIfExists($compileDir, true);
-            } catch (Throwable) {
-                // a folder that is left behind is removed with the compiled templates on the next update
+
+            self::update(static function (array $records) use ($theme, $failures): array {
+                $records[$theme] = array('checked' => date(DATE_ATOM), 'templates' => $failures);
+
+                return $records;
+            });
+        } catch (Throwable $exception) {
+            if (isset($gLogger)) {
+                $gLogger->error('TEMPLATE: The templates of the theme "' . $theme . '" could not be checked: ' . $exception->getMessage(),
+                    array('theme' => $theme));
             }
+            throw new Exception('SYS_THEME_CHECK_FAILED', array(SecurityUtils::encodeHTML($theme), SecurityUtils::encodeHTML(self::shorten($exception->getMessage()))));
         }
-
-        self::update(static function (array $records) use ($theme, $failures): array {
-            $records[$theme] = array('checked' => date(DATE_ATOM), 'templates' => $failures);
-
-            return $records;
-        });
 
         $result = array();
         foreach ($failures as $template => $failure) {
@@ -214,10 +230,11 @@ final class ThemeTemplateGuard
     }
 
     /**
-     * Check the themes that the organizations use (see check()). A theme that is used by several
-     * organizations is checked once for each fallback theme.
-     * @return array<string,array<string,array{error: string, replaced: bool}>> Returns the broken templates by theme; a theme without broken templates has an empty list.
-     * @throws \Admidio\Infrastructure\Exception
+     * Check the themes that the organizations of the installation use (see check()). A theme that is
+     * used by several organizations is checked once for each fallback theme. This is meant for the
+     * update of the installation; a single organization checks only its own theme with check().
+     * @return array<int,array{theme: string, fallbackTheme: string, templates: array<string,array{error: string, replaced: bool}>}> Returns one entry for each checked pair of theme and fallback theme with the broken templates of the theme; a theme without broken templates has an empty list.
+     * @throws Exception
      */
     public static function checkThemesInUse(): array
     {
@@ -241,7 +258,7 @@ final class ThemeTemplateGuard
                 continue;
             }
             $checked[$theme . '/' . $fallbackTheme] = true;
-            $results[$theme] = array_merge($results[$theme] ?? array(), self::check($theme, $fallbackTheme));
+            $results[] = array('theme' => $theme, 'fallbackTheme' => $fallbackTheme, 'templates' => self::check($theme, $fallbackTheme));
         }
 
         return $results;
@@ -361,6 +378,7 @@ final class ThemeTemplateGuard
     /**
      * The record, read once per request. A record that cannot be read or decoded is treated as
      * empty: the worst outcome is that a broken template fails once more and is recorded again.
+     * The record file is only ever replaced as a whole (see update()), so it is read without a lock.
      * @return array<string,array{checked: string, templates: array<string,array{mtime: int, error: string, time: string}>}> Returns the record by theme.
      */
     private static function getRecords(): array
@@ -369,57 +387,57 @@ final class ThemeTemplateGuard
             return self::$records;
         }
 
-        self::$records = array();
         $file = self::getRecordFile();
-        if (!is_file($file)) {
-            return self::$records;
-        }
-
-        $handle = @fopen($file, 'rb');
-        if ($handle === false) {
-            return self::$records;
-        }
-        flock($handle, LOCK_SH);
-        $json = stream_get_contents($handle);
-        flock($handle, LOCK_UN);
-        fclose($handle);
-
+        $json = is_file($file) ? @file_get_contents($file) : false;
         self::$records = self::decode($json === false ? '' : $json);
 
         return self::$records;
     }
 
     /**
-     * Change the record under an exclusive lock, so that two requests that record a template at
-     * the same time do not lose an entry.
+     * Change the record. A lock file next to the record keeps two requests that record a template
+     * at the same time from losing an entry. The new record is written to a temporary file that
+     * then replaces the record, so a write that is interrupted leaves the previous record in place.
      * @param callable(array<string,array<string,mixed>>): array<string,array<string,mixed>> $change Gets the current record and returns the new one.
      * @return void
+     * @throws RuntimeException If the record could not be saved; the previous record is then unchanged.
      */
     private static function update(callable $change): void
     {
-        global $gLogger;
-
         $file = self::getRecordFile();
-        $handle = @fopen($file, 'c+b');
-        if ($handle === false) {
-            if (isset($gLogger)) {
-                $gLogger->error('TEMPLATE: The record of broken theme templates could not be opened.', array('file' => $file));
+        $lock = @fopen($file . '.lock', 'cb');
+        if ($lock === false) {
+            throw new RuntimeException('The lock file of the record ' . $file . ' could not be opened.');
+        }
+
+        $temporaryFile = $file . '.' . bin2hex(random_bytes(6)) . '.tmp';
+        try {
+            if (!flock($lock, LOCK_EX)) {
+                throw new RuntimeException('The record ' . $file . ' could not be locked.');
             }
-            return;
-        }
 
-        flock($handle, LOCK_EX);
-        $json = stream_get_contents($handle);
-        $records = self::decode(json_encode($change(self::decode($json === false ? '' : $json))) ?: '');
+            $json = is_file($file) ? @file_get_contents($file) : '';
+            if ($json === false) {
+                throw new RuntimeException('The record ' . $file . ' could not be read.');
+            }
+            $records = self::decode(json_encode($change(self::decode($json))) ?: '');
+            $content = json_encode($records === array() ? new \stdClass() : $records,
+                JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+            if ($content === false) {
+                throw new RuntimeException('The record ' . $file . ' could not be encoded.');
+            }
+            $content .= PHP_EOL;
 
-        ftruncate($handle, 0);
-        rewind($handle);
-        if ($records !== array()) {
-            fwrite($handle, json_encode($records, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) . PHP_EOL);
+            if (@file_put_contents($temporaryFile, $content) !== strlen($content) || !@rename($temporaryFile, $file)) {
+                throw new RuntimeException('The record ' . $file . ' could not be written.');
+            }
+        } finally {
+            if (is_file($temporaryFile)) {
+                @unlink($temporaryFile);
+            }
+            flock($lock, LOCK_UN);
+            fclose($lock);
         }
-        fflush($handle);
-        flock($handle, LOCK_UN);
-        fclose($handle);
 
         self::$records = $records;
     }

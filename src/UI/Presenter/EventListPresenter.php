@@ -804,7 +804,7 @@ class EventListPresenter extends PagePresenter
                             $actionsTemplate->assign('cardActions', true);
                             $actionsTemplate->assign('data', array('uuid' => $eventUUID, 'actions' => $cardActions));
                             $actionsTemplate->assign('listId', 'events');
-                            $page->addHtml('<div class="col-auto ms-auto text-nowrap">' . $actionsTemplate->fetch() . '</div>');
+                            $page->addHtml('<div class="col-auto ms-auto text-nowrap">' . $page->getSmartyTemplate()->fetch($actionsTemplate) . '</div>');
                         }
                         $page->addHtml('
                             </div>
@@ -926,7 +926,7 @@ class EventListPresenter extends PagePresenter
                         $actionsTemplate = $page->getSmartyTemplate()->createTemplate('sys-template-parts/list.functions.tpl');
                         $actionsTemplate->assign('data', array('uuid' => $eventUUID, 'actions' => $actions));
                         $actionsTemplate->assign('listId', 'events');
-                        $columnValues[] = $actionsTemplate->fetch();
+                        $columnValues[] = $page->getSmartyTemplate()->fetch($actionsTemplate);
                     }
 
                     $data['rows'][] = array('id' => 'evt_' . $event->getValue('dat_uuid'), 'class' => $cssClass, 'data' => $columnValues);
