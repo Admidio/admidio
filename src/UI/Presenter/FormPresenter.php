@@ -1081,7 +1081,8 @@ class FormPresenter
             $optionsAll['property'] = self::FIELD_DEFAULT;
         }
 
-        $moveTemplate = PagePresenter::createSmartyObject()->createTemplate('sys-template-parts/list.move.tpl');
+        $moveSmarty = PagePresenter::createSmartyObject();
+        $moveTemplate = $moveSmarty->createTemplate('sys-template-parts/list.move.tpl');
         $moveActions = array();
         foreach (array('UP' => 'SYS_MOVE_UP', 'DOWN' => 'SYS_MOVE_DOWN', 'FREE' => 'SYS_MOVE_VAR') as $direction => $label) {
             $moveActions[] = array(
@@ -1092,7 +1093,7 @@ class FormPresenter
             );
         }
         $moveTemplate->assign('moveActions', $moveActions);
-        $moveButtons = $moveTemplate->fetch();
+        $moveButtons = $moveSmarty->fetch($moveTemplate);
 
         $this->addJavascriptCode('
             function addOptionRow(dataId, checkUrl, deleteUrl, csrfToken, translationStrings) {

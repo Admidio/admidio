@@ -2255,6 +2255,7 @@
   <string name="SYS_TFA_TOTP_CODE_MISSING">Du hast die Zwei-Faktor-Authentifizierung für dein Konto aktiviert. Bitte gib den Authentifizierungscode aus deiner Authenticator-App ein.</string>
   <string name="SYS_THEME_CHECK">Theme prüfen</string>
   <string name="SYS_THEME_CHECK_DESC">Prüft, ob alle Vorlagen des Themes mit dieser Version von Admidio funktionieren. Vorlagen, die nicht funktionieren, werden durch die Vorlagen des Fallback-Themes ersetzt, bis sie angepasst sind. Die Prüfung läuft auch nach jedem Update und beim Speichern der Design-Einstellungen.</string>
+  <string name="SYS_THEME_CHECK_FAILED">Die Vorlagen des Themes #VAR1_BOLD# konnten nicht geprüft werden, daher bleibt das Ergebnis der vorherigen Prüfung bestehen. Grund: #VAR2#</string>
   <string name="SYS_THEME_CHECK_IN_PREFERENCES">Theme in den Einstellungen prüfen</string>
   <string name="SYS_THEME_NOT_CHECKED">Die Vorlagen des Themes #VAR1_BOLD# wurden noch nicht geprüft.</string>
   <string name="SYS_THEME_TEMPLATES_NOT_REPLACED">Folgende Vorlagen des Themes #VAR1_BOLD# funktionieren mit dieser Version von Admidio nicht und können nicht ersetzt werden, weil das Fallback-Theme keine Vorlage mit demselben Namen hat. Seiten, die sie verwenden, schlagen fehl, bis sie angepasst sind:</string>

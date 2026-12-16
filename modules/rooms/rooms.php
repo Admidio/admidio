@@ -120,7 +120,7 @@ try {
         <div class="card admidio-blog" id="room_' . $room->getValue('room_uuid') . '">
             <div class="card-header">
                 <i class="bi bi-house-door-fill"></i>' . $room->getValue('room_name') . '
-                <div class="float-end">' . $actionsTemplate->fetch() . '</div>
+                <div class="float-end">' . $page->getSmartyTemplate()->fetch($actionsTemplate) . '</div>
             </div>
             <div class="card-body">
                 <div class="row">

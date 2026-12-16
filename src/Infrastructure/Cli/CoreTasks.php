@@ -677,7 +677,7 @@ final class CoreTasks
             'htaccess:disable [--yes]', 'PREFERENCES', true, array(),
             array(self::opt('yes', 'Confirm removal of protection.', '', false, false, true)));
         self::task('theme:check', 'themeCheck',
-            'Compile the templates of the custom themes the organizations use. Templates that do not work with this version are replaced by the templates of the fallback theme. Exits with 3 if any template is broken.',
+            'Compile the templates of the custom theme of the current organization. Templates that do not work with this version are replaced by the templates of the fallback theme. Exits with 3 if any template is broken.',
             'theme:check [--format=table|json|json-api|csv|md|dokuwiki]', 'PREFERENCES', true, array(),
             array(self::opt('format', 'Output format.', 'FORMAT', false, false, false, array('table', 'json', 'json-api', 'csv', 'md', 'dokuwiki'))));
         self::task('maintenance:repair-categories', 'repairCategories', 'Run the native category repair operation.',
@@ -3352,30 +3352,37 @@ final class CoreTasks
     }
 
     /**
-     * Check the templates of the custom themes the organizations use and list those that do not
-     * work with this version of Admidio, see ThemeTemplateGuard::checkThemesInUse().
+     * Check the templates of the custom theme of the current organization and list those that do
+     * not work with this version of Admidio, see ThemeTemplateGuard::check(). Only the theme of the
+     * current organization is checked, as the right to run the command is checked for it; the
+     * update checks the themes of all organizations.
      * @param array<int,string> $arguments The arguments of the command; it has none.
      * @param array<string,mixed> $options The options of the command, of which only --format is used.
      * @return int Returns EXIT_SUCCESS if all templates work, otherwise EXIT_STATE_NOT_OK.
-     * @throws Exception
+     * @throws Exception If the templates could not be checked; the previous result of the check then stays in place.
      */
     public static function themeCheck(array $arguments, array $options): int
     {
+        global $gSettingsManager;
+
+        $theme = $gSettingsManager->getString('theme');
+        $fallbackTheme = $gSettingsManager->getString('theme_fallback');
         $rows = array();
-        foreach (ThemeTemplateGuard::checkThemesInUse() as $theme => $templates) {
-            foreach ($templates as $template => $result) {
-                $rows[] = array(
-                    'theme' => $theme,
-                    'template' => $template,
-                    'replaced' => $result['replaced'] ? 'yes' : 'no',
-                    'error' => $result['error']
-                );
-            }
+        foreach (ThemeTemplateGuard::check($theme, $fallbackTheme) as $template => $result) {
+            $rows[] = array(
+                'theme' => $theme,
+                'fallback_theme' => $fallbackTheme,
+                'template' => $template,
+                'replaced' => $result['replaced'] ? 'yes' : 'no',
+                'error' => $result['error']
+            );
         }
 
         $format = CliApplication::optionString($options, 'format', 'table');
         if ($rows === array() && $format === 'table') {
-            CliApplication::writeSuccess('All templates of the custom themes work with this version.', $options);
+            CliApplication::writeSuccess($theme === $fallbackTheme
+                ? 'The organization uses the theme "' . $theme . '" without a fallback theme, so there is nothing to check.'
+                : 'All templates of the theme "' . $theme . '" work with this version.', $options);
         } else {
             CliApplication::writeRows($rows, $format, $options);
         }

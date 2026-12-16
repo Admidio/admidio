@@ -2306,6 +2306,7 @@
   <string name="SYS_TFA_TOTP_CODE_MISSING">You have enabled two-factor authentication for your account. Please enter the code from your authenticator app.</string>
   <string name="SYS_THEME_CHECK">Check theme</string>
   <string name="SYS_THEME_CHECK_DESC">Checks whether all templates of the theme work with this version of Admidio. Templates that do not work are replaced by the templates of the fallback theme until they are adapted. The check also runs after every update and when the preferences of the design are saved.</string>
+  <string name="SYS_THEME_CHECK_FAILED">The templates of the theme #VAR1_BOLD# could not be checked, so the result of the previous check stays in place. Reason: #VAR2#</string>
   <string name="SYS_THEME_CHECK_IN_PREFERENCES">Check the theme in the preferences</string>
   <string name="SYS_THEME_NOT_CHECKED">The templates of the theme #VAR1_BOLD# have not been checked yet.</string>
   <string name="SYS_THEME_TEMPLATES_NOT_REPLACED">The following templates of the theme #VAR1_BOLD# do not work with this version of Admidio and cannot be replaced, because the fallback theme has no template with the same name. Pages that use them fail until they are adapted:</string>

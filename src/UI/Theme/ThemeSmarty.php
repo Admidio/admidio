@@ -4,6 +4,7 @@ namespace Admidio\UI\Theme;
 
 use Smarty\CompilerException;
 use Smarty\Smarty;
+use Smarty\Template;
 
 /**
  * The Smarty object of Admidio. With a custom theme, a template of the theme that does not work with
@@ -15,6 +16,10 @@ use Smarty\Smarty;
  * if fetch() or display() fail because a template of the theme cannot be compiled, the template is
  * recorded as broken and the page is rendered once more, now with the template of the fallback
  * theme. Later requests skip the template from the start.
+ *
+ * This also works for a template object of createTemplate() as long as it is rendered through
+ * fetch() or display() of this object, for example **$smarty->fetch($template)**. Calling fetch() of
+ * the template object itself bypasses the fallback.
  *
  * @copyright The Admidio Team
  * @see https://www.admidio.org/
@@ -70,8 +75,8 @@ class ThemeSmarty extends Smarty
     public function fetch($template = null, $cache_id = null, $compile_id = null)
     {
         return $this->renderWithFallback(
-            fn ($compileId) => parent::fetch($template, $cache_id, $compileId),
-            is_string($template),
+            fn ($attempt, $compileId) => parent::fetch($attempt, $cache_id, $compileId),
+            $template,
             $compile_id
         );
     }
@@ -89,8 +94,8 @@ class ThemeSmarty extends Smarty
     public function display($template = null, $cache_id = null, $compile_id = null)
     {
         $this->renderWithFallback(
-            fn ($compileId) => parent::display($template, $cache_id, $compileId),
-            is_string($template),
+            fn ($attempt, $compileId) => parent::display($attempt, $cache_id, $compileId),
+            $template,
             $compile_id
         );
     }
@@ -100,20 +105,26 @@ class ThemeSmarty extends Smarty
      * and render again. Smarty keeps the templates it has loaded, together with the file it found,
      * for the lifetime of the Smarty object, and identifies them by name and compile ID. So the
      * next attempt uses another compile ID, which makes Smarty look up every template again; its
-     * compiled files are removed afterwards.
-     * @param callable(mixed): mixed $render Renders the template with the given compile ID.
-     * @param bool $canRetry Whether the template is given by name. A template object keeps its files and cannot be rendered again.
+     * compiled files are removed afterwards. A template object keeps the file it found, so the next
+     * attempt uses a new template object with the same name and the variables that were assigned
+     * to the template object itself.
+     * @param callable(mixed, mixed): mixed $render Renders the given template name or object with the given compile ID.
+     * @param mixed $template The name of the template or a template object, as the caller passed it.
      * @param mixed $compileId The compile ID the caller asked for.
      * @return mixed Returns what the rendering returns.
      * @throws \Smarty\Exception
      */
-    private function renderWithFallback(callable $render, bool $canRetry, mixed $compileId): mixed
+    private function renderWithFallback(callable $render, mixed $template, mixed $compileId): mixed
     {
+        $canRetry = is_string($template) || $template instanceof Template;
         $retryIds = array();
         try {
             for ($attempt = 0; ; ++$attempt) {
                 try {
-                    return $render($attempt === 0 ? $compileId : end($retryIds));
+                    if ($attempt === 0) {
+                        return $render($template, $compileId);
+                    }
+                    return $render($template instanceof Template ? $this->recreateTemplate($template, end($retryIds)) : $template, end($retryIds));
                 } catch (CompilerException $exception) {
                     if (!$canRetry || $this->theme === '' || $attempt >= self::MAX_RETRIES
                         || !ThemeTemplateGuard::recordFailure($exception, $this->theme, $this->themeTemplates, $this->fallbackTemplates)) {
@@ -127,5 +138,26 @@ class ThemeSmarty extends Smarty
                 $this->clearCompiledTemplate(null, $retryId);
             }
         }
+    }
+
+    /**
+     * A new template object for the same template as a template object whose rendering failed, so
+     * that Smarty looks up its file again. It has the same parent, cache ID and caching and gets the
+     * variables that were assigned to the failed template object itself; the variables of its
+     * parent are still found through the parent.
+     * @param Template $template The template object whose rendering failed.
+     * @param string $compileId The compile ID of the new attempt.
+     * @return Template Returns the new template object.
+     * @throws \Smarty\Exception
+     */
+    private function recreateTemplate(Template $template, string $compileId): Template
+    {
+        $retry = $this->createTemplate($template->template_resource, $template->cache_id, $compileId, $template->parent);
+        $retry->caching = $template->caching;
+        foreach ($template->getTemplateVars(null, false) as $name => $value) {
+            $retry->assign($name, $value);
+        }
+
+        return $retry;
     }
 }

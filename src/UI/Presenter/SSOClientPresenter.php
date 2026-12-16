@@ -109,7 +109,7 @@ class SSOClientPresenter extends PagePresenter
 
                 var newCellButtons = newTableRow.insertCell(-1);
                 newCellButtons.classList.add("text-nowrap", "align-middle", "px-0");
-                htmlMoveButtons = ' . json_encode($this->smarty->createTemplate('sys-template-parts/list.move.tpl', array('moveActions' => array(array('direction' => 'FREE', 'label' => $gL10n->get('SYS_MOVE_VAR'), 'class' => 'admidio-move-row'))))->fetch(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) . ' +
+                htmlMoveButtons = ' . json_encode($this->smarty->fetch($this->smarty->createTemplate('sys-template-parts/list.move.tpl', array('moveActions' => array(array('direction' => 'FREE', 'label' => $gL10n->get('SYS_MOVE_VAR'), 'class' => 'admidio-move-row'))))), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) . ' +
                         "<a class=\"admidio-icon-link admidio-delete\">" +
                         "        <i class=\"bi bi-trash\" data-bs-toggle=\"tooltip\" title=\"' . $gL10n->get('SYS_DELETE') . '\"></i></a>";
                 newCellButtons.innerHTML = htmlMoveButtons;
@@ -967,7 +967,7 @@ class SSOClientPresenter extends PagePresenter
         $template = $this->smarty->createTemplate('sys-template-parts/list.action.tpl');
         $template->assign('actionItem', $action);
         $template->assign('actionClass', 'admidio-icon-link');
-        return $template->fetch();
+        return $this->smarty->fetch($template);
     }
 
     /**
@@ -1079,7 +1079,7 @@ class SSOClientPresenter extends PagePresenter
             $actionsTemplate = $this->smarty->createTemplate('sys-template-parts/list.functions.tpl');
             $actionsTemplate->assign('data', array('uuid' => $clientUUID, 'actions' => $actions));
             $actionsTemplate->assign('listId', 'sso-clients-saml');
-            $templateClient[] = $actionsTemplate->fetch();
+            $templateClient[] = $this->smarty->fetch($actionsTemplate);
 
             $columnValues[] = array(
                 'id' => 'adm_saml_client_' . $clientUUID,
@@ -1148,7 +1148,7 @@ class SSOClientPresenter extends PagePresenter
             $actionsTemplate = $this->smarty->createTemplate('sys-template-parts/list.functions.tpl');
             $actionsTemplate->assign('data', array('uuid' => $clientUUID, 'actions' => $actions));
             $actionsTemplate->assign('listId', 'sso-clients-oidc');
-            $templateClient[] = $actionsTemplate->fetch();
+            $templateClient[] = $this->smarty->fetch($actionsTemplate);
 
             $columnValues[] = array(
                 'id' => 'adm_oidc_client_' . $clientUUID,
