@@ -372,9 +372,15 @@ class EventService
 
     /**
      * Export matching events as iCal and send the file to the browser.
+     * @param string $eventUUID UUID of a single event that should be exported
+     * @param string $categoryUUID UUID of the calendar whose events should be exported
+     * @param string $dateFrom First date of the exported range, or empty for the default range
+     * @param string $dateTo Last date of the exported range, or empty for the default range
+     * @param bool $inline Whether the response should be displayed inline instead of as an attachment
+     * @param bool $varyByAuthorization Add a Vary header for responses that depend on Basic authentication
      * @throws Exception
      */
-    public function exportICal(string $eventUUID = '', string $categoryUUID = '', string $dateFrom = '', string $dateTo = '', bool $inline = false): void
+    public function exportICal(string $eventUUID = '', string $categoryUUID = '', string $dateFrom = '', string $dateTo = '', bool $inline = false, bool $varyByAuthorization = false): void
     {
         global $gCurrentOrganization, $gSettingsManager, $gTimezone;
 
@@ -413,7 +419,11 @@ class EventService
 
         // necessary for IE, because without it the download with SSL has problems
         header('Cache-Control: private');
-        header('Pragma: public');
+        if ($varyByAuthorization) {
+            header('Vary: Authorization');
+        } else {
+            header('Pragma: public');
+        }
 
         $eventRecords = $events->getDataSet()['recordset'];
         echo (new EventICalExportService($this->database, $gTimezone))->createCalendar($eventRecords);
