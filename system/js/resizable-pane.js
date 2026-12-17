@@ -6,8 +6,9 @@
  * handle with the mouse or a finger, or with the keyboard when the handle has the focus: arrow keys (with Shift
  * larger steps), Home (minimum) and End (maximum). A double click restores the default width. The script only
  * sets a CSS custom property at the pane, the stylesheet of the page uses it as width, e.g.
- * width: var(--admidio-pane-width, 18rem). The handle only works while it is visible, so the stylesheet decides
- * when the width can be changed, e.g. not on small screens. The styles of the handle are in css/resizable-pane.css.
+ * width: var(--admidio-pane-width, 18rem). If the stylesheet doesn't use the property, e.g. an older copy of a
+ * theme, the handle is hidden. The handle only works while it is visible, so the stylesheet decides when the width
+ * can be changed, e.g. not on small screens. The styles of the handle are in css/resizable-pane.css.
  *
  * @copyright The Admidio Team
  * @see https://www.admidio.org/
@@ -52,7 +53,13 @@ class AdmResizablePane {
             onResizeEnd: null
         }, options || {});
 
-        this.dragging = false;
+        // the width that the user has chosen, 0 = default width of the stylesheet; the local storage only keeps it
+        // for the next page load, so it is also used if the storage can't be read or written
+        this.preferredWidth = this.readWidth();
+        // null = not checked yet, false = the stylesheet doesn't use the property, e.g. an older theme
+        this.supported = null;
+        // id of the pointer that drags the handle, null if the handle is not dragged
+        this.pointerId = null;
         // two quick drags are also a double click, but must not restore the default width
         this.dragMoved = false;
         this.dragStartX = 0;
@@ -61,15 +68,16 @@ class AdmResizablePane {
 
         this.handle.addEventListener("pointerdown", (event) => this.startDrag(event));
         this.handle.addEventListener("pointermove", (event) => this.drag(event));
-        this.handle.addEventListener("pointerup", () => this.stopDrag());
-        this.handle.addEventListener("pointercancel", () => this.stopDrag());
-        this.handle.addEventListener("lostpointercapture", () => this.stopDrag());
+        this.handle.addEventListener("pointerup", (event) => this.endDrag(event, true));
+        this.handle.addEventListener("pointercancel", (event) => this.endDrag(event, false));
+        // the capture is also lost after pointerup, then the drag has already ended
+        this.handle.addEventListener("lostpointercapture", (event) => this.endDrag(event, false));
         this.handle.addEventListener("keydown", (event) => this.keydown(event));
         this.handle.addEventListener("dblclick", () => {
             if (this.dragMoved) return;
             this.reset();
         });
-        // a smaller window may need a smaller pane, the remembered width is used again when there is space
+        // a smaller window may need a smaller pane, the chosen width is used again when there is space
         window.addEventListener("resize", () => this.refresh());
 
         this.refresh();
@@ -100,18 +108,27 @@ class AdmResizablePane {
     }
 
     /**
-     * Sets the width of the pane within the limits. The width is not remembered.
-     * @param {number} width Width in pixels, 0 restores the default width of the stylesheet.
-     * @returns {number} The width that is used, 0 for the default width.
+     * Shows the pane with a width within the limits. The width is not remembered, see refresh() and reset().
+     * @param {number} width Width in pixels, 0 shows the default width of the stylesheet, but also within the limits.
+     * @returns {number} The width that is used, 0 if the default width of the stylesheet is within the limits.
      */
     setWidth(width) {
         const limits = this.getLimits();
+        const clamp = (value) => Math.min(limits.max, Math.max(limits.min, Math.round(value)));
         if (width > 0) {
-            width = Math.min(limits.max, Math.max(limits.min, Math.round(width)));
+            width = clamp(width);
             this.pane.style.setProperty(this.options.property, width + "px");
         } else {
             width = 0;
             this.pane.style.removeProperty(this.options.property);
+            // the default width of the stylesheet may be larger than the limit, e.g. in a small window
+            if (this.isActive()) {
+                const defaultWidth = this.getWidth();
+                if (defaultWidth > 0 && clamp(defaultWidth) !== Math.round(defaultWidth)) {
+                    width = clamp(defaultWidth);
+                    this.pane.style.setProperty(this.options.property, width + "px");
+                }
+            }
         }
         this.handle.setAttribute("aria-valuemin", String(limits.min));
         this.handle.setAttribute("aria-valuemax", String(limits.max));
@@ -120,17 +137,24 @@ class AdmResizablePane {
     }
 
     /**
-     * Sets the remembered width again, e.g. after the pane was shown or the window size changed.
+     * Shows the chosen width again, e.g. after the pane was shown or the window size changed.
      */
     refresh() {
-        this.setWidth(this.readWidth());
+        this.checkSupport();
+        this.setWidth(this.preferredWidth);
     }
 
     /**
-     * Restores the default width and forgets the remembered width.
+     * Restores the default width and forgets the chosen width.
      */
     reset() {
-        this.saveWidth(this.setWidth(0));
+        this.choose(0);
+    }
+
+    // remembers the width that the user has chosen and shows it
+    choose(width) {
+        this.preferredWidth = this.setWidth(width);
+        this.saveWidth(this.preferredWidth);
         this.resizeEnd();
     }
 
@@ -138,7 +162,7 @@ class AdmResizablePane {
         if (this.options.storageKey === "") return 0;
         try {
             const width = parseInt(window.localStorage.getItem(this.options.storageKey), 10);
-            if (isNaN(width)) {
+            if (isNaN(width) || width < 0) {
                 return 0;
             }
             return width;
@@ -156,13 +180,32 @@ class AdmResizablePane {
                 window.localStorage.removeItem(this.options.storageKey);
             }
         } catch (e) {
-            // the width is only not remembered
+            // the width is only not remembered for the next page load
         }
     }
 
     // the handle only works while the stylesheet shows it
     isActive() {
         return this.handle.getClientRects().length > 0;
+    }
+
+    // A theme whose stylesheet doesn't use the property for the width of the pane, e.g. an older copy of a theme,
+    // would show a handle that does nothing. The first time the handle is shown, the property is set to a test
+    // value; if the pane doesn't follow, the handle is hidden.
+    checkSupport() {
+        if (this.supported !== null || !this.isActive()) return;
+        this.pane.style.removeProperty(this.options.property);
+        const before = this.getWidth();
+        let test = before - 24;
+        if (test < 1) {
+            test = before + 24;
+        }
+        this.pane.style.setProperty(this.options.property, test + "px");
+        this.supported = Math.abs(this.getWidth() - test) < 2;
+        this.pane.style.removeProperty(this.options.property);
+        if (!this.supported) {
+            this.handle.hidden = true;
+        }
     }
 
     // in a right-to-left layout the pane becomes wider when the handle is moved to the left
@@ -174,33 +217,46 @@ class AdmResizablePane {
     }
 
     startDrag(event) {
-        if (event.button !== 0 || !this.isActive()) return;
+        // a second finger can't take over the drag of the first one
+        if (event.button !== 0 || this.pointerId !== null || !this.isActive()) return;
         event.preventDefault();
-        this.dragging = true;
+        this.pointerId = event.pointerId;
         this.dragMoved = false;
         this.dragStartX = event.clientX;
         this.dragStartWidth = this.getWidth();
-        this.handle.setPointerCapture(event.pointerId);
+        try {
+            this.handle.setPointerCapture(event.pointerId);
+        } catch (e) {
+            // without the capture the drag ends when the pointer leaves the handle
+        }
         document.body.classList.add("admidio-resizing");
     }
 
     drag(event) {
-        if (!this.dragging) return;
+        if (event.pointerId !== this.pointerId) return;
         const moved = (event.clientX - this.dragStartX) * this.direction();
         if (Math.abs(moved) > 2) {
             this.dragMoved = true;
         }
+        if (!this.dragMoved) return;
         // a width of 0 would restore the default width, so the minimum is used when dragging further
         this.setWidth(Math.max(1, this.dragStartWidth + moved));
         this.resizeSoon();
     }
 
-    stopDrag() {
-        if (!this.dragging) return;
-        this.dragging = false;
+    // a released pointer keeps the new width, a cancelled drag shows the chosen width again; a click without
+    // moving the pointer changes nothing
+    endDrag(event, keep) {
+        if (this.pointerId === null || event.pointerId !== this.pointerId) return;
+        this.pointerId = null;
         document.body.classList.remove("admidio-resizing");
-        this.saveWidth(this.setWidth(this.getWidth()));
-        this.resizeEnd();
+        if (!this.dragMoved) return;
+        if (keep) {
+            this.choose(this.getWidth());
+        } else {
+            this.setWidth(this.preferredWidth);
+            this.resizeEnd();
+        }
     }
 
     keydown(event) {
@@ -224,8 +280,7 @@ class AdmResizablePane {
             return;
         }
         event.preventDefault();
-        this.saveWidth(this.setWidth(Math.max(1, width)));
-        this.resizeEnd();
+        this.choose(Math.max(1, width));
     }
 
     // calls onResize at most once per frame while the handle is dragged
