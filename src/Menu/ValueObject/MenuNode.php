@@ -81,9 +81,13 @@ class MenuNode
      * @param string $parentMenuItemId The id of the parent item to which this item will be added.
      * @param int $badgeCount If set > 0 than a small badge with the number will be shown after the menu item name
      * @param string $description An optional description of the menu node that could be shown in some output cases
+     * @param array<string,mixed> $options Optional behaviour of the item in the functions menu of a page, with the
+     *                                     keys **class**, **popup**, **popupClass**, **dataMessage**, **dataHref**
+     *                                     and **buttons** as described for the filter **page_function_items** in
+     *                                     PageExtensions. Other keys are ignored.
      * @throws Exception
      */
-    public function addItem(string $id, string $name, string $url, string $icon, string $parentMenuItemId = '', int $badgeCount = 0, string $description = ''): void
+    public function addItem(string $id, string $name, string $url, string $icon, string $parentMenuItemId = '', int $badgeCount = 0, string $description = '', array $options = array()): void
     {
         $node['id'] = $id;
 
@@ -108,6 +112,18 @@ class MenuNode
             $node['icon'] = 'bi bi-' . $icon;
         }
         $node['badgeCount'] = $badgeCount;
+
+        foreach (array('class', 'popup', 'popupClass', 'dataMessage', 'dataHref', 'buttons') as $key) {
+            if (isset($options[$key])) {
+                $node[$key] = $options[$key];
+            }
+        }
+        if (!empty($node['popup'])) {
+            $node['popupClass'] ??= '';
+        } elseif (isset($node['dataMessage'])) {
+            $node['dataHref'] ??= '';
+            $node['buttons'] ??= 'yes-no';
+        }
 
         if ($parentMenuItemId === '') {
             $this->nodeEntries[$id] = $node;

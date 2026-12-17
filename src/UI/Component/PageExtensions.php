@@ -54,24 +54,27 @@ use UnexpectedValueException;
  * - **id** (required) The HTML id of the button: letters, digits, `-` and `_`. The buttons of the core
  *   start with `menu_item_`; a plugin starts the id of its own buttons with its plugin ID.
  * - **name** (required) The text of the button, or a translation ID.
- * - **url** (optional) The link, used as given, e.g. from Plugin::getUrl().
+ * - **url** (optional) The link, e.g. from Plugin::getUrl().
  * - **icon** (optional) Bootstrap icon class, e.g. `bi-incognito`.
  * - **badgeCount** (optional) A number shown as a badge after the text, if it is greater than 0.
  * - **items** (optional) A list of buttons of the same shape (without further items): the button
- *   becomes a dropdown, or a split button if it has a url of its own.
+ *   becomes a dropdown. If it has a url of its own, a popup or a confirmation, it becomes a split
+ *   button: the button itself does its action, the arrow opens the dropdown.
  * - **class** (optional) Additional CSS classes.
  * - **popup** (optional) Open the url in the modal dialog of the page instead of following it; the url
- *   then answers with the content of the dialog, like the other popups of Admidio.
+ *   (required then) answers with the content of the dialog, like the other popups of Admidio.
  *   **popupClass** (optional) is the size class of that dialog, e.g. `modal-lg`.
  * - **dataMessage** (optional) Ask for confirmation first, with this text (HTML) in a dialog. On
- *   "yes" the dialog runs the JavaScript of **dataHref**, e.g.
+ *   "yes" the dialog runs the JavaScript of **dataHref** (required then), e.g.
  *   `redirectPost('<url>', {adm_csrf_token: '<token>'})` for an action that needs a POST. **buttons**
- *   (optional, default `yes-no`) are the buttons of the dialog, as for **list_row_actions**.
+ *   (optional) are the buttons of the dialog; `yes-no` is the only value and the default.
  *
- * The name and the url of a button are written into the page as they are, as for the buttons of the
- * core, so a plugin encodes what it did not write itself. A popup or a confirmation only works with a
- * theme whose functions menu knows these keys; another theme renders the button as a plain link to
- * its url.
+ * The name of a button is HTML, as for the buttons of the core, which get it from $gL10n->get(); so
+ * are the message of a confirmation and the JavaScript of dataHref. A plugin encodes what it did not
+ * write itself, e.g. a user name with SecurityUtils::encodeHTML(). The url is encoded by the template.
+ * The ids of the buttons are unique; a second button with the same id is dropped. A popup or a
+ * confirmation only works with a theme whose functions menu knows these keys; another theme renders
+ * the button as a plain link to its url.
  *
  * Texts and URLs of the other filters are encoded by the templates. A filter that fails is logged and ignored, and so is
  * every entry that is not valid: a broken plugin must neither take the page frame down nor hide the
@@ -144,17 +147,17 @@ final class PageExtensions
      * @param object $page The page that is rendered (a PagePresenter).
      * @param array<array-key,array<string,mixed>> $items The buttons the page has, in the format of
      *                                                     MenuNode::getAllItems().
-     * @return array<int,array<string,mixed>>
+     * @return array<array-key,array<string,mixed>> The buttons keyed by their id, as MenuNode::getAllItems()
+     *                                              returns them. Without a filter they are $items unchanged.
      */
     public static function getFunctionItems(object $page, array $items): array
     {
-        $items = array_values($items);
         if (!Hooks::hasFilter(self::HOOK_FUNCTION_ITEMS)) {
             return $items;
         }
 
         try {
-            $filtered = Hooks::applyTypedFilters(self::HOOK_FUNCTION_ITEMS, $items, $page);
+            $filtered = Hooks::applyTypedFilters(self::HOOK_FUNCTION_ITEMS, array_values($items), $page);
         } catch (\Throwable $exception) {
             self::logError('The buttons of the page could not be filtered.', array('hook' => self::HOOK_FUNCTION_ITEMS, 'error' => $exception->getMessage()));
             return $items;
@@ -163,7 +166,12 @@ final class PageExtensions
         $valid = array();
         foreach ($filtered as $index => $item) {
             try {
-                $valid[] = self::normalizeFunctionItem($item, true);
+                $button = self::normalizeFunctionItem($item, true);
+                if (isset($valid[$button['id']])) {
+                    throw new UnexpectedValueException('the id "' . $button['id'] . '" is already used by another button.');
+                }
+                // keyed by the id, as MenuNode::getAllItems() returns the buttons to the theme
+                $valid[$button['id']] = $button;
             } catch (\Throwable $exception) {
                 self::logError('A button of the page was ignored because it is invalid.', array(
                     'hook' => self::HOOK_FUNCTION_ITEMS,
@@ -417,10 +425,11 @@ final class PageExtensions
             throw new UnexpectedValueException('the "badgeCount" of a button is a number.');
         }
 
+        $url = self::text($item, 'url', '#');
         $button = array(
             'id' => $id,
             'name' => $name,
-            'url' => self::text($item, 'url', '#'),
+            'url' => $url,
             'icon' => $icon,
             'badgeCount' => (int)$badgeCount,
             'description' => Language::translateIfTranslationStrId(self::text($item, 'description')),
@@ -428,12 +437,21 @@ final class PageExtensions
         );
 
         if (!empty($item['popup'])) {
+            if (str_ends_with($url, '#')) {
+                throw new UnexpectedValueException('a button that opens a popup needs the "url" of the popup.');
+            }
             $button['popup'] = true;
             $button['popupClass'] = (string)preg_replace('/[^A-Za-z0-9 _-]/', '', self::text($item, 'popupClass'));
         } elseif (isset($item['dataMessage'])) {
             $button['dataMessage'] = self::text($item, 'dataMessage');
             $button['dataHref'] = self::text($item, 'dataHref');
             $button['buttons'] = self::text($item, 'buttons', 'yes-no');
+            if ($button['dataMessage'] === '' || $button['dataHref'] === '') {
+                throw new UnexpectedValueException('a button that asks for confirmation needs a "dataMessage" and a "dataHref".');
+            }
+            if ($button['buttons'] !== 'yes-no') {
+                throw new UnexpectedValueException('the "buttons" of a confirmation are "yes-no".');
+            }
         }
 
         if (array_key_exists('items', $item)) {
