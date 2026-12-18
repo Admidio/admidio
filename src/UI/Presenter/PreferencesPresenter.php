@@ -2945,6 +2945,15 @@ class PreferencesPresenter extends PagePresenter
             (bool)$formValues['sso_allow_private_network'],
             array('helpTextId' => 'SYS_SSO_ALLOW_PRIVATE_NETWORK_DESC')
         );
+        // Only an organization with a parent or child organization can share its roles.
+        if ($gCurrentOrganization->isChildOrganization() || $gCurrentOrganization->isParentOrganization()) {
+            $formSSO->addCheckbox(
+                'sso_share_roles_with_related_orgs',
+                $gL10n->get('SYS_SSO_SHARE_ROLES'),
+                (bool)($formValues['sso_share_roles_with_related_orgs'] ?? false),
+                array('helpTextId' => 'SYS_SSO_SHARE_ROLES_DESC')
+            );
+        }
 
 
         $formSSO->addSubmitButton(

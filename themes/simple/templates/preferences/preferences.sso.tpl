@@ -211,6 +211,9 @@
     {include 'sys-template-parts/form.separator.tpl' data=$elements['sso_advanced_settings']}
     <div id="sso_advanced_settings_contents" {if !empty($elements['sso_advanced_settings'].collapsed)} style="display: none;" {/if}>
         {include 'sys-template-parts/form.checkbox.tpl' data=$elements['sso_allow_private_network']}
+        {if isset($elements['sso_share_roles_with_related_orgs'])}
+            {include 'sys-template-parts/form.checkbox.tpl' data=$elements['sso_share_roles_with_related_orgs']}
+        {/if}
     </div>
 
 
