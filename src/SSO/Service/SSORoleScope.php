@@ -3,6 +3,8 @@ namespace Admidio\SSO\Service;
 
 use Admidio\Infrastructure\Database;
 use Admidio\Infrastructure\Exception;
+use Admidio\Organizations\Entity\Organization;
+use Admidio\Preferences\ValueObject\SettingsManager;
 
 /**
  * Decides which roles a single sign-on client may offer, map and send.
@@ -10,6 +12,10 @@ use Admidio\Infrastructure\Exception;
  * A client belongs to one organization. Its role mapping and its access roles may only refer to
  * roles of that organization, so that the administrator of one organization can neither see the
  * roles of another organization nor have their memberships sent to a client.
+ *
+ * The parent organization and the child organizations may share their roles with the clients of
+ * this organization. That is decided by the organization that owns the roles, with the setting
+ * **sso_share_roles_with_related_orgs**. An organization without such a relationship is never included.
  *
  * @copyright The Admidio Team
  * @see https://www.admidio.org/
@@ -25,6 +31,10 @@ class SSORoleScope
      * @var int Organization the single sign-on client belongs to.
      */
     private int $organizationId;
+    /**
+     * @var array<int,int>|null Organizations whose roles the clients may use, once they have been read.
+     */
+    private ?array $organizationIds = null;
 
     /**
      * Create the role scope of the clients of one organization.
@@ -38,13 +48,30 @@ class SSORoleScope
     }
 
     /**
-     * Returns the IDs of all organizations whose roles the clients of this organization may use.
+     * Returns the IDs of all organizations whose roles the clients of this organization may use:
+     * the organization of the client, and the parent and child organizations that share their roles.
      * @return array<int,int> Organization IDs, the organization of the client always first.
      * @throws Exception
      */
     public function getOrganizationIds(): array
     {
-        return array($this->organizationId);
+        if ($this->organizationIds === null) {
+            $this->organizationIds = array($this->organizationId);
+
+            $organization = new Organization($this->db, $this->organizationId);
+            if (!$organization->isNewRecord()) {
+                foreach (array_keys($organization->getOrganizationsInRelationship()) as $relatedOrganizationId) {
+                    $settings = new SettingsManager($this->db, (int) $relatedOrganizationId);
+                    // An organization that has not stored the setting yet does not share its roles.
+                    if ($settings->has('sso_share_roles_with_related_orgs')
+                        && $settings->getBool('sso_share_roles_with_related_orgs')) {
+                        $this->organizationIds[] = (int) $relatedOrganizationId;
+                    }
+                }
+            }
+        }
+
+        return $this->organizationIds;
     }
 
     /**
