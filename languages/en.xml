@@ -2170,6 +2170,8 @@
   <string name="SYS_SSO_ROLESMAP_DESC">Select the roles that should be sent to the client. Each Admidio role can be mapped to a different client-side role name. If the target name is empty, the Admidio role name is used.</string>
   <string name="SYS_SSO_ROLES_ALLOTHER">Include all remaining roles with Admidio's role name unchanged</string>
   <string name="SYS_SSO_ROLES_DESC">Only users with one of the selected roles may log in to this client through single sign-on. If no roles are selected, all valid Admidio users may log in.</string>
+  <string name="SYS_SSO_ROLES_UNAVAILABLE">#VAR1# stored role assignments refer to roles that this client may not use, for example roles of another organization. They are no longer sent to the client and no longer grant access. They will be removed when you save. If no access role remains, all valid Admidio users may log in to this client.</string>
+  <string name="SYS_SSO_ROLE_NOT_AVAILABLE">One of the selected roles may not be used by this client. Only roles of the client's organization can be selected.</string>
   <string name="SYS_SSO_RSA_KEY_REQUIRED">This setting requires an RSA key.</string>
   <string name="SYS_SSO_SAML">Single sign-on with SAML 2.0</string>
   <string name="SYS_SSO_SAML_ALLOWED_CLOCK_SKEW">Allowed clock skew</string>
