@@ -82,6 +82,7 @@ use Admidio\SSO\Service\KeyService;
 use Admidio\SSO\Service\SAMLMetadataRefreshService;
 use Admidio\SSO\Service\OIDCService;
 use Admidio\SSO\Service\SAMLService;
+use Admidio\SSO\Service\SSORoleScope;
 use Admidio\UI\Theme\ThemeTemplateGuard;
 use Admidio\Users\Entity\User;
 use Admidio\Users\Entity\UserRegistration;
@@ -12720,8 +12721,13 @@ final class CoreTasks
     }
 
     /**
-     * @param SAMLClient|OIDCClient|null $client
-     * @param array<string,mixed> $options
+     * Build the form values and access roles for saving an SSO client from the command line
+     * options. Values that are not given are taken from the existing client. Stored roles that
+     * the client may no longer use are left out, as the edit form does, so that they do not
+     * keep the client from being saved.
+     * @param string $type Client type, **saml** or **oidc**.
+     * @param SAMLClient|OIDCClient|null $client The existing client, **null** for a new client.
+     * @param array<string,mixed> $options The parsed command line options.
      * @return array{0:array<string,mixed>,1:array<int,int>}
      */
     private static function ssoFormValues(
@@ -12733,9 +12739,12 @@ final class CoreTasks
         $values = array();
 
         if ($client !== null) {
+            global $gDb;
+
             $fieldMapping = $client->getFieldMapping();
+            $roleScope = new SSORoleScope($gDb, (int) $client->getValue($prefix . '_org_id'));
             // One entry per assignment, since the same client role may be mapped to several Admidio roles.
-            $roleMapping = $client->getRoleMappingList();
+            $roleMapping = $roleScope->filterRoleMapping($client->getRoleMappingList());
 
             $values['fieldsmap_sso'] = array_keys($fieldMapping);
             $values['fieldsmap_Admidio'] = array_values($fieldMapping);
@@ -12743,7 +12752,7 @@ final class CoreTasks
             $values['rolesmap_Admidio'] = array_column($roleMapping, 1);
             $values['sso_fields_no_other'] = $client->getFieldMappingCatchall();
             $values['sso_roles_all_other'] = $client->getRoleMappingCatchall();
-            $accessRoles = array_map('intval', $client->getAccessRolesIds());
+            $accessRoles = $roleScope->filterAllowedRoleIds($client->getAccessRolesIds());
         } else {
             $values['fieldsmap_sso'] = array();
             $values['fieldsmap_Admidio'] = array();
