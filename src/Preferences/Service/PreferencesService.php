@@ -7,6 +7,7 @@ use Admidio\Infrastructure\Backups;
 use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\InstallationSettings;
 use Admidio\Infrastructure\Htaccess;
+use Admidio\Infrastructure\Plugins\PluginWidget;
 use Admidio\Infrastructure\Utils\FileSystemUtils;
 use Admidio\Infrastructure\Utils\SecurityUtils;
 use Admidio\Infrastructure\Utils\StringUtils;
@@ -392,6 +393,20 @@ class PreferencesService
                         ADMIDIO_PATH . FOLDER_DATA . '/ecard_templates',
                         $formData['photo_ecard_template']
                     );
+                }
+                break;
+
+            case 'overview':
+                // A widget cannot be wider than the overview has columns. Lowering the number of
+                // columns therefore makes the wider widgets as wide as the overview.
+                $columns = PluginWidget::limitWidth((int)($formValues['overview_columns'] ?? PluginWidget::getColumns()), PluginWidget::MAX_COLUMNS);
+                foreach (PluginWidget::getDeclarations() as $declaration) {
+                    if (array_key_exists($declaration['widthPreference'], $formValues)) {
+                        $formValues[$declaration['widthPreference']] = (string)PluginWidget::limitWidth(
+                            (int)$formValues[$declaration['widthPreference']],
+                            $columns
+                        );
+                    }
                 }
                 break;
 

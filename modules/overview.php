@@ -33,6 +33,8 @@ try {
 
     // A plugin contributes a widget to the overview through the overview_widgets filter.
     $page->assignSmartyVariable('overviewWidgets', PluginWidget::collect($page));
+    // The widgets fill this many columns from left to right; each one spans its own width.
+    $page->assignSmartyVariable('overviewColumns', PluginWidget::getColumns());
     // The start page tells the administrators about a plugin that is kept out after a crash.
     $page->assignSmartyVariable('crashedPlugins', PluginsPresenter::getCrashNotices());
     $page->addTemplateFile('system/overview.tpl');

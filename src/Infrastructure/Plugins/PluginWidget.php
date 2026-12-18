@@ -4,6 +4,7 @@ namespace Admidio\Infrastructure\Plugins;
 
 use Admidio\Hooks\Hooks;
 use Admidio\Infrastructure\Language;
+use Admidio\Preferences\Service\PreferenceDefinitions;
 use Admidio\UI\Presenter\PagePresenter;
 
 /**
@@ -27,6 +28,7 @@ use Admidio\UI\Presenter\PagePresenter;
  *         'id' => $plugin->id,
  *         'name' => $gL10n->get($plugin->name),
  *         'sequence' => 20,
+ *         'width' => 2,      // optional: columns the widget spans, 1 if left out
  *         'html' => PluginWidget::render($page, $plugin, 'plugin.birthday.tpl', array('birthdays' => $rows))
  *     );
  *
@@ -38,7 +40,12 @@ use Admidio\UI\Presenter\PagePresenter;
  * for its position and a **_plugin_enabled** preference for who may see it - does not write that
  * hook itself but calls register(), which adds it and declares the widget at the same time. The
  * declaration is what the preferences page lists, so a widget that is switched off is still shown
- * there and can be switched on again.
+ * there and can be switched on again. register() also gives the widget an **_overview_width**
+ * preference, so the administrator can let it span several columns.
+ *
+ * The overview shows the widgets in the order of their sequence and fills its columns from left to
+ * right; a widget that no longer fits into a row starts the next one. The number of columns is the
+ * core preference **overview_columns**.
  *
  * @copyright The Admidio Team
  * @see https://www.admidio.org/
@@ -55,6 +62,21 @@ final class PluginWidget
      * Where a widget without an own sequence is placed.
      */
     public const DEFAULT_SEQUENCE = 100;
+
+    /**
+     * The most columns the overview can have, and so the widest a widget can be.
+     */
+    public const MAX_COLUMNS = 9;
+
+    /**
+     * The number of columns of an overview whose **overview_columns** preference has no value.
+     */
+    public const DEFAULT_COLUMNS = 4;
+
+    /**
+     * The width, in columns, of a widget that does not ask for another one.
+     */
+    public const DEFAULT_WIDTH = 1;
 
     /**
      * Values of the **_plugin_enabled** preference of a widget: nobody sees it.
@@ -90,9 +112,8 @@ final class PluginWidget
      * This is the short form of the hook above for a plugin that follows the Admidio conventions.
      * The render callback receives the overview page and the plugin and returns the HTML of the
      * widget, or an empty string for a widget that has nothing to show.
-     * @param Plugin $plugin
-     * @param callable $render callable(PagePresenter, Plugin): string
-     * @param array<string,mixed> $options
+     *
+     * Options:
      *        - **name**                string  Heading of the widget. Default: the name of the
      *                                          plugin, translated if it is a language string ID.
      *        - **icon**                string  Default: the icon of the plugin.
@@ -102,6 +123,12 @@ final class PluginWidget
      *                                          ACCESS_* values. Default:
      *                                          **&lt;plugin id&gt;_plugin_enabled**.
      *        - **sequence**            int     Position of a widget whose preference has no value.
+     *        - **width**               int     Columns the widget spans as long as the administrator
+     *                                          did not choose a width. Default: 1.
+     * @param Plugin $plugin The plugin that contributes the widget.
+     * @param callable $render callable(PagePresenter, Plugin): string that returns the HTML of the
+     *                         widget, or an empty string if it has nothing to show.
+     * @param array<string,mixed> $options The options listed above; every one may be left out.
      * @return void
      */
     public static function register(Plugin $plugin, callable $render, array $options = array()): void
@@ -114,10 +141,13 @@ final class PluginWidget
             'icon' => (string)($options['icon'] ?? $plugin->icon),
             'sequencePreference' => (string)($options['sequencePreference'] ?? $name . '_overview_sequence'),
             'enabledPreference' => (string)($options['enabledPreference'] ?? $plugin->getAccessSettingName()),
-            'sequence' => (int)($options['sequence'] ?? self::DEFAULT_SEQUENCE)
+            'sequence' => (int)($options['sequence'] ?? self::DEFAULT_SEQUENCE),
+            'widthPreference' => self::getWidthPreferenceName($plugin->id),
+            'width' => self::limitWidth((int)($options['width'] ?? self::DEFAULT_WIDTH), self::MAX_COLUMNS)
         );
 
         self::$declarations[$plugin->id] = $declaration;
+        self::registerWidthPreference($declaration['widthPreference'], $declaration['width']);
 
         Hooks::addFilter(
             self::HOOK,
@@ -135,6 +165,7 @@ final class PluginWidget
                     'id' => $declaration['id'],
                     'name' => $declaration['name'],
                     'sequence' => self::getSequence($declaration['sequencePreference'], $declaration['sequence']),
+                    'width' => self::getWidth($declaration['widthPreference'], $declaration['width']),
                     'html' => $html
                 );
 
@@ -151,7 +182,7 @@ final class PluginWidget
      *
      * A declaration exists as soon as the plugin is loaded, whether the widget is visible in this
      * request or not, so the preferences page can list and order all of them.
-     * @return array<string,array{id: string, name: string, icon: string, sequencePreference: string, enabledPreference: string, sequence: int}>
+     * @return array<string,array{id: string, name: string, icon: string, sequencePreference: string, enabledPreference: string, sequence: int, widthPreference: string, width: int}>
      */
     public static function getDeclarations(): array
     {
@@ -207,6 +238,88 @@ final class PluginWidget
     }
 
     /**
+     * The width a widget spans, from its own preference.
+     *
+     * The value is kept between 1 and MAX_COLUMNS. That it fits into the columns the overview has at
+     * the moment is decided by collect(), so a lower column count never changes the stored value.
+     * @param string $preference Name of the preference that holds the width in columns.
+     * @param int $default Width of a widget whose preference has no value yet.
+     * @return int
+     */
+    public static function getWidth(string $preference, int $default = self::DEFAULT_WIDTH): int
+    {
+        global $gSettingsManager;
+
+        if (!isset($gSettingsManager) || !$gSettingsManager->has($preference)) {
+            return self::limitWidth($default, self::MAX_COLUMNS);
+        }
+
+        return self::limitWidth($gSettingsManager->getInt($preference), self::MAX_COLUMNS);
+    }
+
+    /**
+     * The number of columns of the overview, from the core preference **overview_columns**.
+     * @return int Between 1 and MAX_COLUMNS.
+     */
+    public static function getColumns(): int
+    {
+        global $gSettingsManager;
+
+        if (!isset($gSettingsManager) || !$gSettingsManager->has('overview_columns')) {
+            return self::DEFAULT_COLUMNS;
+        }
+
+        return self::limitWidth($gSettingsManager->getInt('overview_columns'), self::MAX_COLUMNS);
+    }
+
+    /**
+     * Name of the preference that holds the width of the widget of a plugin.
+     *
+     * The name only depends on the plugin ID, so the plugin installer can remove the preference
+     * even for a plugin whose files are already gone.
+     * @param string $pluginId ID of the plugin, e.g. **latest-documents-files**.
+     * @return string e.g. **latest_documents_files_overview_width**
+     */
+    public static function getWidthPreferenceName(string $pluginId): string
+    {
+        return Plugin::getSettingKey($pluginId) . '_overview_width';
+    }
+
+    /**
+     * Keep a width between one column and the given number of columns.
+     * @param int $width The width in columns that should be checked.
+     * @param int $columns The most columns the width may span.
+     * @return int
+     */
+    public static function limitWidth(int $width, int $columns): int
+    {
+        return max(1, min($width, max(1, $columns)));
+    }
+
+    /**
+     * Register the width preference of a widget, so the preferences form can save it.
+     *
+     * A plugin may already declare a preference of that name in its plugin.json; then that
+     * definition is kept and nothing is registered here.
+     * @param string $preference Name of the width preference.
+     * @param int $default Width the widget has as long as nobody chose another one.
+     * @return void
+     */
+    private static function registerWidthPreference(string $preference, int $default): void
+    {
+        if (PreferenceDefinitions::exists($preference)) {
+            return;
+        }
+
+        PreferenceDefinitions::register($preference, array(
+            'default' => (string)$default,
+            'type' => 'int',
+            'minimum' => 1,
+            'maximum' => self::MAX_COLUMNS
+        ));
+    }
+
+    /**
      * Forget the declared widgets. Only tests need this; the declarations of a request end with it.
      * @return void
      */
@@ -217,13 +330,17 @@ final class PluginWidget
 
     /**
      * Ask the plugins for their widgets and return them in the order they should be shown.
+     *
+     * The width of each widget is limited to the columns the overview has, so a widget that was
+     * made wide before the number of columns was lowered still fits.
      * @param PagePresenter $page The overview page, so that a widget can render a template with the
      *                            template directories of the current theme already in place.
-     * @return array<int,array{id: string, name: string, sequence: int, html: string}>
+     * @return array<int,array{id: string, name: string, sequence: int, width: int, html: string}>
      */
     public static function collect(PagePresenter $page): array
     {
         $widgets = array();
+        $columns = self::getColumns();
 
         foreach (Hooks::applyTypedFilters(self::HOOK, array(), $page) as $widget) {
             if (!is_array($widget) || !isset($widget['id'], $widget['html'])) {
@@ -234,6 +351,7 @@ final class PluginWidget
                 'id' => (string)$widget['id'],
                 'name' => (string)($widget['name'] ?? ''),
                 'sequence' => (int)($widget['sequence'] ?? self::DEFAULT_SEQUENCE),
+                'width' => self::limitWidth((int)($widget['width'] ?? self::DEFAULT_WIDTH), $columns),
                 'html' => (string)$widget['html']
             );
         }
