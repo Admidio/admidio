@@ -1086,6 +1086,8 @@ class PluginsPresenter extends PagePresenter
          * There are two reasons a plugin can need updating - its files are newer than its
          * database, or the store offers newer files - and an administrator should not have to
          * know which. One action covers both, and the route does whatever is actually needed.
+         * The update is pinned, so that the list shows it next to the settings instead of hiding
+         * it in the menu.
          */
         $release = PluginRegistry::isInstalled($id) ? PluginStore::getNewerRelease($id) : null;
         if ($state === PluginRegistry::STATE_UPDATE || $release !== null) {
@@ -1093,6 +1095,7 @@ class PluginsPresenter extends PagePresenter
             if ($release !== null ? PluginStore::getReleaseStatus($release) !== 'stable' : ($plugin?->prerelease ?? '') !== '') {
                 $action = $this->withPrereleaseWarning($action, 'SYS_PLUGIN_UPDATE');
             }
+            $action['pinned'] = true;
             $actions[] = $action;
         } elseif ($plugin?->errorCode === Plugin::ERROR_NO_MANIFEST && ($entry = PluginStore::getEntry($id)) !== null) {
             // The version for the plugin system replaces the old folder and is installed at once.
@@ -1100,6 +1103,7 @@ class PluginsPresenter extends PagePresenter
             if (PluginStore::getReleaseStatus($entry['release']) !== 'stable') {
                 $action = $this->withPrereleaseWarning($action, 'SYS_PLUGIN_UPDATE');
             }
+            $action['pinned'] = true;
             $actions[] = $action;
         }
 
