@@ -356,11 +356,18 @@ final class PluginInstaller
                 self::executeSqlFile($plugin, 'uninstall.sql');
             }
             PreferencesService::removePreferences(self::getPreferenceNames($plugin));
-        } else {
-            // The files are gone, so the only preference whose name is still known is the one that
-            // Admidio owns itself.
-            PreferencesService::removePreferences(array('plugin_' . Plugin::getSettingKey($id) . '_enabled'));
         }
+
+        /*
+         * The width of an overview widget is a preference Admidio gives the plugin, so it is not in
+         * the list above. The files may already be gone, then the preferences whose names are still
+         * known are only the ones Admidio owns itself.
+         */
+        $ownPreferences = array(PluginWidget::getWidthPreferenceName($id));
+        if (!$plugin instanceof Plugin) {
+            $ownPreferences[] = 'plugin_' . Plugin::getSettingKey($id) . '_enabled';
+        }
+        PreferencesService::removePreferences($ownPreferences);
 
         if ($componentId > 0) {
             $component = new Component($gDb, $componentId);

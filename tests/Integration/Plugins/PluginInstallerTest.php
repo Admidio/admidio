@@ -1863,13 +1863,16 @@ class PluginInstallerTest extends FilesystemTestCase
      */
     public function testRemoveTakesEverythingAway(): void
     {
-        global $gCurrentOrgId;
+        global $gCurrentOrgId, $gSettingsManager;
 
         $second = $this->getFixture()->createAndSaveOrganization('Second Organization', 'SECOND');
 
         $plugin = $this->plugin();
         PluginInstaller::enable($plugin);
         $this->assertNotSame(array(), $this->component());
+        // the width of an overview widget is a preference Admidio gives the plugin, not one it declares
+        $gSettingsManager->set('hello_overview_width', '2');
+        $this->assertSame(1, $this->preferenceCount((int)$gCurrentOrgId, 'hello_overview_width'));
 
         $deleted = PluginInstaller::remove($plugin);
 
@@ -1883,6 +1886,7 @@ class PluginInstallerTest extends FilesystemTestCase
         // in every organization, not only in the one that removed it
         $this->assertSame(array(), $this->preferences((int)$gCurrentOrgId, $plugin));
         $this->assertSame(array(), $this->preferences($second['org_id'], $plugin));
+        $this->assertSame(0, $this->preferenceCount((int)$gCurrentOrgId, 'hello_overview_width'));
     }
 
     /**
@@ -1892,10 +1896,11 @@ class PluginInstallerTest extends FilesystemTestCase
      */
     public function testRemoveByIdCleansUpAnOrphanedPlugin(): void
     {
-        global $gCurrentOrgId;
+        global $gCurrentOrgId, $gSettingsManager;
 
         $plugin = $this->plugin();
         PluginInstaller::enable($plugin);
+        $gSettingsManager->set('hello_overview_width', '2');
 
         // what a deployment does that replaces plugins/ without asking Admidio
         FileSystemUtils::deleteDirectoryIfExists($this->pluginsPath . '/' . self::PLUGIN_ID, true);
@@ -1909,14 +1914,24 @@ class PluginInstallerTest extends FilesystemTestCase
         $this->assertSame(array(), $this->menuEntry());
         $this->assertFalse(PluginRegistry::isInstalled(self::PLUGIN_ID));
 
-        // the only preference whose name is still known without the manifest
+        // the only preferences whose names are still known without the manifest
+        $this->assertSame(0, $this->preferenceCount((int)$gCurrentOrgId, 'plugin_hello_enabled'));
+        $this->assertSame(0, $this->preferenceCount((int)$gCurrentOrgId, 'hello_overview_width'));
+    }
+
+    /**
+     * How many rows one preference has in one organization: 1 while it is stored, 0 after it was removed.
+     * @param int $organizationId ID of the organization whose preferences are counted.
+     * @param string $name Name of the preference.
+     * @return int
+     */
+    private function preferenceCount(int $organizationId, string $name): int
+    {
         $sql = 'SELECT COUNT(*) FROM ' . TBL_PREFERENCES . ' WHERE prf_org_id = ? AND prf_name = ?';
-        $this->assertSame(
-            0,
-            (int)$this->getDatabase()
-                ->queryPrepared($sql, array((int)$gCurrentOrgId, 'plugin_hello_enabled'))
-                ->fetchColumn()
-        );
+
+        return (int)$this->getDatabase()
+            ->queryPrepared($sql, array($organizationId, $name))
+            ->fetchColumn();
     }
 
     /**
