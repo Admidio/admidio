@@ -2124,6 +2124,8 @@
   <string name="SYS_SSO_ROLESMAP_DESC">Wähle die Rollen aus, die an den Client übermittelt werden. Optional kann ein abweichender Rollenname angegeben werden; sonst wird der Admidio-Rollenname verwendet.</string>
   <string name="SYS_SSO_ROLES_ALLOTHER">Alle übrigen Rollen mit unverändertem Admidio-Rollennamen einbeziehen</string>
   <string name="SYS_SSO_ROLES_DESC">Nur Personen mit einer ausgewählten Rolle dürfen sich über Single-Sign-On anmelden. Ohne Auswahl sind alle gültigen Admidio-Konten zugelassen.</string>
+  <string name="SYS_SSO_ROLES_UNAVAILABLE">#VAR1# gespeicherte Rollenzuordnungen verweisen auf Rollen, die dieser Client nicht verwenden darf, zum Beispiel auf Rollen einer anderen Organisation. Sie werden nicht mehr an den Client übermittelt und gewähren keinen Zugriff mehr. Beim Speichern werden sie entfernt. Bleibt keine Zugriffsrolle übrig, sind alle gültigen Admidio-Konten zur Anmeldung an diesem Client zugelassen.</string>
+  <string name="SYS_SSO_ROLE_NOT_AVAILABLE">Eine der ausgewählten Rollen darf von diesem Client nicht verwendet werden. Es können nur Rollen der Organisation des Clients ausgewählt werden.</string>
   <string name="SYS_SSO_RSA_KEY_REQUIRED">Für diese Einstellung ist ein RSA-Schlüssel erforderlich.</string>
   <string name="SYS_SSO_SAML">Single-Sign-On mit SAML 2.0</string>
   <string name="SYS_SSO_SAML_ALLOWED_CLOCK_SKEW">Zulässige Zeitabweichung</string>
