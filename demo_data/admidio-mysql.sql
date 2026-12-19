@@ -244,6 +244,18 @@ INSERT INTO `%PREFIX%_components` (`com_id`, `com_type`, `com_name`, `com_name_i
 (221, 'MODULE', 'SYS_ORGANIZATION', 'ORGANIZATIONS', '6.0.0', 1, 0, 1, '2025-09-27 09:00:23'),
 (222, 'MODULE', 'SYS_INVENTORY', 'INVENTORY', '6.0.0', 1, 0, 1, '2025-09-27 09:00:24');
 
+INSERT INTO `%PREFIX%_components` (`com_id`, `com_type`, `com_name`, `com_name_intern`, `com_version`, `com_beta`, `com_update_step`, `com_update_completed`, `com_timestamp_installed`, `com_uuid`, `com_update_version`) VALUES
+(223, 'PLUGIN', 'PLG_ANNOUNCEMENT_LIST_PLUGIN_NAME', 'announcement-list', '1.0.0', 0, 10, 1, '2026-12-19 23:26:19', 'e8d1bc72-2133-416e-b88d-1b2e2dd3ac62', ''),
+(224, 'PLUGIN', 'PLG_BIRTHDAY_PLUGIN_NAME', 'birthday', '1.0.0', 0, 10, 1, '2026-12-19 23:26:19', '94cc4b45-5592-4f5e-967d-e05f05cc6719', ''),
+(225, 'PLUGIN', 'PLG_CALENDAR_PLUGIN_NAME', 'calendar', '1.0.0', 0, 10, 1, '2026-12-19 23:26:19', '359c89a1-8ce7-46f5-b21d-f3e4e3707247', ''),
+(226, 'PLUGIN', 'PLG_EVENT_LIST_PLUGIN_NAME', 'event-list', '1.0.0', 0, 10, 1, '2026-12-19 23:26:19', '184f9eb2-cee1-44a7-bdb2-b074aeabcbdb', ''),
+(227, 'PLUGIN', 'PLG_LATEST_DOCUMENTS_FILES_PLUGIN_NAME', 'latest-documents-files', '1.0.0', 0, 10, 1, '2026-12-19 23:26:19', '4666131d-dd4b-4e4d-9833-8ce263806854', ''),
+(228, 'PLUGIN', 'PLG_LOGIN_FORM_PLUGIN_NAME', 'login-form', '1.0.0', 0, 10, 1, '2026-12-19 23:26:19', '56174eaf-93bc-4883-b5d2-ca6fa960da08', ''),
+(229, 'PLUGIN', 'PLG_RANDOM_PHOTO_PLUGIN_NAME', 'random-photo', '1.0.0', 0, 10, 1, '2026-12-19 23:26:19', '7eecd9f0-71b3-4cc3-aadb-312dad4860f7', ''),
+(230, 'PLUGIN', 'PLG_WHO_IS_ONLINE_PLUGIN_NAME', 'who-is-online', '1.0.0', 0, 10, 1, '2026-12-19 23:26:19', '45b9bf04-36aa-429b-ae96-f74c8e220122', ''),
+(231, 'MODULE', 'SYS_PLUGIN_MANAGER', 'PLUGINS', '6.0.0', 0, 0, 1, '2025-09-27 09:00:17', '5df2f9dd-09f2-4a64-9e21-707278158c0b', ''),
+(232, 'MODULE', 'SYS_CHANGE_HISTORY', 'CHANGELOG', '6.0.0', 0, 0, 1, '2025-09-27 09:00:17', '0cb638be-9bc9-40ca-8e30-5bd0aaa08f84', '');
+
 -- --------------------------------------------------------
 
 --
@@ -1173,20 +1185,22 @@ INSERT INTO `%PREFIX%_menu` (`men_id`, `men_men_id_parent`, `men_com_id`, `men_u
 (3, NULL, NULL, '4317f28b-ce43-4ac1-a8eb-7e583d16add4', 'extensions', 'SYS_EXTENSIONS', '', 1, 3, 1, NULL, ''),
 (4, 1, NULL, 'f037c6b0-e71e-4961-80d7-9ea5e42ddb7a', 'overview', 'SYS_OVERVIEW', '', 0, 1, 1, '/modules/overview.php', 'house-door-fill'),
 (5, 1, 20, 'd96ba837-9b02-4c4e-afa5-c12167cd01db', 'announcements', 'SYS_ANNOUNCEMENTS', 'SYS_ANNOUNCEMENTS_DESC', 0, 2, 1, '/modules/announcements.php', 'newspaper'),
-(6, 1, 30, '446a2c54-b269-4b6c-8a1c-869901b35b01', 'events', 'SYS_EVENTS', 'SYS_EVENTS_DESC', 0, 3, 1, '/modules/events/events.php', 'calendar-week-fill'),
+(6, 1, 30, '446a2c54-b269-4b6c-8a1c-869901b35b01', 'events', 'SYS_EVENTS', 'SYS_EVENTS_DESC', 0, 3, 1, '/modules/events.php', 'calendar-week-fill'),
 (7, 1, 40, 'edb6a573-fb66-4dfb-ba90-466317572204', 'messages', 'SYS_MESSAGES', 'SYS_MESSAGES_DESC', 0, 4, 1, '/modules/messages/messages.php', 'envelope-fill'),
 (8, 1, 50, 'ebd216b3-26eb-48ec-a082-d1d9645bb051', 'groups-roles', 'SYS_GROUPS_ROLES', 'SYS_GROUPS_ROLES_DESC', 0, 5, 1, '/modules/groups-roles/groups_roles.php', 'people-fill'),
 (9, 1, 60, '168ad66e-e34d-4f14-8a65-a78dd7dbd058', 'contacts', 'SYS_CONTACTS', 'SYS_CONTACTS_DESC', 0, 7, 1, '/modules/contacts/contacts.php', 'person-vcard-fill'),
 (10, 1, 70, '187c7c07-4b2a-4f3f-925c-6f40c03e740b', 'documents-files', 'SYS_DOCUMENTS_FILES', 'SYS_DOCUMENTS_FILES_DESC', 0, 8, 1, '/modules/documents-files.php', 'file-earmark-arrow-down-fill'),
-(11, 1, 80, '21db7ac5-7aae-4616-bf88-5b29507d4a02', 'photo', 'SYS_PHOTOS', 'SYS_PHOTOS_DESC', 0, 10, 1, '/modules/photos/photos.php', 'image-fill'),
-(12, 1, 90, 'a3ff5504-8f13-44c9-8e0a-d45b99e2239b', 'category-report', 'SYS_CATEGORY_REPORT', 'SYS_CATEGORY_REPORT_DESC', 0, 11, 1, '/modules/category-report/category_report.php', 'list-stars'),
+(11, 1, 80, '21db7ac5-7aae-4616-bf88-5b29507d4a02', 'photo', 'SYS_PHOTOS', 'SYS_PHOTOS_DESC', 0, 10, 1, '/modules/photos.php', 'image-fill'),
+(12, 1, 90, 'a3ff5504-8f13-44c9-8e0a-d45b99e2239b', 'category-report', 'SYS_CATEGORY_REPORT', 'SYS_CATEGORY_REPORT_DESC', 0, 11, 1, '/modules/category_report.php', 'list-stars'),
 (13, 1, 100, '5b8b3e60-bc71-4375-bfc3-a9783a63bb72', 'weblinks', 'SYS_WEBLINKS', 'SYS_WEBLINKS_DESC', 0, 12, 1, '/modules/weblinks.php', 'link-45deg'),
 (14, 1, 110, 'a3bc93d4-5853-4b5a-bd7f-2cda06390a0e', 'forum', 'SYS_FORUM', 'SYS_FORUM_DESC', 0, 6, 1, '/modules/forum.php', 'chat-dots-fill'),
 (15, 2, 120, '2965d083-8dd3-4a43-9b27-53018e5f22c1', 'orgprop', 'SYS_SETTINGS', 'ORG_ORGANIZATION_PROPERTIES_DESC', 0, 1, 1, '/modules/preferences.php', 'gear-fill'),
 (16, 2, 130, '62330cbc-4c15-4860-b841-10a35d88cd3c', 'registration', 'SYS_REGISTRATION', 'SYS_MANAGE_NEW_REGISTRATIONS_DESC', 0, 2, 1, '/modules/registration.php', 'card-checklist'),
 (17, 2, 140, 'ef4b5380-3500-4ec4-a432-a7f4099a2a92', 'menu', 'SYS_MENU', 'SYS_MENU_DESC', 0, 3, 1, '/modules/menu.php', 'menu-button-wide-fill'),
 (19, 2, 221, 'e946f478-4228-4afa-9d11-d8235f93e18c', 'organization', 'SYS_ORGANIZATION', 'SYS_ORGANIZATION_DESC', 0, 4, 1, '/modules/organizations.php', 'diagram-3-fill'),
-(20, 1, 222, 'ffe47320-d4d0-4893-9914-148bbbfd8237', 'inventory', 'SYS_INVENTORY', 'SYS_INVENTORY_DESC', 0, 9, 1, '/modules/inventory.php', 'box-seam-fill');
+(20, 1, 222, 'ffe47320-d4d0-4893-9914-148bbbfd8237', 'inventory', 'SYS_INVENTORY', 'SYS_INVENTORY_DESC', 0, 9, 1, '/modules/inventory.php', 'box-seam-fill'),
+(21, 2, 231, '0f8fbe08-b31e-40a1-a845-a613c2cfb424', 'plugins', 'SYS_PLUGIN_MANAGER', 'SYS_PLUGIN_MANAGER_DESC', 0, 5, 1, '/modules/plugins.php', 'puzzle'),
+(22, 2, 232, 'c64dc22d-4f11-4670-a22b-3aa38c9b58d7', 'changelog', 'SYS_CHANGE_HISTORY', 'SYS_CHANGE_HISTORY_DESC', 0, 6, 1, '/modules/changelog/changelog.php', 'clock-history');
 
 -- --------------------------------------------------------
 
@@ -1570,7 +1584,7 @@ INSERT INTO `%PREFIX%_preferences` (`prf_id`, `prf_org_id`, `prf_name`, `prf_val
 (7100, 1, 'max_email_attachment_size', '1'),
 (7200, 1, 'documents_files_max_upload_size', '3'),
 (7250, 1, 'contacts_per_page', '25'),
-(7251, 1, 'contacts_field_history_days', '365'),
+(7251, 1, 'changelog_default_days', '365'),
 (7252, 1, 'contacts_list_configuration', '15'),
 (7253, 1, 'contacts_show_all', '1'),
 (7300, 1, 'photo_image_text', '© demo.admidio.org'),
@@ -1669,7 +1683,7 @@ INSERT INTO `%PREFIX%_preferences` (`prf_id`, `prf_org_id`, `prf_name`, `prf_val
 (71001, 2, 'max_email_attachment_size', '1'),
 (72001, 2, 'documents_files_max_upload_size', '3'),
 (72500, 2, 'contacts_per_page', '25'),
-(72510, 2, 'contacts_field_history_days', '365'),
+(72510, 2, 'changelog_default_days', '365'),
 (72515, 2, 'contacts_list_configuration', '16'),
 (72520, 2, 'contacts_show_all', '0'),
 (73000, 2, 'photo_albums_per_page', '24'),
@@ -1910,7 +1924,159 @@ INSERT INTO `%PREFIX%_preferences` (`prf_id`, `prf_org_id`, `prf_name`, `prf_val
 (94370, 2, 'sso_oidc_issuer_url', ''),
 (94371, 2, 'sso_oidc_signing_key', '0'),
 (94372, 2, 'sso_oidc_encryption_key', ''),
-(94373, 2, 'weblinks_module_enabled', '1');
+(94373, 2, 'weblinks_module_enabled', '1'),
+(94377, 1, 'plugin_announcement_list_enabled', '1'),
+(94378, 1, 'announcement_list_plugin_enabled', '1'),
+(94379, 1, 'announcement_list_overview_sequence', '6'),
+(94380, 1, 'announcement_list_announcements_count', '2'),
+(94381, 1, 'announcement_list_show_preview_chars', '70'),
+(94382, 1, 'announcement_list_show_full_description', '0'),
+(94383, 1, 'announcement_list_chars_before_linebreak', '0'),
+(94384, 1, 'announcement_list_displayed_categories', 'All'),
+(94385, 1, 'plugin_birthday_enabled', '1'),
+(94386, 1, 'birthday_plugin_enabled', '1'),
+(94387, 1, 'birthday_overview_sequence', '2'),
+(94388, 1, 'birthday_show_names_extern', '0'),
+(94389, 1, 'birthday_show_names', '0'),
+(94390, 1, 'birthday_show_age', '0'),
+(94391, 1, 'birthday_show_age_salutation', '18'),
+(94392, 1, 'birthday_show_notice_none', '1'),
+(94393, 1, 'birthday_show_past', '1'),
+(94394, 1, 'birthday_show_future', '2'),
+(94395, 1, 'birthday_show_display_limit', '200'),
+(94396, 1, 'birthday_show_email_extern', '0'),
+(94397, 1, 'birthday_roles_view_plugin', 'All'),
+(94398, 1, 'birthday_roles_sql', 'All'),
+(94399, 1, 'birthday_sort_sql', 'DESC'),
+(94400, 1, 'plugin_calendar_enabled', '1'),
+(94401, 1, 'calendar_plugin_enabled', '1'),
+(94402, 1, 'calendar_overview_sequence', '3'),
+(94403, 1, 'calendar_show_events', '1'),
+(94404, 1, 'calendar_show_birthdays', '1'),
+(94405, 1, 'calendar_show_birthdays_to_guests', '0'),
+(94406, 1, 'calendar_show_birthday_icon', '1'),
+(94407, 1, 'calendar_show_birthday_names', '1'),
+(94408, 1, 'calendar_show_categories', 'All'),
+(94409, 1, 'calendar_show_categories_names', '0'),
+(94410, 1, 'calendar_roles_view_plugin', 'All'),
+(94411, 1, 'calendar_roles_sql', 'All'),
+(94412, 1, 'plugin_event_list_enabled', '1'),
+(94413, 1, 'event_list_plugin_enabled', '1'),
+(94414, 1, 'event_list_overview_sequence', '7'),
+(94415, 1, 'event_list_events_count', '2'),
+(94416, 1, 'event_list_show_event_date_end', '1'),
+(94417, 1, 'event_list_show_preview_chars', '70'),
+(94418, 1, 'event_list_show_full_description', '0'),
+(94419, 1, 'event_list_chars_before_linebreak', '0'),
+(94420, 1, 'event_list_displayed_categories', 'All'),
+(94421, 1, 'plugin_latest_documents_files_enabled', '1'),
+(94422, 1, 'latest_documents_files_plugin_enabled', '1'),
+(94423, 1, 'latest_documents_overview_sequence', '5'),
+(94424, 1, 'latest_documents_files_files_count', '5'),
+(94425, 1, 'latest_documents_files_show_upload_timestamp', '1'),
+(94426, 1, 'latest_documents_files_max_chars_filename', '0'),
+(94427, 1, 'plugin_login_form_enabled', '1'),
+(94428, 1, 'login_form_plugin_enabled', '1'),
+(94429, 1, 'login_form_overview_sequence', '1'),
+(94430, 1, 'login_form_show_register_link', '1'),
+(94431, 1, 'login_form_show_email_link', '1'),
+(94432, 1, 'login_form_show_logout_link', '0'),
+(94433, 1, 'login_form_enable_ranks', '1'),
+(94434, 1, 'login_form_ranks', 'PLG_LOGIN_FORM_NEW_ONLINE_MEMBER,PLG_LOGIN_FORM_ONLINE_MEMBER,PLG_LOGIN_FORM_SENIOR_ONLINE_MEMBER,PLG_LOGIN_FORM_HONORARY_MEMBER'),
+(94435, 1, 'login_form_ranks_keys', '0,50,100,200'),
+(94436, 1, 'plugin_random_photo_enabled', '1'),
+(94437, 1, 'random_photo_plugin_enabled', '1'),
+(94438, 1, 'random_photo_overview_sequence', '4'),
+(94439, 1, 'random_photo_max_char_per_word', '0'),
+(94440, 1, 'random_photo_max_width', '0'),
+(94441, 1, 'random_photo_max_height', '0'),
+(94442, 1, 'random_photo_albums', '0'),
+(94443, 1, 'random_photo_album_photo_number', '0'),
+(94444, 1, 'random_photo_show_album_link', '1'),
+(94445, 1, 'plugin_who_is_online_enabled', '1'),
+(94446, 1, 'who_is_online_plugin_enabled', '1'),
+(94447, 1, 'who_is_online_overview_sequence', '8'),
+(94448, 1, 'who_is_online_time_still_active', '10'),
+(94449, 1, 'who_is_online_show_visitors', '1'),
+(94450, 1, 'who_is_online_show_members_to_visitors', '2'),
+(94451, 1, 'who_is_online_show_self', '1'),
+(94452, 1, 'who_is_online_show_users_side_by_side', '0'),
+(94453, 2, 'plugin_announcement_list_enabled', '1'),
+(94454, 2, 'announcement_list_plugin_enabled', '1'),
+(94455, 2, 'announcement_list_overview_sequence', '6'),
+(94456, 2, 'announcement_list_announcements_count', '2'),
+(94457, 2, 'announcement_list_show_preview_chars', '70'),
+(94458, 2, 'announcement_list_show_full_description', '0'),
+(94459, 2, 'announcement_list_chars_before_linebreak', '0'),
+(94460, 2, 'announcement_list_displayed_categories', 'All'),
+(94461, 2, 'plugin_birthday_enabled', '1'),
+(94462, 2, 'birthday_plugin_enabled', '1'),
+(94463, 2, 'birthday_overview_sequence', '2'),
+(94464, 2, 'birthday_show_names_extern', '0'),
+(94465, 2, 'birthday_show_names', '0'),
+(94466, 2, 'birthday_show_age', '0'),
+(94467, 2, 'birthday_show_age_salutation', '18'),
+(94468, 2, 'birthday_show_notice_none', '1'),
+(94469, 2, 'birthday_show_past', '1'),
+(94470, 2, 'birthday_show_future', '2'),
+(94471, 2, 'birthday_show_display_limit', '200'),
+(94472, 2, 'birthday_show_email_extern', '0'),
+(94473, 2, 'birthday_roles_view_plugin', 'All'),
+(94474, 2, 'birthday_roles_sql', 'All'),
+(94475, 2, 'birthday_sort_sql', 'DESC'),
+(94476, 2, 'plugin_calendar_enabled', '1'),
+(94477, 2, 'calendar_plugin_enabled', '1'),
+(94478, 2, 'calendar_overview_sequence', '3'),
+(94479, 2, 'calendar_show_events', '1'),
+(94480, 2, 'calendar_show_birthdays', '1'),
+(94481, 2, 'calendar_show_birthdays_to_guests', '0'),
+(94482, 2, 'calendar_show_birthday_icon', '1'),
+(94483, 2, 'calendar_show_birthday_names', '1'),
+(94484, 2, 'calendar_show_categories', 'All'),
+(94485, 2, 'calendar_show_categories_names', '0'),
+(94486, 2, 'calendar_roles_view_plugin', 'All'),
+(94487, 2, 'calendar_roles_sql', 'All'),
+(94488, 2, 'plugin_event_list_enabled', '1'),
+(94489, 2, 'event_list_plugin_enabled', '1'),
+(94490, 2, 'event_list_overview_sequence', '7'),
+(94491, 2, 'event_list_events_count', '2'),
+(94492, 2, 'event_list_show_event_date_end', '1'),
+(94493, 2, 'event_list_show_preview_chars', '70'),
+(94494, 2, 'event_list_show_full_description', '0'),
+(94495, 2, 'event_list_chars_before_linebreak', '0'),
+(94496, 2, 'event_list_displayed_categories', 'All'),
+(94497, 2, 'plugin_latest_documents_files_enabled', '1'),
+(94498, 2, 'latest_documents_files_plugin_enabled', '1'),
+(94499, 2, 'latest_documents_overview_sequence', '5'),
+(94500, 2, 'latest_documents_files_files_count', '5'),
+(94501, 2, 'latest_documents_files_show_upload_timestamp', '1'),
+(94502, 2, 'latest_documents_files_max_chars_filename', '0'),
+(94503, 2, 'plugin_login_form_enabled', '1'),
+(94504, 2, 'login_form_plugin_enabled', '1'),
+(94505, 2, 'login_form_overview_sequence', '1'),
+(94506, 2, 'login_form_show_register_link', '1'),
+(94507, 2, 'login_form_show_email_link', '1'),
+(94508, 2, 'login_form_show_logout_link', '0'),
+(94509, 2, 'login_form_enable_ranks', '1'),
+(94510, 2, 'login_form_ranks', 'PLG_LOGIN_FORM_NEW_ONLINE_MEMBER,PLG_LOGIN_FORM_ONLINE_MEMBER,PLG_LOGIN_FORM_SENIOR_ONLINE_MEMBER,PLG_LOGIN_FORM_HONORARY_MEMBER'),
+(94511, 2, 'login_form_ranks_keys', '0,50,100,200'),
+(94512, 2, 'plugin_random_photo_enabled', '1'),
+(94513, 2, 'random_photo_plugin_enabled', '1'),
+(94514, 2, 'random_photo_overview_sequence', '4'),
+(94515, 2, 'random_photo_max_char_per_word', '0'),
+(94516, 2, 'random_photo_max_width', '0'),
+(94517, 2, 'random_photo_max_height', '0'),
+(94518, 2, 'random_photo_albums', '0'),
+(94519, 2, 'random_photo_album_photo_number', '0'),
+(94520, 2, 'random_photo_show_album_link', '1'),
+(94521, 2, 'plugin_who_is_online_enabled', '1'),
+(94522, 2, 'who_is_online_plugin_enabled', '1'),
+(94523, 2, 'who_is_online_overview_sequence', '8'),
+(94524, 2, 'who_is_online_time_still_active', '10'),
+(94525, 2, 'who_is_online_show_visitors', '1'),
+(94526, 2, 'who_is_online_show_members_to_visitors', '2'),
+(94527, 2, 'who_is_online_show_self', '1'),
+(94528, 2, 'who_is_online_show_users_side_by_side', '0');
 
 -- --------------------------------------------------------
 
@@ -4858,7 +5024,7 @@ ALTER TABLE `%PREFIX%_category_report`
 -- AUTO_INCREMENT for table `%PREFIX%_components`
 --
 ALTER TABLE `%PREFIX%_components`
-  MODIFY `com_id` int UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=223;
+  MODIFY `com_id` int UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=233;
 
 --
 -- AUTO_INCREMENT for table `%PREFIX%_events`
@@ -4954,7 +5120,7 @@ ALTER TABLE `%PREFIX%_members`
 -- AUTO_INCREMENT for table `%PREFIX%_menu`
 --
 ALTER TABLE `%PREFIX%_menu`
-  MODIFY `men_id` int UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=21;
+  MODIFY `men_id` int UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=23;
 
 --
 -- AUTO_INCREMENT for table `%PREFIX%_messages`
@@ -5020,7 +5186,7 @@ ALTER TABLE `%PREFIX%_photos`
 -- AUTO_INCREMENT for table `%PREFIX%_preferences`
 --
 ALTER TABLE `%PREFIX%_preferences`
-  MODIFY `prf_id` int UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=94377;
+  MODIFY `prf_id` int UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=94529;
 
 --
 -- AUTO_INCREMENT for table `%PREFIX%_registrations`
