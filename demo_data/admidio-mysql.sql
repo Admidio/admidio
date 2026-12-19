@@ -31,14 +31,14 @@ SET time_zone = "+00:00";
 CREATE TABLE `%PREFIX%_announcements` (
   `ann_id` int UNSIGNED NOT NULL,
   `ann_cat_id` int UNSIGNED NOT NULL,
-  `ann_uuid` varchar(36) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `ann_headline` varchar(100) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `ann_description` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci,
+  `ann_uuid` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `ann_headline` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `ann_description` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
   `ann_usr_id_create` int UNSIGNED DEFAULT NULL,
   `ann_timestamp_create` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `ann_usr_id_change` int UNSIGNED DEFAULT NULL,
   `ann_timestamp_change` timestamp NULL DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_announcements`
@@ -57,13 +57,13 @@ INSERT INTO `%PREFIX%_announcements` (`ann_id`, `ann_cat_id`, `ann_uuid`, `ann_h
 
 CREATE TABLE `%PREFIX%_auto_login` (
   `atl_id` int UNSIGNED NOT NULL,
-  `atl_auto_login_id` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `atl_session_id` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
+  `atl_auto_login_id` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `atl_session_id` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `atl_org_id` int UNSIGNED NOT NULL,
   `atl_usr_id` int UNSIGNED NOT NULL,
   `atl_last_login` timestamp NULL DEFAULT NULL,
   `atl_number_invalid` smallint NOT NULL DEFAULT '0'
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_auto_login`
@@ -82,10 +82,10 @@ INSERT INTO `%PREFIX%_auto_login` (`atl_id`, `atl_auto_login_id`, `atl_session_i
 CREATE TABLE `%PREFIX%_categories` (
   `cat_id` int UNSIGNED NOT NULL,
   `cat_org_id` int UNSIGNED DEFAULT NULL,
-  `cat_uuid` varchar(36) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `cat_type` varchar(10) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `cat_name_intern` varchar(110) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `cat_name` varchar(100) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
+  `cat_uuid` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `cat_type` varchar(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `cat_name_intern` varchar(110) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `cat_name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `cat_system` tinyint(1) NOT NULL DEFAULT '0',
   `cat_default` tinyint(1) NOT NULL DEFAULT '0',
   `cat_sequence` smallint NOT NULL,
@@ -93,7 +93,7 @@ CREATE TABLE `%PREFIX%_categories` (
   `cat_timestamp_create` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `cat_usr_id_change` int UNSIGNED DEFAULT NULL,
   `cat_timestamp_change` timestamp NULL DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_categories`
@@ -145,20 +145,59 @@ INSERT INTO `%PREFIX%_categories` (`cat_id`, `cat_org_id`, `cat_uuid`, `cat_type
 CREATE TABLE `%PREFIX%_category_report` (
   `crt_id` int UNSIGNED NOT NULL,
   `crt_org_id` int UNSIGNED DEFAULT NULL,
-  `crt_name` varchar(100) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `crt_col_fields` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci,
-  `crt_selection_role` varchar(100) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci DEFAULT NULL,
-  `crt_selection_cat` varchar(100) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci DEFAULT NULL,
-  `crt_number_col` tinyint(1) NOT NULL DEFAULT '0'
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+  `crt_name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `crt_selection_role` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `crt_selection_cat` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `crt_number_col` tinyint(1) NOT NULL DEFAULT '0',
+  `crt_description` varchar(4000)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_category_report`
 --
 
-INSERT INTO `%PREFIX%_category_report` (`crt_id`, `crt_org_id`, `crt_name`, `crt_col_fields`, `crt_selection_role`, `crt_selection_cat`, `crt_number_col`) VALUES
-(1, 1, 'General role assignment', 'p2,p1,p3,p5,r1,r2,r3', NULL, NULL, 0),
-(2, 2, 'General role assignment', 'p2,p1,p3,p5,r6,r7', NULL, NULL, 0);
+INSERT INTO `%PREFIX%_category_report` (`crt_id`, `crt_org_id`, `crt_name`, `crt_selection_role`, `crt_selection_cat`, `crt_number_col`) VALUES
+(1, 1, 'General role assignment', NULL, NULL, 0),
+(2, 2, 'General role assignment', NULL, NULL, 0);
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `%PREFIX%_category_report_columns`
+--
+
+CREATE TABLE `%PREFIX%_category_report_columns` (
+  `crc_id` int UNSIGNED NOT NULL AUTO_INCREMENT,
+  `crc_crt_id` int UNSIGNED NOT NULL,
+  `crc_number` smallint NOT NULL,
+  `crc_field_type` varchar(50) NOT NULL,
+  `crc_usf_id` int UNSIGNED,
+  `crc_rol_id` int UNSIGNED,
+  `crc_cat_id` int UNSIGNED,
+  `crc_special_field` varchar(50),
+  `crc_condition` varchar(255),
+  PRIMARY KEY (`crc_id`),
+  UNIQUE KEY `%PREFIX%_idx_crc_report_number` (`crc_crt_id`,`crc_number`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Dumping data for table `%PREFIX%_category_report_columns`
+--
+
+INSERT INTO `%PREFIX%_category_report_columns` (`crc_crt_id`, `crc_number`, `crc_field_type`, `crc_usf_id`, `crc_rol_id`, `crc_condition`) VALUES
+(1, 1, 'profile_field', 2, NULL, ''),
+(1, 2, 'profile_field', 1, NULL, ''),
+(1, 3, 'profile_field', 3, NULL, ''),
+(1, 4, 'profile_field', 5, NULL, ''),
+(1, 5, 'role_membership', NULL, 1, ''),
+(1, 6, 'role_membership', NULL, 2, ''),
+(1, 7, 'role_membership', NULL, 3, ''),
+(2, 1, 'profile_field', 2, NULL, ''),
+(2, 2, 'profile_field', 1, NULL, ''),
+(2, 3, 'profile_field', 3, NULL, ''),
+(2, 4, 'profile_field', 5, NULL, ''),
+(2, 5, 'role_membership', NULL, 6, ''),
+(2, 6, 'role_membership', NULL, 7, '');
 
 -- --------------------------------------------------------
 
@@ -168,40 +207,42 @@ INSERT INTO `%PREFIX%_category_report` (`crt_id`, `crt_org_id`, `crt_name`, `crt
 
 CREATE TABLE `%PREFIX%_components` (
   `com_id` int UNSIGNED NOT NULL,
-  `com_type` varchar(10) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `com_name` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `com_name_intern` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `com_version` varchar(10) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
+  `com_type` varchar(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `com_name` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `com_name_intern` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `com_version` varchar(32) NOT NULL,
   `com_beta` smallint NOT NULL DEFAULT '0',
   `com_update_step` int NOT NULL DEFAULT '0',
   `com_update_completed` tinyint(1) NOT NULL DEFAULT '1',
-  `com_timestamp_installed` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+  `com_timestamp_installed` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `com_uuid` varchar(36),
+  `com_update_version` varchar(32) NOT NULL DEFAULT ''
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_components`
 --
 
 INSERT INTO `%PREFIX%_components` (`com_id`, `com_type`, `com_name`, `com_name_intern`, `com_version`, `com_beta`, `com_update_step`, `com_update_completed`, `com_timestamp_installed`) VALUES
-(10, 'SYSTEM', 'Admidio Core', 'CORE', '5.0.0', 0, 1810, 1810, '2025-09-27 09:00:17'),
-(20, 'MODULE', 'SYS_ANNOUNCEMENTS', 'ANNOUNCEMENTS', '5.0.0', 1, 0, 1, '2025-09-27 09:00:17'),
-(30, 'MODULE', 'SYS_EVENTS', 'EVENTS', '5.0.0', 1, 0, 1, '2025-09-27 09:00:17'),
-(40, 'MODULE', 'SYS_MESSAGES', 'MESSAGES', '5.0.0', 1, 0, 1, '2025-09-27 09:00:17'),
-(50, 'MODULE', 'SYS_GROUPS_ROLES', 'GROUPS-ROLES', '5.0.0', 1, 0, 1, '2025-09-27 09:00:17'),
-(60, 'MODULE', 'SYS_CONTACTS', 'CONTACTS', '5.0.0', 1, 0, 1, '2025-09-27 09:00:17'),
-(70, 'MODULE', 'SYS_DOCUMENTS_FILES', 'DOCUMENTS-FILES', '5.0.0', 1, 0, 1, '2025-09-27 09:00:17'),
-(80, 'MODULE', 'SYS_PHOTOS', 'PHOTOS', '5.0.0', 1, 0, 1, '2025-09-27 09:00:17'),
-(90, 'MODULE', 'SYS_CATEGORY_REPORT', 'CATEGORY-REPORT', '5.0.0', 1, 0, 1, '2025-09-27 09:00:17'),
-(100, 'MODULE', 'SYS_WEBLINKS', 'LINKS', '5.0.0', 1, 0, 1, '2025-09-27 09:00:17'),
-(110, 'MODULE', 'SYS_FORUM', 'FORUM', '5.0.0', 1, 0, 1, '2025-09-27 09:00:17'),
-(120, 'MODULE', 'SYS_SETTINGS', 'PREFERENCES', '5.0.0', 1, 0, 1, '2025-09-27 09:00:17'),
-(130, 'MODULE', 'SYS_REGISTRATION', 'REGISTRATION', '5.0.0', 1, 0, 1, '2025-09-27 09:00:17'),
-(140, 'MODULE', 'SYS_MENU', 'MENU', '5.0.0', 1, 0, 1, '2025-09-27 09:00:17'),
-(200, 'MODULE', 'SYS_CATEGORIES', 'CATEGORIES', '5.0.0', 1, 0, 1, '2025-09-27 09:00:17'),
-(210, 'MODULE', 'SYS_PROFILE', 'PROFILE', '5.0.0', 1, 0, 1, '2025-09-27 09:00:17'),
-(220, 'MODULE', 'SYS_ROOM_MANAGEMENT', 'ROOMS', '5.0.0', 1, 0, 1, '2025-09-27 09:00:17'),
-(221, 'MODULE', 'SYS_ORGANIZATION', 'ORGANIZATIONS', '5.0.0', 1, 0, 1, '2025-09-27 09:00:23'),
-(222, 'MODULE', 'SYS_INVENTORY', 'INVENTORY', '5.0.0', 1, 0, 1, '2025-09-27 09:00:24');
+(10, 'SYSTEM', 'Admidio Core', 'CORE', '6.0.0', 0, 1810, 1810, '2025-09-27 09:00:17'),
+(20, 'MODULE', 'SYS_ANNOUNCEMENTS', 'ANNOUNCEMENTS', '6.0.0', 1, 0, 1, '2025-09-27 09:00:17'),
+(30, 'MODULE', 'SYS_EVENTS', 'EVENTS', '6.0.0', 1, 0, 1, '2025-09-27 09:00:17'),
+(40, 'MODULE', 'SYS_MESSAGES', 'MESSAGES', '6.0.0', 1, 0, 1, '2025-09-27 09:00:17'),
+(50, 'MODULE', 'SYS_GROUPS_ROLES', 'GROUPS-ROLES', '6.0.0', 1, 0, 1, '2025-09-27 09:00:17'),
+(60, 'MODULE', 'SYS_CONTACTS', 'CONTACTS', '6.0.0', 1, 0, 1, '2025-09-27 09:00:17'),
+(70, 'MODULE', 'SYS_DOCUMENTS_FILES', 'DOCUMENTS-FILES', '6.0.0', 1, 0, 1, '2025-09-27 09:00:17'),
+(80, 'MODULE', 'SYS_PHOTOS', 'PHOTOS', '6.0.0', 1, 0, 1, '2025-09-27 09:00:17'),
+(90, 'MODULE', 'SYS_CATEGORY_REPORT', 'CATEGORY-REPORT', '6.0.0', 1, 0, 1, '2025-09-27 09:00:17'),
+(100, 'MODULE', 'SYS_WEBLINKS', 'LINKS', '6.0.0', 1, 0, 1, '2025-09-27 09:00:17'),
+(110, 'MODULE', 'SYS_FORUM', 'FORUM', '6.0.0', 1, 0, 1, '2025-09-27 09:00:17'),
+(120, 'MODULE', 'SYS_SETTINGS', 'PREFERENCES', '6.0.0', 1, 0, 1, '2025-09-27 09:00:17'),
+(130, 'MODULE', 'SYS_REGISTRATION', 'REGISTRATION', '6.0.0', 1, 0, 1, '2025-09-27 09:00:17'),
+(140, 'MODULE', 'SYS_MENU', 'MENU', '6.0.0', 1, 0, 1, '2025-09-27 09:00:17'),
+(200, 'MODULE', 'SYS_CATEGORIES', 'CATEGORIES', '6.0.0', 1, 0, 1, '2025-09-27 09:00:17'),
+(210, 'MODULE', 'SYS_PROFILE', 'PROFILE', '6.0.0', 1, 0, 1, '2025-09-27 09:00:17'),
+(220, 'MODULE', 'SYS_ROOM_MANAGEMENT', 'ROOMS', '6.0.0', 1, 0, 1, '2025-09-27 09:00:17'),
+(221, 'MODULE', 'SYS_ORGANIZATION', 'ORGANIZATIONS', '6.0.0', 1, 0, 1, '2025-09-27 09:00:23'),
+(222, 'MODULE', 'SYS_INVENTORY', 'INVENTORY', '6.0.0', 1, 0, 1, '2025-09-27 09:00:24');
 
 -- --------------------------------------------------------
 
@@ -214,15 +255,15 @@ CREATE TABLE `%PREFIX%_events` (
   `dat_cat_id` int UNSIGNED NOT NULL,
   `dat_rol_id` int UNSIGNED DEFAULT NULL,
   `dat_room_id` int UNSIGNED DEFAULT NULL,
-  `dat_uuid` varchar(36) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
+  `dat_uuid` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `dat_begin` timestamp NULL DEFAULT NULL,
   `dat_end` timestamp NULL DEFAULT NULL,
   `dat_all_day` tinyint(1) NOT NULL DEFAULT '0',
-  `dat_headline` varchar(100) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `dat_description` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci,
+  `dat_headline` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `dat_description` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
   `dat_highlight` tinyint(1) NOT NULL DEFAULT '0',
-  `dat_location` varchar(100) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci DEFAULT NULL,
-  `dat_country` varchar(100) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci DEFAULT NULL,
+  `dat_location` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `dat_country` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `dat_deadline` timestamp NULL DEFAULT NULL,
   `dat_max_members` int NOT NULL DEFAULT '0',
   `dat_usr_id_create` int UNSIGNED DEFAULT NULL,
@@ -230,8 +271,13 @@ CREATE TABLE `%PREFIX%_events` (
   `dat_usr_id_change` int UNSIGNED DEFAULT NULL,
   `dat_timestamp_change` timestamp NULL DEFAULT NULL,
   `dat_allow_comments` tinyint(1) NOT NULL DEFAULT '0',
-  `dat_additional_guests` tinyint(1) NOT NULL DEFAULT '0'
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+  `dat_additional_guests` tinyint(1) NOT NULL DEFAULT '0',
+  `dat_evr_id` int UNSIGNED,
+  `dat_recurrence_original_begin` timestamp NULL DEFAULT NULL,
+  `dat_recurrence_status` varchar(20),
+  `dat_recurrence_scope` varchar(20),
+  `dat_comment_privacy` tinyint(1) NOT NULL DEFAULT false
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_events`
@@ -257,20 +303,50 @@ INSERT INTO `%PREFIX%_events` (`dat_id`, `dat_cat_id`, `dat_rol_id`, `dat_room_i
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `%PREFIX%_event_recurrences`
+--
+
+CREATE TABLE `%PREFIX%_event_recurrences` (
+  `evr_id` int UNSIGNED NOT NULL AUTO_INCREMENT,
+  `evr_uuid` varchar(36) NOT NULL,
+  `evr_dat_id_master` int UNSIGNED NOT NULL,
+  `evr_frequency` varchar(20) NOT NULL,
+  `evr_interval` int NOT NULL DEFAULT 1,
+  `evr_byday` varchar(50),
+  `evr_bymonthday` int,
+  `evr_monthly_mode` varchar(20),
+  `evr_end_type` varchar(20) NOT NULL DEFAULT 'never',
+  `evr_until` timestamp NULL DEFAULT NULL,
+  `evr_count` int,
+  `evr_timezone` varchar(100),
+  `evr_generated_until` timestamp NULL DEFAULT NULL,
+  `evr_usr_id_create` int UNSIGNED,
+  `evr_timestamp_create` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `evr_usr_id_change` int UNSIGNED,
+  `evr_timestamp_change` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`evr_id`),
+  UNIQUE KEY `%PREFIX%_idx_evr_uuid` (`evr_uuid`),
+  KEY `%PREFIX%_idx_evr_dat_id_master` (`evr_dat_id_master`),
+  KEY `%PREFIX%_idx_evr_generated_until` (`evr_generated_until`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `%PREFIX%_files`
 --
 
 CREATE TABLE `%PREFIX%_files` (
   `fil_id` int UNSIGNED NOT NULL,
   `fil_fol_id` int UNSIGNED NOT NULL,
-  `fil_uuid` varchar(36) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `fil_name` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `fil_description` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci,
+  `fil_uuid` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `fil_name` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `fil_description` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
   `fil_locked` tinyint(1) NOT NULL DEFAULT '0',
   `fil_counter` int DEFAULT NULL,
   `fil_usr_id` int UNSIGNED DEFAULT NULL,
   `fil_timestamp` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_files`
@@ -298,16 +374,16 @@ CREATE TABLE `%PREFIX%_folders` (
   `fol_id` int UNSIGNED NOT NULL,
   `fol_org_id` int UNSIGNED NOT NULL,
   `fol_fol_id_parent` int UNSIGNED DEFAULT NULL,
-  `fol_uuid` varchar(36) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `fol_type` varchar(10) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `fol_name` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `fol_description` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci,
-  `fol_path` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
+  `fol_uuid` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `fol_type` varchar(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `fol_name` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `fol_description` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `fol_path` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `fol_locked` tinyint(1) NOT NULL DEFAULT '0',
   `fol_public` tinyint(1) NOT NULL DEFAULT '0',
   `fol_usr_id` int UNSIGNED DEFAULT NULL,
   `fol_timestamp` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_folders`
@@ -328,13 +404,13 @@ INSERT INTO `%PREFIX%_folders` (`fol_id`, `fol_org_id`, `fol_fol_id_parent`, `fo
 CREATE TABLE `%PREFIX%_forum_posts` (
   `fop_id` int UNSIGNED NOT NULL,
   `fop_fot_id` int UNSIGNED NOT NULL,
-  `fop_uuid` varchar(36) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `fop_text` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
+  `fop_uuid` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `fop_text` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `fop_usr_id_create` int UNSIGNED DEFAULT NULL,
   `fop_timestamp_create` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `fop_usr_id_change` int UNSIGNED DEFAULT NULL,
   `fop_timestamp_change` timestamp NULL DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_forum_posts`
@@ -357,14 +433,14 @@ INSERT INTO `%PREFIX%_forum_posts` (`fop_id`, `fop_fot_id`, `fop_uuid`, `fop_tex
 
 CREATE TABLE `%PREFIX%_forum_topics` (
   `fot_id` int UNSIGNED NOT NULL,
-  `fot_uuid` varchar(36) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
+  `fot_uuid` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `fot_cat_id` int UNSIGNED NOT NULL,
   `fot_fop_id_first_post` int UNSIGNED DEFAULT NULL,
-  `fot_title` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
+  `fot_title` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `fot_views` int UNSIGNED NOT NULL DEFAULT '0',
   `fot_usr_id_create` int UNSIGNED DEFAULT NULL,
   `fot_timestamp_create` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_forum_topics`
@@ -384,7 +460,7 @@ INSERT INTO `%PREFIX%_forum_topics` (`fot_id`, `fot_uuid`, `fot_cat_id`, `fot_fo
 CREATE TABLE `%PREFIX%_ids` (
   `ids_usr_id` int UNSIGNED NOT NULL,
   `ids_reference_id` int UNSIGNED NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
 
@@ -394,20 +470,21 @@ CREATE TABLE `%PREFIX%_ids` (
 
 CREATE TABLE `%PREFIX%_inventory_fields` (
   `inf_id` int UNSIGNED NOT NULL,
-  `inf_uuid` varchar(36) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
+  `inf_uuid` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `inf_org_id` int UNSIGNED NOT NULL,
-  `inf_type` varchar(30) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `inf_name_intern` varchar(110) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `inf_name` varchar(100) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `inf_description` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci,
+  `inf_type` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `inf_name_intern` varchar(110) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `inf_name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `inf_description` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
   `inf_system` tinyint(1) NOT NULL DEFAULT '0',
   `inf_required_input` smallint NOT NULL DEFAULT '0',
   `inf_sequence` smallint NOT NULL,
   `inf_usr_id_create` int UNSIGNED DEFAULT NULL,
   `inf_timestamp_create` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `inf_usr_id_change` int UNSIGNED DEFAULT NULL,
-  `inf_timestamp_change` timestamp NULL DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+  `inf_timestamp_change` timestamp NULL DEFAULT NULL,
+  `inf_inf_uuid_connected` varchar(36) DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_inventory_fields`
@@ -438,11 +515,11 @@ INSERT INTO `%PREFIX%_inventory_fields` (`inf_id`, `inf_uuid`, `inf_org_id`, `in
 CREATE TABLE `%PREFIX%_inventory_field_select_options` (
   `ifo_id` int UNSIGNED NOT NULL,
   `ifo_inf_id` int UNSIGNED NOT NULL,
-  `ifo_value` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
+  `ifo_value` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `ifo_system` tinyint(1) NOT NULL DEFAULT '0',
   `ifo_sequence` smallint NOT NULL,
   `ifo_obsolete` tinyint(1) NOT NULL DEFAULT '0'
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_inventory_field_select_options`
@@ -462,7 +539,7 @@ INSERT INTO `%PREFIX%_inventory_field_select_options` (`ifo_id`, `ifo_inf_id`, `
 
 CREATE TABLE `%PREFIX%_inventory_items` (
   `ini_id` int UNSIGNED NOT NULL,
-  `ini_uuid` varchar(36) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
+  `ini_uuid` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `ini_cat_id` int UNSIGNED NOT NULL,
   `ini_org_id` int UNSIGNED NOT NULL,
   `ini_status` int UNSIGNED NOT NULL,
@@ -471,7 +548,7 @@ CREATE TABLE `%PREFIX%_inventory_items` (
   `ini_timestamp_create` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `ini_usr_id_change` int UNSIGNED DEFAULT NULL,
   `ini_timestamp_change` timestamp NULL DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_inventory_items`
@@ -492,10 +569,10 @@ INSERT INTO `%PREFIX%_inventory_items` (`ini_id`, `ini_uuid`, `ini_cat_id`, `ini
 CREATE TABLE `%PREFIX%_inventory_item_borrow_data` (
   `inb_id` int UNSIGNED NOT NULL,
   `inb_ini_id` int UNSIGNED NOT NULL,
-  `inb_last_receiver` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci DEFAULT NULL,
+  `inb_last_receiver` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `inb_borrow_date` timestamp NULL DEFAULT NULL,
   `inb_return_date` timestamp NULL DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_inventory_item_borrow_data`
@@ -515,8 +592,8 @@ CREATE TABLE `%PREFIX%_inventory_item_data` (
   `ind_id` int UNSIGNED NOT NULL,
   `ind_inf_id` int UNSIGNED NOT NULL,
   `ind_ini_id` int UNSIGNED NOT NULL,
-  `ind_value` varchar(4000) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+  `ind_value` varchar(4000) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_inventory_item_data`
@@ -535,23 +612,52 @@ INSERT INTO `%PREFIX%_inventory_item_data` (`ind_id`, `ind_inf_id`, `ind_ini_id`
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `%PREFIX%_inventory_reservations`
+--
+
+CREATE TABLE `%PREFIX%_inventory_reservations` (
+  `ivr_id` int UNSIGNED NOT NULL AUTO_INCREMENT,
+  `ivr_uuid` varchar(36) NOT NULL,
+  `ivr_ini_id` int UNSIGNED NOT NULL,
+  `ivr_dat_id` int UNSIGNED NULL DEFAULT NULL,
+  `ivr_usr_id` int UNSIGNED NULL DEFAULT NULL,
+  `ivr_guest_name` varchar(255) NULL DEFAULT NULL,
+  `ivr_guest_email` varchar(255) NULL DEFAULT NULL,
+  `ivr_comment` text NULL,
+  `ivr_begin` timestamp NOT NULL,
+  `ivr_end` timestamp NOT NULL,
+  `ivr_status` varchar(20) NOT NULL DEFAULT 'requested',
+  `ivr_usr_id_create` int UNSIGNED NULL,
+  `ivr_timestamp_create` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `ivr_usr_id_change` int UNSIGNED NULL,
+  `ivr_timestamp_change` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`ivr_id`),
+  UNIQUE KEY `%PREFIX%_idx_ivr_uuid` (`ivr_uuid`),
+  KEY `%PREFIX%_idx_ivr_item_period` (`ivr_ini_id`,`ivr_begin`,`ivr_end`),
+  KEY `%PREFIX%_idx_ivr_event` (`ivr_dat_id`),
+  KEY `%PREFIX%_idx_ivr_item_status_period` (`ivr_ini_id`,`ivr_status`,`ivr_begin`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `%PREFIX%_links`
 --
 
 CREATE TABLE `%PREFIX%_links` (
   `lnk_id` int UNSIGNED NOT NULL,
   `lnk_cat_id` int UNSIGNED NOT NULL,
-  `lnk_uuid` varchar(36) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `lnk_name` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `lnk_description` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci,
-  `lnk_url` varchar(2000) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
+  `lnk_uuid` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `lnk_name` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `lnk_description` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `lnk_url` varchar(2000) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `lnk_counter` int NOT NULL DEFAULT '0',
   `lnk_usr_id_create` int UNSIGNED DEFAULT NULL,
   `lnk_timestamp_create` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `lnk_usr_id_change` int UNSIGNED DEFAULT NULL,
   `lnk_timestamp_change` timestamp NULL DEFAULT NULL,
   `lnk_sequence` smallint NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_links`
@@ -574,11 +680,11 @@ CREATE TABLE `%PREFIX%_lists` (
   `lst_id` int UNSIGNED NOT NULL,
   `lst_org_id` int UNSIGNED NOT NULL,
   `lst_usr_id` int UNSIGNED NOT NULL,
-  `lst_uuid` varchar(36) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `lst_name` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci DEFAULT NULL,
+  `lst_uuid` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `lst_name` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `lst_timestamp` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `lst_global` tinyint(1) NOT NULL DEFAULT '0'
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_lists`
@@ -613,10 +719,10 @@ CREATE TABLE `%PREFIX%_list_columns` (
   `lsc_lst_id` int UNSIGNED NOT NULL,
   `lsc_number` smallint NOT NULL,
   `lsc_usf_id` int UNSIGNED DEFAULT NULL,
-  `lsc_special_field` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci DEFAULT NULL,
-  `lsc_sort` varchar(5) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci DEFAULT NULL,
-  `lsc_filter` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+  `lsc_special_field` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `lsc_sort` varchar(5) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `lsc_filter` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_list_columns`
@@ -721,22 +827,24 @@ INSERT INTO `%PREFIX%_list_columns` (`lsc_id`, `lsc_lst_id`, `lsc_number`, `lsc_
 
 CREATE TABLE `%PREFIX%_log_changes` (
   `log_id` int NOT NULL,
-  `log_table` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
+  `log_table` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `log_record_id` int UNSIGNED NOT NULL,
-  `log_record_uuid` varchar(36) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci DEFAULT NULL,
-  `log_record_name` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci,
-  `log_record_linkid` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci,
-  `log_related_id` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci,
-  `log_related_name` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci,
-  `log_field` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci DEFAULT NULL,
-  `log_field_name` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci,
-  `log_action` varchar(32) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `log_value_old` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci,
-  `log_value_new` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci,
+  `log_record_uuid` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `log_record_name` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `log_record_linkid` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `log_related_id` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `log_related_name` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `log_field` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `log_field_name` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `log_action` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `log_value_old` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `log_value_new` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
   `log_usr_id_create` int UNSIGNED DEFAULT NULL,
   `log_timestamp_create` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `log_comment` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+  `log_comment` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `log_org_id` int UNSIGNED,
+  `log_change_uuid` varchar(36)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_log_changes`
@@ -797,7 +905,7 @@ CREATE TABLE `%PREFIX%_members` (
   `mem_id` int UNSIGNED NOT NULL,
   `mem_rol_id` int UNSIGNED NOT NULL,
   `mem_usr_id` int UNSIGNED NOT NULL,
-  `mem_uuid` varchar(36) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
+  `mem_uuid` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `mem_begin` date NOT NULL,
   `mem_end` date NOT NULL DEFAULT '9999-12-31',
   `mem_leader` tinyint(1) NOT NULL DEFAULT '0',
@@ -806,9 +914,9 @@ CREATE TABLE `%PREFIX%_members` (
   `mem_usr_id_change` int UNSIGNED DEFAULT NULL,
   `mem_timestamp_change` timestamp NULL DEFAULT NULL,
   `mem_approved` int UNSIGNED DEFAULT NULL,
-  `mem_comment` varchar(4000) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci DEFAULT NULL,
+  `mem_comment` varchar(4000) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `mem_count_guests` int UNSIGNED NOT NULL DEFAULT '0'
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_members`
@@ -1044,16 +1152,16 @@ CREATE TABLE `%PREFIX%_menu` (
   `men_id` int UNSIGNED NOT NULL,
   `men_men_id_parent` int UNSIGNED DEFAULT NULL,
   `men_com_id` int UNSIGNED DEFAULT NULL,
-  `men_uuid` varchar(36) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `men_name_intern` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci DEFAULT NULL,
-  `men_name` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci DEFAULT NULL,
-  `men_description` varchar(4000) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci DEFAULT NULL,
+  `men_uuid` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `men_name_intern` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `men_name` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `men_description` varchar(4000) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `men_node` tinyint(1) NOT NULL DEFAULT '0',
   `men_order` int UNSIGNED DEFAULT NULL,
   `men_standard` tinyint(1) NOT NULL DEFAULT '0',
-  `men_url` varchar(2000) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci DEFAULT NULL,
-  `men_icon` varchar(100) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+  `men_url` varchar(2000) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `men_icon` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_menu`
@@ -1088,13 +1196,13 @@ INSERT INTO `%PREFIX%_menu` (`men_id`, `men_men_id_parent`, `men_com_id`, `men_u
 
 CREATE TABLE `%PREFIX%_messages` (
   `msg_id` int UNSIGNED NOT NULL,
-  `msg_uuid` varchar(36) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `msg_type` varchar(10) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `msg_subject` varchar(256) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
+  `msg_uuid` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `msg_type` varchar(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `msg_subject` varchar(256) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `msg_usr_id_sender` int UNSIGNED NOT NULL,
   `msg_timestamp` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `msg_read` smallint NOT NULL DEFAULT '0'
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_messages`
@@ -1119,10 +1227,10 @@ INSERT INTO `%PREFIX%_messages` (`msg_id`, `msg_uuid`, `msg_type`, `msg_subject`
 CREATE TABLE `%PREFIX%_messages_attachments` (
   `msa_id` int UNSIGNED NOT NULL,
   `msa_msg_id` int UNSIGNED NOT NULL,
-  `msa_file_name` varchar(256) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `msa_original_file_name` varchar(256) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `msa_uuid` varchar(36) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+  `msa_file_name` varchar(256) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `msa_original_file_name` varchar(256) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `msa_uuid` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
 
@@ -1134,9 +1242,9 @@ CREATE TABLE `%PREFIX%_messages_content` (
   `msc_id` int UNSIGNED NOT NULL,
   `msc_msg_id` int UNSIGNED NOT NULL,
   `msc_usr_id` int UNSIGNED DEFAULT NULL,
-  `msc_message` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
+  `msc_message` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `msc_timestamp` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_messages_content`
@@ -1165,7 +1273,7 @@ CREATE TABLE `%PREFIX%_messages_recipients` (
   `msr_rol_id` int UNSIGNED DEFAULT NULL,
   `msr_usr_id` int UNSIGNED DEFAULT NULL,
   `msr_role_mode` smallint NOT NULL DEFAULT '0'
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_messages_recipients`
@@ -1198,13 +1306,14 @@ CREATE TABLE `%PREFIX%_oidc_access_tokens` (
   `oat_id` int UNSIGNED NOT NULL,
   `oat_usr_id` int UNSIGNED NOT NULL,
   `oat_ocl_id` int UNSIGNED NOT NULL,
-  `oat_token` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci,
-  `oat_scope` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci,
-  `oat_expires_at` timestamp NOT NULL,
+  `oat_token` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `oat_scope` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `oat_expires_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `oat_revoked` tinyint(1) DEFAULT '0',
   `oat_usr_id_create` int UNSIGNED DEFAULT NULL,
-  `oat_timestamp_create` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+  `oat_timestamp_create` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `oat_oac_id` int UNSIGNED
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
 
@@ -1216,16 +1325,20 @@ CREATE TABLE `%PREFIX%_oidc_auth_codes` (
   `oac_id` int UNSIGNED NOT NULL,
   `oac_usr_id` int UNSIGNED NOT NULL,
   `oac_ocl_id` int UNSIGNED NOT NULL,
-  `oac_token` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci,
-  `oac_scope` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci,
-  `oac_nonce` varchar(2550) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci DEFAULT NULL,
-  `oac_expires_at` timestamp NOT NULL,
+  `oac_token` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `oac_scope` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `oac_nonce` varchar(2550) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `oac_expires_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `oac_revoked` tinyint(1) DEFAULT '0',
-  `oac_redirect_uri` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
+  `oac_redirect_uri` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `oac_used` tinyint(1) DEFAULT '0',
   `oac_usr_id_create` int UNSIGNED DEFAULT NULL,
-  `oac_timestamp_create` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+  `oac_timestamp_create` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `oac_auth_time` timestamp NULL DEFAULT NULL,
+  `oac_external_session_id` varchar(64) NULL,
+  `oac_authentication_methods` varchar(255) NULL,
+  `oac_authentication_context` varchar(255) NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
 
@@ -1235,22 +1348,49 @@ CREATE TABLE `%PREFIX%_oidc_auth_codes` (
 
 CREATE TABLE `%PREFIX%_oidc_clients` (
   `ocl_id` int UNSIGNED NOT NULL,
-  `ocl_uuid` varchar(36) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `ocl_client_id` varchar(64) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `ocl_client_name` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
+  `ocl_uuid` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `ocl_client_id` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `ocl_client_name` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `ocl_enabled` tinyint(1) DEFAULT '1',
-  `ocl_client_secret` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `ocl_redirect_uri` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `ocl_grant_types` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `ocl_scope` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci DEFAULT NULL,
-  `ocl_userid_field` varchar(50) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL DEFAULT 'usr_id',
-  `ocl_field_mapping` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci,
-  `ocl_role_mapping` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci,
+  `ocl_client_secret` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `ocl_redirect_uri` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `ocl_grant_types` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `ocl_scope` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `ocl_userid_field` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'usr_id',
+  `ocl_field_mapping` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `ocl_role_mapping` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
   `ocl_usr_id_create` int UNSIGNED DEFAULT NULL,
   `ocl_timestamp_create` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `ocl_usr_id_change` int UNSIGNED DEFAULT NULL,
-  `ocl_timestamp_change` timestamp NULL DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+  `ocl_timestamp_change` timestamp NULL DEFAULT NULL,
+  `ocl_trusted` tinyint(1) NOT NULL DEFAULT false,
+  `ocl_require_pkce` tinyint(1) NOT NULL DEFAULT false,
+  `ocl_post_logout_redirect_uris` text NULL,
+  `ocl_frontchannel_logout_uri` varchar(2000) NULL,
+  `ocl_frontchannel_logout_session_required` tinyint(1) NOT NULL DEFAULT false,
+  `ocl_backchannel_logout_uri` varchar(2000) NULL,
+  `ocl_backchannel_logout_session_required` tinyint(1) NOT NULL DEFAULT false,
+  `ocl_org_id` int UNSIGNED NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `%PREFIX%_oidc_consents`
+--
+
+CREATE TABLE `%PREFIX%_oidc_consents` (
+  `oco_id` int UNSIGNED NOT NULL AUTO_INCREMENT,
+  `oco_org_id` int UNSIGNED NOT NULL,
+  `oco_usr_id` int UNSIGNED NOT NULL,
+  `oco_ocl_id` int UNSIGNED NOT NULL,
+  `oco_scopes` text NOT NULL,
+  `oco_timestamp_create` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `oco_timestamp_change` timestamp NULL,
+  `oco_policy_hash` varchar(64) NULL,
+  PRIMARY KEY (`oco_id`),
+  UNIQUE KEY `%PREFIX%_idx_oco_user_client` (`oco_org_id`,`oco_usr_id`,`oco_ocl_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
 
@@ -1262,13 +1402,34 @@ CREATE TABLE `%PREFIX%_oidc_refresh_tokens` (
   `ort_id` int UNSIGNED NOT NULL,
   `ort_usr_id` int UNSIGNED NOT NULL,
   `ort_ocl_id` int UNSIGNED NOT NULL,
-  `ort_token` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci,
-  `ort_scope` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci,
-  `ort_expires_at` timestamp NOT NULL,
+  `ort_token` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `ort_scope` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `ort_expires_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `ort_revoked` tinyint(1) DEFAULT '0',
   `ort_usr_id_create` int UNSIGNED DEFAULT NULL,
-  `ort_timestamp_create` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+  `ort_timestamp_create` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `ort_oac_id` int UNSIGNED
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `%PREFIX%_oidc_session_participants`
+--
+
+CREATE TABLE `%PREFIX%_oidc_session_participants` (
+  `osp_id` int UNSIGNED NOT NULL AUTO_INCREMENT,
+  `osp_org_id` int UNSIGNED NOT NULL,
+  `osp_usr_id` int UNSIGNED NOT NULL,
+  `osp_client_id` int UNSIGNED NOT NULL,
+  `osp_external_session_id` varchar(64) NOT NULL,
+  `osp_subject` varchar(255) NOT NULL,
+  `osp_expires_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `osp_timestamp_create` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`osp_id`),
+  UNIQUE KEY `%PREFIX%_idx_osp_session_client` (`osp_external_session_id`,`osp_client_id`),
+  KEY `%PREFIX%_idx_osp_expires_at` (`osp_expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
 
@@ -1278,14 +1439,15 @@ CREATE TABLE `%PREFIX%_oidc_refresh_tokens` (
 
 CREATE TABLE `%PREFIX%_organizations` (
   `org_id` int UNSIGNED NOT NULL,
-  `org_uuid` varchar(36) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `org_shortname` varchar(10) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `org_longname` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
+  `org_uuid` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `org_shortname` varchar(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `org_longname` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `org_org_id_parent` int UNSIGNED DEFAULT NULL,
-  `org_homepage` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `org_email_administrator` varchar(254) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci DEFAULT NULL,
-  `org_show_org_select` tinyint(1) NOT NULL DEFAULT '0'
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+  `org_homepage` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `org_email_administrator` varchar(254) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `org_show_org_select` tinyint(1) NOT NULL DEFAULT '0',
+  `org_suborg_use_same_members` tinyint(1) NOT NULL DEFAULT false
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_organizations`
@@ -1305,19 +1467,19 @@ CREATE TABLE `%PREFIX%_photos` (
   `pho_id` int UNSIGNED NOT NULL,
   `pho_org_id` int UNSIGNED NOT NULL,
   `pho_pho_id_parent` int UNSIGNED DEFAULT NULL,
-  `pho_uuid` varchar(36) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
+  `pho_uuid` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `pho_quantity` int UNSIGNED NOT NULL DEFAULT '0',
-  `pho_name` varchar(50) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
+  `pho_name` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `pho_begin` date NOT NULL,
   `pho_end` date NOT NULL,
-  `pho_description` varchar(4000) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci DEFAULT NULL,
-  `pho_photographers` varchar(100) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci DEFAULT NULL,
+  `pho_description` varchar(4000) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `pho_photographers` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `pho_locked` tinyint(1) NOT NULL DEFAULT '0',
   `pho_usr_id_create` int UNSIGNED DEFAULT NULL,
   `pho_timestamp_create` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `pho_usr_id_change` int UNSIGNED DEFAULT NULL,
   `pho_timestamp_change` timestamp NULL DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_photos`
@@ -1337,10 +1499,10 @@ INSERT INTO `%PREFIX%_photos` (`pho_id`, `pho_org_id`, `pho_pho_id_parent`, `pho
 
 CREATE TABLE `%PREFIX%_preferences` (
   `prf_id` int UNSIGNED NOT NULL,
-  `prf_org_id` int UNSIGNED NOT NULL,
-  `prf_name` varchar(50) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `prf_value` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+  `prf_org_id` int UNSIGNED NULL,
+  `prf_name` varchar(100) NOT NULL,
+  `prf_value` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_preferences`
@@ -1761,8 +1923,8 @@ CREATE TABLE `%PREFIX%_registrations` (
   `reg_org_id` int UNSIGNED NOT NULL,
   `reg_usr_id` int UNSIGNED NOT NULL,
   `reg_timestamp` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `reg_validation_id` varchar(50) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+  `reg_validation_id` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_registrations`
@@ -1784,9 +1946,9 @@ CREATE TABLE `%PREFIX%_roles` (
   `rol_id` int UNSIGNED NOT NULL,
   `rol_cat_id` int UNSIGNED NOT NULL,
   `rol_lst_id` int UNSIGNED DEFAULT NULL,
-  `rol_uuid` varchar(36) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `rol_name` varchar(100) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `rol_description` varchar(4000) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci DEFAULT NULL,
+  `rol_uuid` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `rol_name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `rol_description` varchar(4000) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `rol_assign_roles` tinyint(1) NOT NULL DEFAULT '0',
   `rol_approve_users` tinyint(1) NOT NULL DEFAULT '0',
   `rol_announcements` tinyint(1) NOT NULL DEFAULT '0',
@@ -1808,7 +1970,7 @@ CREATE TABLE `%PREFIX%_roles` (
   `rol_end_date` date DEFAULT NULL,
   `rol_end_time` time DEFAULT NULL,
   `rol_weekday` smallint DEFAULT NULL,
-  `rol_location` varchar(100) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci DEFAULT NULL,
+  `rol_location` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `rol_max_members` int DEFAULT NULL,
   `rol_cost` float DEFAULT NULL,
   `rol_cost_period` smallint DEFAULT NULL,
@@ -1821,7 +1983,7 @@ CREATE TABLE `%PREFIX%_roles` (
   `rol_administrator` tinyint(1) NOT NULL DEFAULT '0',
   `rol_forum_admin` tinyint(1) NOT NULL DEFAULT '0',
   `rol_inventory_admin` tinyint(1) NOT NULL DEFAULT '0'
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_roles`
@@ -1849,10 +2011,10 @@ INSERT INTO `%PREFIX%_roles` (`rol_id`, `rol_cat_id`, `rol_lst_id`, `rol_uuid`, 
 
 CREATE TABLE `%PREFIX%_roles_rights` (
   `ror_id` int UNSIGNED NOT NULL,
-  `ror_name_intern` varchar(50) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `ror_table` varchar(50) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
+  `ror_name_intern` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `ror_table` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `ror_ror_id_parent` int UNSIGNED DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_roles_rights`
@@ -1881,7 +2043,7 @@ CREATE TABLE `%PREFIX%_roles_rights_data` (
   `rrd_object_id` int UNSIGNED NOT NULL,
   `rrd_usr_id_create` int UNSIGNED DEFAULT NULL,
   `rrd_timestamp_create` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_roles_rights_data`
@@ -1908,10 +2070,10 @@ INSERT INTO `%PREFIX%_roles_rights_data` (`rrd_id`, `rrd_ror_id`, `rrd_rol_id`, 
 CREATE TABLE `%PREFIX%_role_dependencies` (
   `rld_rol_id_parent` int UNSIGNED NOT NULL,
   `rld_rol_id_child` int UNSIGNED NOT NULL,
-  `rld_comment` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci,
+  `rld_comment` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
   `rld_usr_id` int UNSIGNED DEFAULT NULL,
   `rld_timestamp` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
 
@@ -1921,16 +2083,16 @@ CREATE TABLE `%PREFIX%_role_dependencies` (
 
 CREATE TABLE `%PREFIX%_rooms` (
   `room_id` int UNSIGNED NOT NULL,
-  `room_uuid` varchar(36) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `room_name` varchar(50) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `room_description` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci,
+  `room_uuid` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `room_name` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `room_description` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
   `room_capacity` int NOT NULL,
   `room_overhang` int DEFAULT NULL,
   `room_usr_id_create` int UNSIGNED DEFAULT NULL,
   `room_timestamp_create` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `room_usr_id_change` int UNSIGNED DEFAULT NULL,
   `room_timestamp_change` timestamp NULL DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_rooms`
@@ -1948,18 +2110,18 @@ INSERT INTO `%PREFIX%_rooms` (`room_id`, `room_uuid`, `room_name`, `room_descrip
 
 CREATE TABLE `%PREFIX%_saml_clients` (
   `smc_id` int UNSIGNED NOT NULL,
-  `smc_uuid` varchar(36) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
+  `smc_uuid` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `smc_org_id` int UNSIGNED NOT NULL,
-  `smc_client_id` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `smc_client_name` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
+  `smc_client_id` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `smc_client_name` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `smc_enabled` tinyint(1) DEFAULT '1',
-  `smc_metadata_url` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci,
-  `smc_acs_url` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `smc_slo_url` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci,
-  `smc_x509_certificate` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `smc_userid_field` varchar(50) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL DEFAULT 'usr_id',
-  `smc_field_mapping` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci,
-  `smc_role_mapping` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci,
+  `smc_metadata_url` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `smc_acs_url` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `smc_slo_url` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `smc_x509_certificate` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `smc_userid_field` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'usr_id',
+  `smc_field_mapping` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `smc_role_mapping` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
   `smc_allowed_clock_skew` int UNSIGNED DEFAULT NULL,
   `smc_assertion_lifetime` int UNSIGNED DEFAULT NULL,
   `smc_sign_assertions` tinyint(1) DEFAULT '1',
@@ -1969,8 +2131,62 @@ CREATE TABLE `%PREFIX%_saml_clients` (
   `smc_usr_id_create` int UNSIGNED DEFAULT NULL,
   `smc_timestamp_create` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `smc_usr_id_change` int UNSIGNED DEFAULT NULL,
-  `smc_timestamp_change` timestamp NULL DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+  `smc_timestamp_change` timestamp NULL DEFAULT NULL,
+  `smc_request_lifetime` int UNSIGNED NULL,
+  `smc_x509_encryption_certificate` text NULL,
+  `smc_metadata_refresh` tinyint(1) NOT NULL DEFAULT false,
+  `smc_metadata_signing_certificate` text NULL,
+  `smc_metadata_checked` timestamp NULL DEFAULT NULL,
+  `smc_metadata_next_check` timestamp NULL DEFAULT NULL,
+  `smc_metadata_etag` varchar(255) NULL,
+  `smc_metadata_last_modified` varchar(100) NULL,
+  `smc_metadata_hash` varchar(64) NULL,
+  `smc_metadata_valid_until` timestamp NULL DEFAULT NULL,
+  `smc_metadata_cache_duration` int UNSIGNED NULL,
+  `smc_metadata_failures` int UNSIGNED NOT NULL DEFAULT 0,
+  `smc_metadata_error` varchar(100) NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `%PREFIX%_saml_logout_transactions`
+--
+
+CREATE TABLE `%PREFIX%_saml_logout_transactions` (
+  `slt_id` int UNSIGNED NOT NULL AUTO_INCREMENT,
+  `slt_token` varchar(64) NOT NULL,
+  `slt_org_id` int UNSIGNED NOT NULL,
+  `slt_data` text NOT NULL,
+  `slt_expires_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`slt_id`),
+  UNIQUE KEY `%PREFIX%_idx_slt_token` (`slt_token`),
+  KEY `%PREFIX%_idx_slt_expires_at` (`slt_expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `%PREFIX%_saml_session_participants`
+--
+
+CREATE TABLE `%PREFIX%_saml_session_participants` (
+  `ssp_id` int UNSIGNED NOT NULL AUTO_INCREMENT,
+  `ssp_org_id` int UNSIGNED NOT NULL,
+  `ssp_usr_id` int UNSIGNED NOT NULL,
+  `ssp_client_id` int UNSIGNED NOT NULL,
+  `ssp_name_id` text NOT NULL,
+  `ssp_name_id_format` varchar(255) NOT NULL,
+  `ssp_name_id_sp_name_qualifier` varchar(255) NULL,
+  `ssp_external_session_id` varchar(64) NOT NULL,
+  `ssp_session_index` varchar(255) NOT NULL,
+  `ssp_authn_instant` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `ssp_expires_at` timestamp NOT NULL,
+  PRIMARY KEY (`ssp_id`),
+  KEY `%PREFIX%_idx_ssp_session` (`ssp_external_session_id`),
+  KEY `%PREFIX%_idx_ssp_expires_at` (`ssp_expires_at`),
+  UNIQUE KEY `%PREFIX%_idx_ssp_session_client` (`ssp_external_session_id`,`ssp_client_id`,`ssp_session_index`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
 -- --------------------------------------------------------
 
@@ -1982,13 +2198,16 @@ CREATE TABLE `%PREFIX%_sessions` (
   `ses_id` int UNSIGNED NOT NULL,
   `ses_usr_id` int UNSIGNED DEFAULT NULL,
   `ses_org_id` int UNSIGNED NOT NULL,
-  `ses_session_id` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
+  `ses_session_id` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `ses_begin` timestamp NULL DEFAULT NULL,
   `ses_timestamp` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `ses_ip_address` varchar(39) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `ses_binary` blob,
-  `ses_reload` tinyint(1) NOT NULL DEFAULT '0'
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+  `ses_ip_address` varchar(39) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `ses_binary` mediumblob,
+  `ses_reload` tinyint(1) NOT NULL DEFAULT '0',
+  `ses_authentication_time` timestamp NULL,
+  `ses_authentication_methods` varchar(255) NULL,
+  `ses_external_session_id` varchar(64) NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_sessions`
@@ -2000,25 +2219,43 @@ INSERT INTO `%PREFIX%_sessions` (`ses_id`, `ses_usr_id`, `ses_org_id`, `ses_sess
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `%PREFIX%_sso_auth_failures`
+--
+
+CREATE TABLE `%PREFIX%_sso_auth_failures` (
+  `saf_id` int UNSIGNED NOT NULL AUTO_INCREMENT,
+  `saf_kind` varchar(12) NOT NULL,
+  `saf_key` varchar(64) NOT NULL,
+  `saf_count` int UNSIGNED NOT NULL DEFAULT 0,
+  `saf_last_failure` int UNSIGNED NOT NULL,
+  `saf_locked_until` int UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (`saf_id`),
+  UNIQUE KEY `%PREFIX%_idx_saf_kind_key` (`saf_kind`,`saf_key`),
+  KEY `%PREFIX%_idx_saf_last_failure` (`saf_last_failure`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `%PREFIX%_sso_keys`
 --
 
 CREATE TABLE `%PREFIX%_sso_keys` (
   `key_id` int UNSIGNED NOT NULL,
-  `key_uuid` varchar(36) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
+  `key_uuid` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `key_org_id` int UNSIGNED NOT NULL,
-  `key_name` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `key_algorithm` varchar(50) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL DEFAULT 'RSA',
-  `key_private` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `key_public` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `key_certificate` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci,
+  `key_name` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `key_algorithm` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'RSA',
+  `key_private` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `key_public` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `key_certificate` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
   `key_expires_at` date DEFAULT NULL,
   `key_is_active` tinyint(1) NOT NULL DEFAULT '1',
   `key_usr_id_create` int UNSIGNED DEFAULT NULL,
   `key_timestamp_create` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `key_usr_id_change` int UNSIGNED DEFAULT NULL,
   `key_timestamp_change` timestamp NULL DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
 
@@ -2029,9 +2266,10 @@ CREATE TABLE `%PREFIX%_sso_keys` (
 CREATE TABLE `%PREFIX%_texts` (
   `txt_id` int UNSIGNED NOT NULL,
   `txt_org_id` int UNSIGNED NOT NULL,
-  `txt_name` varchar(100) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `txt_text` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+  `txt_name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `txt_text` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `txt_custom_text` text NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_texts`
@@ -2059,12 +2297,12 @@ INSERT INTO `%PREFIX%_texts` (`txt_id`, `txt_org_id`, `txt_name`, `txt_text`) VA
 
 CREATE TABLE `%PREFIX%_users` (
   `usr_id` int UNSIGNED NOT NULL,
-  `usr_uuid` varchar(36) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `usr_login_name` varchar(254) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci DEFAULT NULL,
-  `usr_password` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci DEFAULT NULL,
-  `usr_photo` blob,
-  `usr_text` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci,
-  `usr_pw_reset_id` varchar(50) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci DEFAULT NULL,
+  `usr_uuid` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `usr_login_name` varchar(254) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `usr_password` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `usr_photo` mediumblob,
+  `usr_text` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `usr_pw_reset_id` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `usr_pw_reset_timestamp` timestamp NULL DEFAULT NULL,
   `usr_last_login` timestamp NULL DEFAULT NULL,
   `usr_actual_login` timestamp NULL DEFAULT NULL,
@@ -2076,8 +2314,8 @@ CREATE TABLE `%PREFIX%_users` (
   `usr_usr_id_change` int UNSIGNED DEFAULT NULL,
   `usr_timestamp_change` timestamp NULL DEFAULT NULL,
   `usr_valid` tinyint(1) NOT NULL DEFAULT '0',
-  `usr_tfa_secret` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+  `usr_tfa_secret` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_users`
@@ -2256,8 +2494,8 @@ CREATE TABLE `%PREFIX%_user_data` (
   `usd_id` int UNSIGNED NOT NULL,
   `usd_usr_id` int UNSIGNED NOT NULL,
   `usd_usf_id` int UNSIGNED NOT NULL,
-  `usd_value` varchar(4000) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+  `usd_value` varchar(4000) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_user_data`
@@ -3998,15 +4236,15 @@ INSERT INTO `%PREFIX%_user_data` (`usd_id`, `usd_usr_id`, `usd_usf_id`, `usd_val
 CREATE TABLE `%PREFIX%_user_fields` (
   `usf_id` int UNSIGNED NOT NULL,
   `usf_cat_id` int UNSIGNED NOT NULL,
-  `usf_uuid` varchar(36) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `usf_type` varchar(30) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `usf_name_intern` varchar(110) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `usf_name` varchar(100) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `usf_description` text CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci,
-  `usf_default_value` varchar(100) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci DEFAULT NULL,
-  `usf_regex` varchar(100) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci DEFAULT NULL,
-  `usf_icon` varchar(100) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci DEFAULT NULL,
-  `usf_url` varchar(2000) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci DEFAULT NULL,
+  `usf_uuid` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `usf_type` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `usf_name_intern` varchar(110) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `usf_name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `usf_description` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `usf_default_value` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `usf_regex` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `usf_icon` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `usf_url` varchar(2000) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `usf_system` tinyint(1) NOT NULL DEFAULT '0',
   `usf_disabled` tinyint(1) NOT NULL DEFAULT '0',
   `usf_hidden` tinyint(1) NOT NULL DEFAULT '0',
@@ -4017,7 +4255,7 @@ CREATE TABLE `%PREFIX%_user_fields` (
   `usf_timestamp_create` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `usf_usr_id_change` int UNSIGNED DEFAULT NULL,
   `usf_timestamp_change` timestamp NULL DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_user_fields`
@@ -4054,11 +4292,11 @@ INSERT INTO `%PREFIX%_user_fields` (`usf_id`, `usf_cat_id`, `usf_uuid`, `usf_typ
 CREATE TABLE `%PREFIX%_user_field_select_options` (
   `ufo_id` int UNSIGNED NOT NULL,
   `ufo_usf_id` int UNSIGNED NOT NULL,
-  `ufo_value` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
+  `ufo_value` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `ufo_system` tinyint(1) NOT NULL DEFAULT '0',
   `ufo_sequence` smallint NOT NULL,
   `ufo_obsolete` tinyint(1) NOT NULL DEFAULT '0'
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_user_field_select_options`
@@ -4084,8 +4322,8 @@ CREATE TABLE `%PREFIX%_user_relations` (
   `ure_timestamp_create` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `ure_usr_id_change` int UNSIGNED DEFAULT NULL,
   `ure_timestamp_change` timestamp NULL DEFAULT NULL,
-  `ure_uuid` varchar(36) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+  `ure_uuid` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_user_relations`
@@ -4113,17 +4351,17 @@ INSERT INTO `%PREFIX%_user_relations` (`ure_id`, `ure_urt_id`, `ure_usr_id1`, `u
 
 CREATE TABLE `%PREFIX%_user_relation_types` (
   `urt_id` int UNSIGNED NOT NULL,
-  `urt_uuid` varchar(36) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `urt_name` varchar(100) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `urt_name_male` varchar(100) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
-  `urt_name_female` varchar(100) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL,
+  `urt_uuid` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `urt_name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `urt_name_male` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `urt_name_female` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `urt_edit_user` tinyint(1) NOT NULL DEFAULT '0',
   `urt_id_inverse` int UNSIGNED DEFAULT NULL,
   `urt_usr_id_create` int UNSIGNED DEFAULT NULL,
   `urt_timestamp_create` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `urt_usr_id_change` int UNSIGNED DEFAULT NULL,
   `urt_timestamp_change` timestamp NULL DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `%PREFIX%_user_relation_types`
@@ -4182,7 +4420,8 @@ ALTER TABLE `%PREFIX%_category_report`
 -- Indexes for table `%PREFIX%_components`
 --
 ALTER TABLE `%PREFIX%_components`
-  ADD PRIMARY KEY (`com_id`);
+  ADD PRIMARY KEY (`com_id`),
+  ADD UNIQUE KEY `%PREFIX%_idx_com_uuid` (`com_uuid`);
 
 --
 -- Indexes for table `%PREFIX%_events`
@@ -4194,7 +4433,9 @@ ALTER TABLE `%PREFIX%_events`
   ADD KEY `%PREFIX%_fk_dat_rol` (`dat_rol_id`),
   ADD KEY `%PREFIX%_fk_dat_room` (`dat_room_id`),
   ADD KEY `%PREFIX%_fk_dat_usr_create` (`dat_usr_id_create`),
-  ADD KEY `%PREFIX%_fk_dat_usr_change` (`dat_usr_id_change`);
+  ADD KEY `%PREFIX%_fk_dat_usr_change` (`dat_usr_id_change`),
+  ADD KEY `%PREFIX%_idx_dat_evr_original_begin` (`dat_evr_id`,`dat_recurrence_original_begin`),
+  ADD KEY `%PREFIX%_idx_dat_recurrence_status` (`dat_recurrence_status`);
 
 --
 -- Indexes for table `%PREFIX%_files`
@@ -4267,7 +4508,8 @@ ALTER TABLE `%PREFIX%_inventory_items`
   ADD KEY `%PREFIX%_fk_ini_cat` (`ini_cat_id`),
   ADD KEY `%PREFIX%_fk_ini_status` (`ini_status`),
   ADD KEY `%PREFIX%_fk_ini_usr_create` (`ini_usr_id_create`),
-  ADD KEY `%PREFIX%_fk_ini_usr_change` (`ini_usr_id_change`);
+  ADD KEY `%PREFIX%_fk_ini_usr_change` (`ini_usr_id_change`),
+  ADD KEY `%PREFIX%_idx_ini_org_status` (`ini_org_id`,`ini_status`);
 
 --
 -- Indexes for table `%PREFIX%_inventory_item_borrow_data`
@@ -4315,7 +4557,11 @@ ALTER TABLE `%PREFIX%_list_columns`
 -- Indexes for table `%PREFIX%_log_changes`
 --
 ALTER TABLE `%PREFIX%_log_changes`
-  ADD PRIMARY KEY (`log_id`);
+  ADD PRIMARY KEY (`log_id`),
+  ADD KEY `%PREFIX%_idx_log_org_timestamp` (`log_org_id`,`log_timestamp_create`),
+  ADD KEY `%PREFIX%_idx_log_table_record` (`log_table`,`log_record_id`),
+  ADD KEY `%PREFIX%_idx_log_record_uuid` (`log_record_uuid`),
+  ADD KEY `%PREFIX%_idx_log_change_uuid` (`log_change_uuid`);
 
 --
 -- Indexes for table `%PREFIX%_members`
@@ -4377,7 +4623,8 @@ ALTER TABLE `%PREFIX%_oidc_access_tokens`
   ADD PRIMARY KEY (`oat_id`),
   ADD KEY `%PREFIX%_fk_oat_usr_id` (`oat_usr_id`),
   ADD KEY `%PREFIX%_fk_oat_ocl_id` (`oat_ocl_id`),
-  ADD KEY `%PREFIX%_fk_oat_usr_create` (`oat_usr_id_create`);
+  ADD KEY `%PREFIX%_fk_oat_usr_create` (`oat_usr_id_create`),
+  ADD KEY `%PREFIX%_idx_oat_expires_at` (`oat_expires_at`);
 
 --
 -- Indexes for table `%PREFIX%_oidc_auth_codes`
@@ -4386,7 +4633,8 @@ ALTER TABLE `%PREFIX%_oidc_auth_codes`
   ADD PRIMARY KEY (`oac_id`),
   ADD KEY `%PREFIX%_fk_oac_usr_id` (`oac_usr_id`),
   ADD KEY `%PREFIX%_fk_oac_ocl_id` (`oac_ocl_id`),
-  ADD KEY `%PREFIX%_fk_oac_usr_create` (`oac_usr_id_create`);
+  ADD KEY `%PREFIX%_fk_oac_usr_create` (`oac_usr_id_create`),
+  ADD KEY `%PREFIX%_idx_oac_expires_at` (`oac_expires_at`);
 
 --
 -- Indexes for table `%PREFIX%_oidc_clients`
@@ -4403,7 +4651,8 @@ ALTER TABLE `%PREFIX%_oidc_refresh_tokens`
   ADD PRIMARY KEY (`ort_id`),
   ADD KEY `%PREFIX%_fk_ort_usr_id` (`ort_usr_id`),
   ADD KEY `%PREFIX%_fk_ort_ocl_id` (`ort_ocl_id`),
-  ADD KEY `%PREFIX%_fk_ort_usr_create` (`ort_usr_id_create`);
+  ADD KEY `%PREFIX%_fk_ort_usr_create` (`ort_usr_id_create`),
+  ADD KEY `%PREFIX%_idx_ort_expires_at` (`ort_expires_at`);
 
 --
 -- Indexes for table `%PREFIX%_organizations`
@@ -4489,9 +4738,9 @@ ALTER TABLE `%PREFIX%_rooms`
 --
 ALTER TABLE `%PREFIX%_saml_clients`
   ADD PRIMARY KEY (`smc_id`),
-  ADD UNIQUE KEY `smc_client_id` (`smc_client_id`),
   ADD KEY `%PREFIX%_fk_smc_usr_create` (`smc_usr_id_create`),
-  ADD KEY `%PREFIX%_fk_smc_usr_change` (`smc_usr_id_change`);
+  ADD KEY `%PREFIX%_fk_smc_usr_change` (`smc_usr_id_change`),
+  ADD UNIQUE KEY `%PREFIX%_idx_smc_org_client_id` (`smc_org_id`,`smc_client_id`);
 
 --
 -- Indexes for table `%PREFIX%_sessions`
@@ -4904,7 +5153,8 @@ ALTER TABLE `%PREFIX%_events`
   ADD CONSTRAINT `%PREFIX%_fk_dat_rol` FOREIGN KEY (`dat_rol_id`) REFERENCES `%PREFIX%_roles` (`rol_id`) ON DELETE RESTRICT ON UPDATE RESTRICT,
   ADD CONSTRAINT `%PREFIX%_fk_dat_room` FOREIGN KEY (`dat_room_id`) REFERENCES `%PREFIX%_rooms` (`room_id`) ON DELETE SET NULL ON UPDATE RESTRICT,
   ADD CONSTRAINT `%PREFIX%_fk_dat_usr_change` FOREIGN KEY (`dat_usr_id_change`) REFERENCES `%PREFIX%_users` (`usr_id`) ON DELETE SET NULL ON UPDATE RESTRICT,
-  ADD CONSTRAINT `%PREFIX%_fk_dat_usr_create` FOREIGN KEY (`dat_usr_id_create`) REFERENCES `%PREFIX%_users` (`usr_id`) ON DELETE SET NULL ON UPDATE RESTRICT;
+  ADD CONSTRAINT `%PREFIX%_fk_dat_usr_create` FOREIGN KEY (`dat_usr_id_create`) REFERENCES `%PREFIX%_users` (`usr_id`) ON DELETE SET NULL ON UPDATE RESTRICT,
+  ADD CONSTRAINT `%PREFIX%_fk_dat_evr` FOREIGN KEY (`dat_evr_id`) REFERENCES `%PREFIX%_event_recurrences` (`evr_id`) ON DELETE SET NULL ON UPDATE RESTRICT;
 
 --
 -- Constraints for table `%PREFIX%_files`
@@ -5050,7 +5300,8 @@ ALTER TABLE `%PREFIX%_messages_recipients`
 ALTER TABLE `%PREFIX%_oidc_access_tokens`
   ADD CONSTRAINT `%PREFIX%_fk_oat_ocl_id` FOREIGN KEY (`oat_ocl_id`) REFERENCES `%PREFIX%_oidc_clients` (`ocl_id`) ON DELETE CASCADE ON UPDATE CASCADE,
   ADD CONSTRAINT `%PREFIX%_fk_oat_usr_create` FOREIGN KEY (`oat_usr_id_create`) REFERENCES `%PREFIX%_users` (`usr_id`) ON DELETE SET NULL ON UPDATE RESTRICT,
-  ADD CONSTRAINT `%PREFIX%_fk_oat_usr_id` FOREIGN KEY (`oat_usr_id`) REFERENCES `%PREFIX%_users` (`usr_id`) ON DELETE CASCADE ON UPDATE CASCADE;
+  ADD CONSTRAINT `%PREFIX%_fk_oat_usr_id` FOREIGN KEY (`oat_usr_id`) REFERENCES `%PREFIX%_users` (`usr_id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  ADD CONSTRAINT `%PREFIX%_fk_oat_oac_id` FOREIGN KEY (`oat_oac_id`) REFERENCES `%PREFIX%_oidc_auth_codes` (`oac_id`) ON DELETE SET NULL ON UPDATE RESTRICT;
 
 --
 -- Constraints for table `%PREFIX%_oidc_auth_codes`
@@ -5073,7 +5324,8 @@ ALTER TABLE `%PREFIX%_oidc_clients`
 ALTER TABLE `%PREFIX%_oidc_refresh_tokens`
   ADD CONSTRAINT `%PREFIX%_fk_ort_ocl_id` FOREIGN KEY (`ort_ocl_id`) REFERENCES `%PREFIX%_oidc_clients` (`ocl_id`) ON DELETE CASCADE ON UPDATE CASCADE,
   ADD CONSTRAINT `%PREFIX%_fk_ort_usr_create` FOREIGN KEY (`ort_usr_id_create`) REFERENCES `%PREFIX%_users` (`usr_id`) ON DELETE SET NULL ON UPDATE RESTRICT,
-  ADD CONSTRAINT `%PREFIX%_fk_ort_usr_id` FOREIGN KEY (`ort_usr_id`) REFERENCES `%PREFIX%_users` (`usr_id`) ON DELETE CASCADE ON UPDATE CASCADE;
+  ADD CONSTRAINT `%PREFIX%_fk_ort_usr_id` FOREIGN KEY (`ort_usr_id`) REFERENCES `%PREFIX%_users` (`usr_id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  ADD CONSTRAINT `%PREFIX%_fk_ort_oac_id` FOREIGN KEY (`ort_oac_id`) REFERENCES `%PREFIX%_oidc_auth_codes` (`oac_id`) ON DELETE SET NULL ON UPDATE RESTRICT;
 
 --
 -- Constraints for table `%PREFIX%_organizations`
@@ -5214,6 +5466,33 @@ ALTER TABLE `%PREFIX%_user_relation_types`
   ADD CONSTRAINT `%PREFIX%_fk_urt_id_inverse` FOREIGN KEY (`urt_id_inverse`) REFERENCES `%PREFIX%_user_relation_types` (`urt_id`) ON DELETE CASCADE ON UPDATE RESTRICT,
   ADD CONSTRAINT `%PREFIX%_fk_urt_usr_change` FOREIGN KEY (`urt_usr_id_change`) REFERENCES `%PREFIX%_users` (`usr_id`) ON DELETE SET NULL ON UPDATE RESTRICT,
   ADD CONSTRAINT `%PREFIX%_fk_urt_usr_create` FOREIGN KEY (`urt_usr_id_create`) REFERENCES `%PREFIX%_users` (`usr_id`) ON DELETE SET NULL ON UPDATE RESTRICT;
+--
+-- Constraints for table `%PREFIX%_event_recurrences`
+--
+ALTER TABLE `%PREFIX%_event_recurrences`
+  ADD CONSTRAINT `%PREFIX%_fk_evr_dat_master` FOREIGN KEY (`evr_dat_id_master`) REFERENCES `%PREFIX%_events` (`dat_id`) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  ADD CONSTRAINT `%PREFIX%_fk_evr_usr_create` FOREIGN KEY (`evr_usr_id_create`) REFERENCES `%PREFIX%_users` (`usr_id`) ON DELETE SET NULL ON UPDATE RESTRICT,
+  ADD CONSTRAINT `%PREFIX%_fk_evr_usr_change` FOREIGN KEY (`evr_usr_id_change`) REFERENCES `%PREFIX%_users` (`usr_id`) ON DELETE SET NULL ON UPDATE RESTRICT;
+
+--
+-- Constraints for table `%PREFIX%_category_report_columns`
+--
+ALTER TABLE `%PREFIX%_category_report_columns`
+  ADD CONSTRAINT `%PREFIX%_fk_crc_crt` FOREIGN KEY (`crc_crt_id`) REFERENCES `%PREFIX%_category_report` (`crt_id`) ON DELETE CASCADE ON UPDATE RESTRICT,
+  ADD CONSTRAINT `%PREFIX%_fk_crc_usf` FOREIGN KEY (`crc_usf_id`) REFERENCES `%PREFIX%_user_fields` (`usf_id`) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  ADD CONSTRAINT `%PREFIX%_fk_crc_rol` FOREIGN KEY (`crc_rol_id`) REFERENCES `%PREFIX%_roles` (`rol_id`) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  ADD CONSTRAINT `%PREFIX%_fk_crc_cat` FOREIGN KEY (`crc_cat_id`) REFERENCES `%PREFIX%_categories` (`cat_id`) ON DELETE RESTRICT ON UPDATE RESTRICT;
+
+--
+-- Constraints for table `%PREFIX%_inventory_reservations`
+--
+ALTER TABLE `%PREFIX%_inventory_reservations`
+  ADD CONSTRAINT `%PREFIX%_fk_ivr_ini` FOREIGN KEY (`ivr_ini_id`) REFERENCES `%PREFIX%_inventory_items` (`ini_id`) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  ADD CONSTRAINT `%PREFIX%_fk_ivr_dat` FOREIGN KEY (`ivr_dat_id`) REFERENCES `%PREFIX%_events` (`dat_id`) ON DELETE SET NULL ON UPDATE RESTRICT,
+  ADD CONSTRAINT `%PREFIX%_fk_ivr_usr` FOREIGN KEY (`ivr_usr_id`) REFERENCES `%PREFIX%_users` (`usr_id`) ON DELETE SET NULL ON UPDATE RESTRICT,
+  ADD CONSTRAINT `%PREFIX%_fk_ivr_usr_create` FOREIGN KEY (`ivr_usr_id_create`) REFERENCES `%PREFIX%_users` (`usr_id`) ON DELETE SET NULL ON UPDATE RESTRICT,
+  ADD CONSTRAINT `%PREFIX%_fk_ivr_usr_change` FOREIGN KEY (`ivr_usr_id_change`) REFERENCES `%PREFIX%_users` (`usr_id`) ON DELETE SET NULL ON UPDATE RESTRICT;
+
 SET FOREIGN_KEY_CHECKS=1;
 COMMIT;
 
