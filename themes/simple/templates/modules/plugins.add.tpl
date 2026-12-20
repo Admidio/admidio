@@ -36,7 +36,7 @@
                                 <td style="white-space: nowrap;">
                                     {if $storeEntry.icon neq ''}<i class="bi {$storeEntry.icon}"></i>{/if}
                                     {if $storeEntry.url neq ''}
-                                        <a href="{$storeEntry.url}" target="_blank"><strong>{$storeEntry.name}</strong></a>
+                                        <a href="{$storeEntry.url}" target="_blank" rel="noopener noreferrer"><strong>{$storeEntry.name}</strong></a>
                                     {else}
                                         <strong>{$storeEntry.name}</strong>
                                     {/if}

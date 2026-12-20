@@ -181,9 +181,9 @@ class ListFunctionsTemplateTest extends TestCase
         $requiresConfirmation = $prereleaseLabel !== '';
         $entry = array(
             'id' => 'example', 'name' => 'Example', 'icon' => '', 'description' => '',
-            'author' => '', 'url' => '', 'version' => $version, 'installedVersion' => $version,
+            'author' => '', 'url' => '', 'version' => $version,
             'prereleaseLabel' => $prereleaseLabel,
-            'versionState' => 'current', 'notes' => array(), 'diagnostics' => array(),
+            'versionState' => 'current', 'versionHint' => '', 'notes' => array(), 'diagnostics' => array(),
             'toggle' => array(
                 'icon' => $requiresConfirmation ? 'bi bi-toggle-off' : 'bi bi-toggle-on',
                 'class' => $requiresConfirmation ? 'text-secondary' : 'text-success',
@@ -218,6 +218,31 @@ class ListFunctionsTemplateTest extends TestCase
         foreach ($badges as $badge) {
             self::assertSame($prereleaseLabel, $badge->textContent);
         }
+    }
+
+    /**
+     * The plugin list shows one version column, and a plugin the store has a newer release for is
+     * marked as such in the table and in the card - not as up to date next to its update action.
+     */
+    public function testPluginsShowOneVersionWithTheStoreUpdateHint(): void
+    {
+        $entry = array(
+            'id' => 'example', 'name' => 'Example', 'icon' => '', 'description' => '',
+            'author' => '', 'url' => '', 'version' => '1.2.0', 'prereleaseLabel' => '',
+            'versionState' => 'store_update', 'versionHint' => 'Version 1.3.0 is available.',
+            'notes' => array(), 'diagnostics' => array(), 'toggle' => null, 'actions' => array()
+        );
+        $this->smarty->assign('failures', array());
+        $this->smarty->assign('list', array(array('id' => 'group', 'name' => 'Group', 'entries' => array($entry))));
+        $html = $this->smarty->fetch('modules/plugins.list.tpl');
+        $document = new DOMDocument();
+        $document->loadHTML($html);
+        $xpath = new DOMXPath($document);
+
+        self::assertCount(5, $xpath->query('//table[@id="adm_table_plugins"]/thead/tr/th'));
+        self::assertCount(2, $xpath->query('//small[normalize-space()="Version 1.3.0 is available."]'));
+        self::assertCount(2, $xpath->query('//i[contains(@class, "bi-exclamation-triangle-fill")]'));
+        self::assertCount(0, $xpath->query('//i[contains(@class, "bi-check-circle-fill")]'));
     }
 
     /** @return array<string,array{0: string, 1: string}> */
