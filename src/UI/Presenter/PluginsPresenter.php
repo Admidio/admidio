@@ -281,23 +281,28 @@ class PluginsPresenter extends PagePresenter
          * The catalogue is read from the cache, so this costs nothing on most requests. When it
          * cannot be read the page says so and offers a refresh instead of showing an empty table
          * that looks like a store with nothing in it.
+         *
+         * Everything the catalogue says comes from a server on the internet, so each text is
+         * escaped here and the link and the icon must have the expected form - the template prints
+         * them as they are. The name is escaped before it goes into the confirmation message as
+         * well, because the message box shows that message as HTML.
          */
         $store = array();
         foreach (PluginStore::getPlugins() as $entry) {
-            $name = Language::translateIfTranslationStrId((string)($entry['name'] ?? $entry['id']));
+            $name = SecurityUtils::encodeHTML(Language::translateIfTranslationStrId((string)($entry['name'] ?? $entry['id'])));
 
             $row = array(
                 'id' => (string)$entry['id'],
                 'uuid' => (string)$entry['id'],
                 'name' => $name,
-                'description' => Language::translateIfTranslationStrId(PluginStore::getDescription($entry)),
-                'author' => (string)($entry['author'] ?? ''),
-                'url' => (string)($entry['url'] ?? ''),
-                'icon' => (string)($entry['icon'] ?? 'bi-puzzle'),
-                'version' => (string)$entry['release']['version'],
+                'description' => SecurityUtils::encodeHTML(Language::translateIfTranslationStrId(PluginStore::getDescription($entry))),
+                'author' => SecurityUtils::encodeHTML((string)($entry['author'] ?? '')),
+                'url' => $this->getStoreUrl((string)($entry['url'] ?? '')),
+                'icon' => preg_match('/^bi-[a-z0-9-]+$/', (string)($entry['icon'] ?? '')) === 1 ? (string)$entry['icon'] : 'bi-puzzle',
+                'version' => SecurityUtils::encodeHTML((string)$entry['release']['version']),
                 'prereleaseLabel' => $this->getPrereleaseLabel(PluginStore::getReleaseStatus($entry['release'])),
                 'installed' => (bool)$entry['installed'],
-                'installedVersion' => (string)$entry['installedVersion']
+                'installedVersion' => SecurityUtils::encodeHTML((string)$entry['installedVersion'])
             );
 
             // A plugin this installation already has is shown, but there is nothing to do to it here
@@ -807,6 +812,21 @@ class PluginsPresenter extends PagePresenter
     }
 
     /**
+     * The homepage link of a catalogue entry, ready to be printed into an href attribute.
+     *
+     * Only web addresses are accepted: the catalogue comes from a server on the internet, and a
+     * javascript: or data: link in it would run in the administrator's session when clicked.
+     * @param string $url The link as the catalogue gives it.
+     * @return string The escaped link, or an empty string when it is not an http or https address.
+     */
+    private function getStoreUrl(string $url): string
+    {
+        $scheme = strtolower((string)parse_url($url, PHP_URL_SCHEME));
+
+        return in_array($scheme, array('http', 'https'), true) ? SecurityUtils::encodeHTML($url) : '';
+    }
+
+    /**
      * The translated badge label of a prerelease, or an empty string for a stable release.
      */
     private function getPrereleaseLabel(string $prerelease): string
@@ -844,6 +864,8 @@ class PluginsPresenter extends PagePresenter
             PluginLoader::registerLanguages($plugin);
         }
 
+        $versionState = $this->getVersionState($id, $plugin, $state);
+
         return array(
             'id' => $id,
             'uuid' => $id,
@@ -853,10 +875,10 @@ class PluginsPresenter extends PagePresenter
             'author' => $plugin?->author ?? '',
             'url' => $homepage,
             'urlHost' => $homepage === '' ? '' : (string)(parse_url($homepage, PHP_URL_HOST) ?? $homepage),
-            'version' => $plugin?->version ?? '',
+            'version' => $this->getVersion($id, $plugin),
             'prereleaseLabel' => $this->getPrereleaseLabel($plugin?->prerelease ?? ''),
-            'installedVersion' => PluginRegistry::getInstalledVersion($id),
-            'versionState' => $this->getVersionState($id, $plugin, $state),
+            'versionState' => $versionState,
+            'versionHint' => $this->getVersionHint($id, $versionState),
             'toggle' => $this->getStateToggle($id, $plugin, $state),
             'diagnostics' => $this->getDiagnostics($plugin, $state),
             'notes' => $this->getNotes($plugin),
@@ -906,15 +928,35 @@ class PluginsPresenter extends PagePresenter
     }
 
     /**
-     * How the installed version of a plugin relates to the version its files declare.
+     * The version the list shows for a plugin: the version its files declare, because that is the
+     * code that runs.
      *
-     * The registry has already answered this in the state, so the list must not compare the two
-     * version strings again: a plugin whose files are gone has no declared version to compare with,
-     * and one whose manifest is broken may have none either.
+     * Only when the files have nothing to say - an orphan whose files are gone, or a plugin whose
+     * manifest is broken - does the list fall back to the version recorded in the database.
+     * @param string $id ID of the plugin.
+     * @param Plugin|null $plugin The plugin, or **null** for an orphan whose files are gone.
+     * @return string The version, or an empty string if neither the files nor the database know one.
+     * @throws Exception
+     */
+    private function getVersion(string $id, ?Plugin $plugin): string
+    {
+        $version = $plugin?->version ?? '';
+
+        return $version !== '' ? $version : PluginRegistry::getInstalledVersion($id);
+    }
+
+    /**
+     * Whether the version of a plugin is current, or what is newer than it.
+     *
+     * The registry has already decided whether the database lags behind the files, so the list must
+     * not compare those two version strings again: a plugin whose files are gone has no declared
+     * version to compare with, and one whose manifest is broken may have none either. What the
+     * registry does not know is whether the store offers newer files, so that is asked here.
      * @param string $id ID of the plugin.
      * @param Plugin|null $plugin The plugin, or **null** for an orphan whose files are gone.
      * @param string $state One of the PluginRegistry STATE_* constants.
-     * @return string **not_installed**, **update**, **current** or **unknown**.
+     * @return string **not_installed**, **update** (the database lags behind the files),
+     *                **store_update** (the store offers newer files), **current** or **unknown**.
      * @throws Exception
      */
     private function getVersionState(string $id, ?Plugin $plugin, string $state): string
@@ -925,11 +967,41 @@ class PluginsPresenter extends PagePresenter
         if ($state === PluginRegistry::STATE_UPDATE) {
             return 'update';
         }
-        if ($plugin === null || $plugin->version === '') {
+        // A plugin that cannot run is not up to date, whatever version its files claim.
+        if ($plugin === null || !$plugin->isValid() || $plugin->version === '') {
             return 'unknown';
+        }
+        if (PluginStore::getNewerRelease($id) !== null) {
+            return 'store_update';
         }
 
         return 'current';
+    }
+
+    /**
+     * The line under the version that says what is newer than it, so that the administrator sees
+     * why the list offers an update without having to compare version numbers.
+     * @param string $id ID of the plugin.
+     * @param string $versionState What getVersionState() returned for the plugin.
+     * @return string The translated hint as HTML, or an empty string when the version needs no comment.
+     * @throws Exception
+     */
+    private function getVersionHint(string $id, string $versionState): string
+    {
+        global $gL10n;
+
+        if ($versionState === 'update') {
+            return PluginRegistry::isUpdateCompleted($id)
+                ? $gL10n->get('SYS_PLUGIN_DATABASE_VERSION', array(PluginRegistry::getInstalledVersion($id)))
+                : $gL10n->get('SYS_PLUGIN_UPDATE_INCOMPLETE');
+        }
+        if ($versionState === 'store_update') {
+            $release = PluginStore::getNewerRelease($id);
+
+            return $release === null ? '' : $gL10n->get('SYS_VERSION_AVAILABLE', array(SecurityUtils::encodeHTML((string)$release['version'])));
+        }
+
+        return '';
     }
 
     /**

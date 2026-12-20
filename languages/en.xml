@@ -1540,6 +1540,7 @@
   <string name="SYS_PLUGIN_CRASHED_INFO">The plugin stays enabled, but it is not loaded until you try it again. A new version of the plugin or of Admidio is tried automatically.</string>
   <string name="SYS_PLUGIN_CRASHED_PAGE">The plugin #VAR1# is not loaded because it crashed. Please inform an administrator.</string>
   <string name="SYS_PLUGIN_CRASHED_RETRY">Try again</string>
+  <string name="SYS_PLUGIN_DATABASE_VERSION">The database is still at version #VAR1#.</string>
   <string name="SYS_PLUGIN_DIRECTORY">Admidio plugin directory</string>
   <string name="SYS_PLUGIN_DISABLE">Disable plugin</string>
   <string name="SYS_PLUGIN_DISABLED">Plugin successfully disabled.</string>
@@ -1609,6 +1610,7 @@
   <string name="SYS_PLUGIN_UNINSTALL_SCRIPT_FAILED">The cleanup script of the plugin #VAR1_BOLD# failed: #VAR2#\n\nNothing has been removed yet. You can remove the plugin without its cleanup script. Its data will then be permanently deleted, but what the script should have cleaned up, such as files or accounts on other systems, may stay behind, and the plugin can no longer clean it up.</string>
   <string name="SYS_PLUGIN_UPDATE">Update plugin</string>
   <string name="SYS_PLUGIN_UPDATED_TO">Plugin successfully updated to version #VAR1#.</string>
+  <string name="SYS_PLUGIN_UPDATE_INCOMPLETE">The last update did not finish.</string>
   <string name="SYS_PLUGIN_UPDATE_REQUIRED">The plugin #VAR1_BOLD# must be updated before it can be used. #VAR2#Open Plugin Manager#VAR3#.</string>
   <string name="SYS_PLUGIN_UPDATE_REQUIRED_NO_ACCESS">The plugin #VAR1_BOLD# must be updated before it can be used. Please contact an administrator.</string>
   <string name="SYS_PLUGIN_UPLOAD_FILE">Upload plugin file</string>
@@ -2388,6 +2390,7 @@
   <string name="SYS_VENUE">Venue</string>
   <string name="SYS_VENUE_LINK">If enough information (city, street, location) about the venue is entered, a link or route can be created via Google Maps.</string>
   <string name="SYS_VERSION">Version</string>
+  <string name="SYS_VERSION_AVAILABLE">Version #VAR1# is available.</string>
   <string name="SYS_VERSION_TO_OLD">Your current database version is #VAR1#. Unfortunately, it is not possible to update to #VAR2# with this version.\n\nPlease install Admidio 4.1 first and then update to Admidio #VAR2#.</string>
   <string name="SYS_VERY_LARGE">Very large</string>
   <string name="SYS_VIDEO_URL">YouTube or Vimeo URL</string>
