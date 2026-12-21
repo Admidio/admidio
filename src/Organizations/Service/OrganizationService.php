@@ -6,6 +6,7 @@ use Admidio\Organizations\Entity\Organization;
 use Admidio\Infrastructure\Utils\PhpIniUtils;
 use Admidio\Infrastructure\Utils\StringUtils;
 use Admidio\Infrastructure\Entity\Entity;
+use Admidio\Preferences\Service\PreferenceDefinitions;
 
 /**
  * @brief Class with methods to display the module pages.
