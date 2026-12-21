@@ -1724,6 +1724,7 @@
   <string name="SYS_REPLIES_VAR">#VAR1# Antworten</string>
   <string name="SYS_REPLY_TO">Antwort an</string>
   <string name="SYS_REQUEST_FAILED">Die Anfrage konnte nicht abgeschlossen werden. Bitte prüfen Sie Ihre Internetverbindung und versuchen Sie es erneut.</string>
+  <string name="SYS_REQUEST_TOO_LARGE">Die Upload-Anfrage überschreitet die vom Server zugelassene Gesamtgröße von #VAR1# MB.</string>
   <string name="SYS_REQUIRED_INPUT">Erforderliche Eingabe</string>
   <string name="SYS_RESET_PW_AREADY_LOGGED_IN">Sie sind bereits im System angemeldet. Das Anfordern eines neuen Passworts ist nicht notwendig.</string>
   <string name="SYS_RESIZE_IMAGE">Bildgröße ändern</string>
