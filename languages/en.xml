@@ -1747,6 +1747,7 @@
   <string name="SYS_REQUESTER">Requested by</string>
   <string name="SYS_REQUEST_AGAIN">Request again</string>
   <string name="SYS_REQUEST_FAILED">The request could not be completed. Please check your internet connection and try again.</string>
+  <string name="SYS_REQUEST_TOO_LARGE">The total upload request exceeds the maximum size of #VAR1# MB allowed by the server.</string>
   <string name="SYS_REQUIRED_INPUT">Required input</string>
   <string name="SYS_RESERVATIONS">Reservations</string>
   <string name="SYS_RESERVATIONS_ENABLED">Enable reservation requests</string>

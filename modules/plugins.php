@@ -114,16 +114,33 @@ try {
 
         case 'upload':
         case 'upload_check':
-            // check the CSRF token of the form against the session token
-            $uploadForm = $gCurrentSession->getFormObject($_POST['adm_csrf_token']);
+            // PHP discards both input arrays, including the form token, when the POST is too large.
+            if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && $_POST === array() && $_FILES === array()) {
+                $postMaxSize = ini_parse_quantity((string) ini_get('post_max_size'));
+                if ($postMaxSize > 0 && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > $postMaxSize) {
+                    $postMaxSizeMb = $postMaxSize / (1024 * 1024);
+                    throw new Exception('SYS_REQUEST_TOO_LARGE', array((string) $postMaxSizeMb));
+                }
+            }
+
+            $csrfToken = $_POST['adm_csrf_token'] ?? null;
+            if (!is_string($csrfToken) || $csrfToken === '') {
+                throw new Exception('SYS_INVALID_PAGE_VIEW');
+            }
+            $uploadForm = $gCurrentSession->getFormObject($csrfToken);
+
+            // Report size errors before the required file field is checked for a temporary file.
+            $uploadError = $_FILES['userfile']['error'][0] ?? UPLOAD_ERR_NO_FILE;
+            if (in_array($uploadError, array(UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE), true)) {
+                $maxUploadSizeMb = ini_parse_quantity((string) ini_get('upload_max_filesize')) / (1024 * 1024);
+                throw new Exception('SYS_FILE_TO_LARGE_SERVER', array((string) $maxUploadSizeMb));
+            }
+
             $formValues = $uploadForm->validate($_POST);
 
             $uploadedFile = $_FILES['userfile']['tmp_name'][0] ?? '';
             if ($uploadedFile === '') {
                 throw new Exception('SYS_FIELD_EMPTY', array('SYS_FILE'));
-            }
-            if (($_FILES['userfile']['error'][0] ?? 0) === UPLOAD_ERR_INI_SIZE) {
-                throw new Exception('SYS_PLUGIN_PACKAGE_TOO_LARGE');
             }
             if (!is_uploaded_file($uploadedFile)) {
                 throw new Exception('SYS_FILE_NOT_EXIST');
