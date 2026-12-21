@@ -364,8 +364,6 @@
   <string name="SYS_CHILD">Kind</string>
   <string name="SYS_CHOOSE_FILE">Datei auswählen</string>
   <string name="SYS_CITY">Ort</string>
-  <string name="SYS_CLAMP_TEXT_LINES">Textzeilen begrenzen</string>
-  <string name="SYS_CLAMP_TEXT_LINES_DESC">Mit dieser Einstellung kann die Anzahl der Zeilen festgelegt werden, die maximal als #VAR1# angezeigt werden sollen. Wenn 0 ausgewählt ist, wird der komplette Text dargestellt. (Voreinstellung: 0)</string>
   <string name="SYS_CLOCK">Uhr</string>
   <string name="SYS_CLOSE">Schließen</string>
   <string name="SYS_CODING">Kodierung</string>
@@ -490,6 +488,7 @@
   <string name="SYS_CORE_UPDATE_CHECK_SPACE_MISSING">Das Update benötigt etwa #VAR1# MB freien Speicherplatz, frei sind aber nur #VAR2# MB.</string>
   <string name="SYS_CORE_UPDATE_CHECK_SPACE_UNKNOWN">Der freie Speicherplatz konnte nicht ermittelt werden. Das Update benötigt etwa #VAR1# MB.</string>
   <string name="SYS_CORE_UPDATE_CHECK_SYMLINK">Diese Pfade sind symbolische Links und können nicht ersetzt werden: #VAR1#</string>
+  <string name="SYS_CORE_UPDATE_CHECK_THEME_TEMPLATES">Folgende Vorlagen Ihrer eigenen Themes ersetzen Standardvorlagen, die dieses Update ändert, hinzufügt oder entfernt. Prüfen Sie sie nach dem Update und passen Sie sie an die neue Version an, sonst können die Seiten, die sie verwenden, fehlschlagen:</string>
   <string name="SYS_CORE_UPDATE_CHECK_VERSION">Update von Version #VAR1# auf #VAR2#.</string>
   <string name="SYS_CORE_UPDATE_CHECK_WITHOUT_UPDATER">Diese Version enthält das automatische Update nicht. Der installierte Updater installiert ihre Dateien und bleibt erhalten; danach aktualisieren Sie die Datenbank selbst mit install/update.php. Danach kann das Update nicht mehr rückgängig gemacht werden.</string>
   <string name="SYS_CORE_UPDATE_CHECK_WRITABLE">Alle Dateien von Admidio können ersetzt werden.</string>
@@ -541,7 +540,7 @@
   <string name="SYS_CORE_UPDATE_LOGIN_NAME">Benutzername</string>
   <string name="SYS_CORE_UPDATE_LOGIN_OUTDATED_PASSWORD">Ihr Passwort ist in einem veralteten Format gespeichert. Melden Sie sich einmal bei Admidio an, um es umzuwandeln, und versuchen Sie es dann erneut.</string>
   <string name="SYS_CORE_UPDATE_LOG_FILE">Das Protokoll dieses Updates liegt in #VAR1#.</string>
-  <string name="SYS_CORE_UPDATE_MAINTENANCE_ACTIVE">Der Wartungsmodus ist aktiv. Besucher sehen eine Wartungsseite, bis das Update abgeschlossen ist.</string>
+  <string name="SYS_CORE_UPDATE_MAINTENANCE_ACTIVE">Der Wartungsmodus ist aktiv. Gäste sehen eine Wartungsseite, bis das Update abgeschlossen ist.</string>
   <string name="SYS_CORE_UPDATE_MAINTENANCE_MESSAGE">Admidio wird gerade aktualisiert. Bitte versuchen Sie es in ein paar Minuten erneut.</string>
   <string name="SYS_CORE_UPDATE_MAINTENANCE_OTHER">Admidio ist bereits wegen einer anderen Aufgabe im Wartungsmodus. Warten Sie, bis sie abgeschlossen ist, und versuchen Sie es dann erneut.</string>
   <string name="SYS_CORE_UPDATE_MANAGE_BACKUPS">Sicherungen herunterladen oder löschen</string>
@@ -583,7 +582,7 @@
   <string name="SYS_CORE_UPDATE_RESTORE_VERSION">Version #VAR1# wiederherstellen</string>
   <string name="SYS_CORE_UPDATE_RESTORE_VERSION_DESC">Empfohlen. Stellt zuerst die Datenbank aus der Sicherung vor dem Update und dann die Dateien der Version #VAR1# wieder her. Admidio funktioniert danach genau wie vor dem Update, und Sie können das Update später erneut installieren, zum Beispiel sobald eine korrigierte Version verfügbar ist.</string>
   <string name="SYS_CORE_UPDATE_RESTORING_DATABASE">Die Datenbank wird wiederhergestellt ...</string>
-  <string name="SYS_CORE_UPDATE_REVIEW_DESC">Die Version #VAR1# wird durch die Version #VAR2# ersetzt. Während des Updates ist Admidio im Wartungsmodus und Besucher sehen eine Wartungsseite. Das Update bewahrt zuerst eine Kopie jeder Datei auf, die es ersetzt oder entfernt, damit die bisherige Version wiederhergestellt werden kann, falls etwas schiefgeht.</string>
+  <string name="SYS_CORE_UPDATE_REVIEW_DESC">Die Version #VAR1# wird durch die Version #VAR2# ersetzt. Während des Updates ist Admidio im Wartungsmodus und Gäste sehen eine Wartungsseite. Das Update bewahrt zuerst eine Kopie jeder Datei auf, die es ersetzt oder entfernt, damit die bisherige Version wiederhergestellt werden kann, falls etwas schiefgeht.</string>
   <string name="SYS_CORE_UPDATE_REVIEW_DETAILS">Details der Änderungen</string>
   <string name="SYS_CORE_UPDATE_REVIEW_TITLE">Bereit für das Update auf Version #VAR1#</string>
   <string name="SYS_CORE_UPDATE_ROLLBACK_REQUIRED">Es ist nichts verloren: Das Update hat alle bisherigen Dateien aufbewahrt, und die Datenbank wurde noch nicht verändert. Bis Sie das Update fortsetzen oder die Version #VAR1# wiederherstellen, bleibt Admidio im Wartungsmodus.</string>
@@ -1656,6 +1655,7 @@
   <string name="SYS_QUOTE">Einfaches Anführungszeichen (\')</string>
   <string name="SYS_RADIO_BUTTON">Optionsfeld</string>
   <string name="SYS_RC">RC</string>
+  <string name="SYS_READ_MORE">Weiterlesen</string>
   <string name="SYS_RECENT_ALBUMS_OF_ORGA">Neueste Fotoalben der Organisation #VAR1#</string>
   <string name="SYS_RECIPIENT">Empfänger:in</string>
   <string name="SYS_RECIPIENT_EMAIL">Empfängeradresse</string>
@@ -1878,13 +1878,11 @@
   <string name="SYS_SHOW_FORMER_MEMBERS_RIGHT">Personen mit dem Recht #VAR1_BOLD#</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP">Ehemalige Rollenmitgliedschaften anzeigen</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP_DESC">Es wird ein Kasten mit allen Rollen dieser Organisation angezeigt, in denen die betreffende Person Mitglied war. Dazu wird das entsprechende Eintritts- und Austrittsdatum angezeigt. (Voreinstellung: ja)</string>
-  <string name="SYS_SHOW_LESS">Weniger anzeigen</string>
   <string name="SYS_SHOW_LIST">Liste anzeigen</string>
   <string name="SYS_SHOW_MAP">Auf Karte zeigen</string>
   <string name="SYS_SHOW_MAP_LINK">Kartenlink anzeigen</string>
   <string name="SYS_SHOW_MAP_LINK_DESC">Wird ein Ort angegeben, so wird versucht, einen Link zu Google Maps zu erstellen, der den Ort anzeigt, sowie einen Routenlink vom eigenen Wohnort aus. (Voreinstellung: ja)</string>
   <string name="SYS_SHOW_MAP_LINK_PROFILE_DESC">Ist eine Adresse im Profil hinterlegt, werden daneben zwei Links zu Google Maps angezeigt. Ein Link führt zum Wohnort der betreffenden Person, der andere zeigt die Route vom eigenen Wohnort dorthin. Beim Aufruf der Links werden folgende Informationen der Profile an Google übertragen: Straße, Postleitzahl, Ort und Land. (Voreinstellung: nein)</string>
-  <string name="SYS_SHOW_MORE">Mehr anzeigen</string>
   <string name="SYS_SHOW_OBSOLETE_SELECT_FIELD_OPTIONS">Alte Auswahloptionen anzeigen</string>
   <string name="SYS_SHOW_OBSOLETE_SELECT_FIELD_OPTIONS_DESC">Mit dieser Einstellung kann festgelegt werden, ob alte Auswahloptionen in der Profilfeld-Konfiguration angezeigt werden sollen. Wenn die Einstellung aktiviert ist, können alte Auswahloptionen wiederhergestellt werden.\nDiese Option ist nur für Profilfelder der Typen Dropdown-Listenfeld und Optionsfeld verfügbar. (Voreinstellung: ja)</string>
   <string name="SYS_SHOW_ORGANIZATION_SELECT">Organisationsauswahl anzeigen</string>
@@ -1930,7 +1928,7 @@
   <string name="SYS_SMTP_USER">SMTP-Anmeldename</string>
   <string name="SYS_SMTP_USER_DESC">Der Anmeldename, der bei der SMTP-Authentifizierung verwendet wird.</string>
   <string name="SYS_SOCIAL_NETWORKS">Soziale Netzwerke</string>
-  <string name="SYS_SOCIAL_NETWORK_FIELD_URL_DESC">Möchten Sie einen Link zu Ihrem Profil in diesem sozialen Netzwerk setzen? Ihr Anmeldename ist erforderlich. Melden Sie sich bei Ihrem Konto des sozialen Netzwerks an und gehen Sie zu Ihrem Profil. Kopieren Sie nun die URL in dieses Feld und speichern Sie Ihr Profil hier. Besucher Ihres Profils können nun direkt Ihr Profil des sozialen Netzwerks öffnen.</string>
+  <string name="SYS_SOCIAL_NETWORK_FIELD_URL_DESC">Möchten Sie einen Link zu Ihrem Profil in diesem sozialen Netzwerk setzen? Ihr Anmeldename ist erforderlich. Melden Sie sich bei Ihrem Konto des sozialen Netzwerks an und gehen Sie zu Ihrem Profil. Kopieren Sie nun die URL in dieses Feld und speichern Sie Ihr Profil hier. Gäste Ihres Profils können nun direkt Ihr Profil des sozialen Netzwerks öffnen.</string>
   <string name="SYS_SON">Sohn</string>
   <string name="SYS_SPOUSE">Ehepartner/-in</string>
   <string name="SYS_SSO">Single-Sign-On</string>
@@ -2123,6 +2121,8 @@
   <string name="SYS_SSO_ROLESMAP_DESC">Wählen Sie alle Rollen aus, die bei erfolgreicher Anmeldung an den SSO-Client übertragen werden sollen. Da viele Clients die übermittelte Rolle wortwörtlich verwenden, kann man die Rollennamen von Adimidio auf die gewünschten Rollennamen auf Seiten des Clients / Service Providers abbilden. Wird der Zielrollenname leer gelassen, wird stattdessen der Admidio-Rollenname verwendet.</string>
   <string name="SYS_SSO_ROLES_ALLOTHER">Alle übrigen Rollen mit unverändertem Admidio-Rollennamen einbeziehen</string>
   <string name="SYS_SSO_ROLES_DESC">Nur Personen mit einer ausgewählten Rolle dürfen sich über Single-Sign-On anmelden. Ohne Auswahl sind alle gültigen Admidio-Konten zugelassen.</string>
+  <string name="SYS_SSO_ROLES_UNAVAILABLE">#VAR1# gespeicherte Rollenzuordnungen verweisen auf Rollen, die dieser Client nicht verwenden darf, zum Beispiel auf Rollen einer anderen Organisation. Sie werden nicht mehr an den Client übermittelt und gewähren keinen Zugriff mehr. Beim Speichern werden sie entfernt. Bleibt keine Zugriffsrolle übrig, sind alle gültigen Admidio-Konten zur Anmeldung an diesem Client zugelassen.</string>
+  <string name="SYS_SSO_ROLE_NOT_AVAILABLE">Eine der ausgewählten Rollen darf von diesem Client nicht verwendet werden. Es können nur Rollen der Organisation des Clients und verbundener Organisationen, die ihre Rollen teilen, ausgewählt werden.</string>
   <string name="SYS_SSO_RSA_KEY_REQUIRED">Für diese Einstellung ist ein RSA-Schlüssel erforderlich.</string>
   <string name="SYS_SSO_SAML">Single-Sign-On mit SAML 2.0</string>
   <string name="SYS_SSO_SAML_ALLOWED_CLOCK_SKEW">Zulässiger Taktversatz</string>
@@ -2168,6 +2168,8 @@
   <string name="SYS_SSO_SAML_WANT_REQUESTS_SIGNED">Signierte Authentifizierungsanfragen verlangen, sofern der Client signieren kann</string>
   <string name="SYS_SSO_SAML_WANT_REQUESTS_SIGNED_DESC">Gilt für alle Clients mit hinterlegtem Zertifikat, denn nur damit lässt sich eine Signatur prüfen. Clients ohne Zertifikat sind nicht betroffen. Um von einem einzelnen Client trotzdem eine Signatur zu verlangen, verwenden Sie die Einstellung dieses Clients.</string>
   <string name="SYS_SSO_SELECTED_KEY_INVALID">Bisher ausgewählter Schlüssel – nicht mehr verwendbar</string>
+  <string name="SYS_SSO_SHARE_ROLES">Rollen mit verbundenen Organisationen teilen</string>
+  <string name="SYS_SSO_SHARE_ROLES_DESC">Erlaubt den Single-Sign-On-Clients der übergeordneten Organisation und der untergeordneten Organisationen, die Rollen dieser Organisation zu verwenden. Deren Administratoren sehen dann die Namen der Rollen dieser Organisation, können diese Rollen an ihre Clients übermitteln und den Zugriff auf ihre Clients auf diese Rollen einschränken. Aktivieren Sie das nur, wenn Sie den Administratoren dieser Organisationen vertrauen.</string>
   <string name="SYS_SSO_SIGNING_KEY">Schlüssel für Signaturen</string>
   <string name="SYS_SSO_SIGN_ASSERTIONS">Signieren von Assertions, die an den Client gesendet werden (SP)</string>
   <string name="SYS_SSO_SLO_URL">Einzelne Abmelde-URL (optional)</string>
@@ -2232,6 +2234,7 @@
   <string name="SYS_TABLE">Tabelle</string>
   <string name="SYS_TEMPLATE">Template</string>
   <string name="SYS_TEMPLATE_DESC">Legen Sie die Vorlage fest, die bei der Erstellung der E-Card vorausgewählt wird. (Standard: Postkarte)</string>
+  <string name="SYS_TEMPLATE_ERROR">Diese Seite kann wegen eines Fehlers in einer Vorlage nicht angezeigt werden.</string>
   <string name="SYS_TEMPLATE_FOLDER_OPEN">Template-Ordner konnte nicht geöffnet/gelesen werden.</string>
   <string name="SYS_TENANT_ID_NOT_INITIALIZED">Die Installations-ID wurde noch nicht initialisiert.</string>
   <string name="SYS_TEST_MAIL">Testmail</string>
@@ -2251,6 +2254,15 @@
   <string name="SYS_TFA_SETUP_INSTRUCTIONS_STEP_3">Bestätigen: Senden Sie den Code, um die Einrichtung abzuschließen.</string>
   <string name="SYS_TFA_SETUP_SUCCESSFUL">Zwei-Faktor-Authentifizierung erfolgreich eingerichtet.</string>
   <string name="SYS_TFA_TOTP_CODE_MISSING">Sie haben die Zwei-Faktor-Authentifizierung für Ihr Konto aktiviert. Bitte geben Sie den Authentifizierungscode aus Ihrer Authenticator-App ein.</string>
+  <string name="SYS_THEME_CHECK">Theme prüfen</string>
+  <string name="SYS_THEME_CHECK_DESC">Prüft, ob alle Vorlagen des Themes mit dieser Version von Admidio funktionieren. Vorlagen, die nicht funktionieren, werden durch die Vorlagen des Fallback-Themes ersetzt, bis sie angepasst sind. Die Prüfung läuft auch nach jedem Update und beim Speichern der Design-Einstellungen.</string>
+  <string name="SYS_THEME_CHECK_FAILED">Die Vorlagen des Themes #VAR1_BOLD# konnten nicht geprüft werden, daher bleibt das Ergebnis der vorherigen Prüfung bestehen. Grund: #VAR2#</string>
+  <string name="SYS_THEME_CHECK_IN_PREFERENCES">Theme in den Einstellungen prüfen</string>
+  <string name="SYS_THEME_NOT_CHECKED">Die Vorlagen des Themes #VAR1_BOLD# wurden noch nicht geprüft.</string>
+  <string name="SYS_THEME_TEMPLATES_NOT_REPLACED">Folgende Vorlagen des Themes #VAR1_BOLD# funktionieren mit dieser Version von Admidio nicht und können nicht ersetzt werden, weil das Fallback-Theme keine Vorlage mit demselben Namen hat. Seiten, die sie verwenden, schlagen fehl, bis sie angepasst sind:</string>
+  <string name="SYS_THEME_TEMPLATES_OK">Alle Vorlagen des Themes #VAR1_BOLD# funktionieren mit dieser Version von Admidio.</string>
+  <string name="SYS_THEME_TEMPLATES_REPLACED">Folgende Vorlagen des Themes #VAR1_BOLD# funktionieren mit dieser Version von Admidio nicht. Bis sie angepasst sind, werden stattdessen die Vorlagen des Fallback-Themes verwendet:</string>
+  <string name="SYS_THEME_TEMPLATE_INCOMPATIBLE">Diese Seite kann nicht angezeigt werden, weil die Vorlage #VAR1_BOLD# des Themes #VAR2_BOLD# nicht mit dieser Admidio-Version funktioniert. Ein Administrator muss diese Datei im Ordner themes/#VAR2#/templates anpassen oder entfernen oder in den Einstellungen ein anderes Theme auswählen.</string>
   <string name="SYS_THUMBNAILS_PER_PAGE">Vorschaubilder pro Seite</string>
   <string name="SYS_THUMBNAILS_PER_PAGE_DESC">Mit dieser Option legen Sie fest, wie viele Miniaturvorschauen auf jeder Seite angezeigt werden sollen. Wenn es mehr Bilder in diesem Album gibt, wird automatisch eine Seitennavigation hinzugefügt. (Standard: #VAR1#)</string>
   <string name="SYS_THUMBNAIL_SCALING">Skalierung Vorschaubild</string>
@@ -2399,7 +2411,7 @@
   <string name="SYS_RESERVATION_APPROVAL_DESC">Legt fest, ob Reservierungsanfragen automatisch freigegeben werden oder erst durch einen Administrator geprüft werden müssen. (Voreinstellung: manuell)</string>
   <string name="SYS_AUTOMATIC_APPROVAL">Automatische Freigabe</string>
   <string name="SYS_RESERVATION_REQUESTERS">Wer darf Reservierungen anfragen?</string>
-  <string name="SYS_RESERVATION_REQUESTERS_DESC">Legt fest, ob alle Besucher, nur angemeldete Benutzer oder Benutzer bestimmter Rollen Reservierungsanfragen stellen dürfen. (Voreinstellung: nur angemeldete Benutzer)</string>
+  <string name="SYS_RESERVATION_REQUESTERS_DESC">Legt fest, ob alle (Gäste und angemeldete Benutzer), nur angemeldete Benutzer oder Benutzer bestimmter Rollen Reservierungsanfragen stellen dürfen. (Voreinstellung: nur angemeldete Benutzer)</string>
   <string name="SYS_RESERVATION_REQUESTER_ROLES">Rollen mit Anfragerecht</string>
   <string name="SYS_RESERVATION_REQUESTER_ROLES_DESC">Wähle die Rollen aus, deren Mitglieder Reservierungsanfragen stellen dürfen. Diese Einstellung wird nur verwendet, wenn bei „Wer darf Reservierungen anfragen?“ die Option „Rollen“ gewählt wurde.</string>
   <string name="SYS_RESERVATION_NOTIFICATIONS_ENABLED">E-Mail-Benachrichtigungen für Reservierungen aktivieren</string>

@@ -8,15 +8,15 @@ namespace Admidio\UI\Component;
 final class CollapsibleHtml
 {
     /**
-     * Limit HTML by visible characters and add a collapse link at the last word boundary.
+     * Limit HTML by visible characters and defer embedded media until the reader expands it.
      * HTML tags do not count towards the limit. Inline elements are closed before the link;
      * enclosing paragraph and div elements are closed afterwards.
      *
-     * @param string $html HTML content that should be shortened.
-     * @param int $maxCharacters Maximum number of visible characters in the preview. A value of 0 shows all content.
+     * @param string $html HTML already safe for output that should be shortened.
+     * @param int $maxCharacters Maximum preview length. A value of 0 shows all content immediately, including media.
      * @param string $collapseId Unique HTML id for the collapsible full content.
      * @param string $showMoreText Text for the link title and accessible label.
-     * @param bool $showLinkText Whether the show-more text should be visible before the arrows.
+     * @param bool $showLinkText Whether to display the show-more text with arrows or use an icon-only link.
      * @return string Original HTML or markup containing a shortened preview and the collapsible full content.
      */
     public static function render(
@@ -45,32 +45,57 @@ final class CollapsibleHtml
             return $html;
         }
 
-        $visibleCharacters = preg_split('//u', $root->textContent, -1, PREG_SPLIT_NO_EMPTY);
-        if (!is_array($visibleCharacters) || count($visibleCharacters) <= $maxCharacters) {
-            return $html;
+        $xpath = new \DOMXPath($document);
+        $media = $xpath->query(
+            './/img | .//picture | .//iframe | .//video | .//audio | .//object | .//embed | .//svg',
+            $root
+        );
+        $hasMedia = $media->length > 0;
+        foreach ($media as $element) {
+            $element->parentNode->removeChild($element);
         }
-
-        $cutLength = $maxCharacters;
-        for ($index = $maxCharacters - 1; $index > 0; --$index) {
-            if (preg_match('/\s/u', $visibleCharacters[$index]) === 1) {
-                $cutLength = $index;
-                break;
+        foreach ($xpath->query('.//*[@style or @background]', $root) as $element) {
+            if ($element->hasAttribute('background')) {
+                $element->removeAttribute('background');
+                $hasMedia = true;
+            }
+            if (preg_match('/url\s*\(/i', $element->getAttribute('style')) === 1) {
+                $element->removeAttribute('style');
+                $hasMedia = true;
             }
         }
 
-        [$preview, $rest] = self::splitRoot($root, $cutLength);
-        if ($rest === '') {
+        $visibleCharacters = preg_split('//u', $root->textContent, -1, PREG_SPLIT_NO_EMPTY);
+        $isTruncated = is_array($visibleCharacters) && count($visibleCharacters) > $maxCharacters;
+        if (!$isTruncated && !$hasMedia) {
             return $html;
         }
+
+        $cutLength = is_array($visibleCharacters) ? count($visibleCharacters) : 0;
+        if ($isTruncated) {
+            $cutLength = $maxCharacters;
+            for ($index = $maxCharacters - 1; $index > 0; --$index) {
+                if (preg_match('/\s/u', $visibleCharacters[$index]) === 1) {
+                    $cutLength = $index;
+                    break;
+                }
+            }
+        }
+
+        $preview = self::renderPreviewChildren($root, $cutLength);
 
         $encodedId = htmlspecialchars($collapseId, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8');
         $encodedShowMoreText = htmlspecialchars($showMoreText, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8');
         $linkClass = $showLinkText ? 'admidio-more-less-button' : 'admidio-icon-link';
-        $linkContent = $showLinkText ? $encodedShowMoreText . ' »' : '»';
-        $showMoreLink = ' <a class="' . $linkClass . '" href="#' . $encodedId
+        $linkContent = $showLinkText
+            ? $encodedShowMoreText . ' »'
+            : '<i class="bi bi-chevron-double-right" aria-hidden="true"></i>';
+        $showMoreLink = ' <a class="' . $linkClass . ' ms-2" href="#' . $encodedId
             . '" data-bs-toggle="collapse" aria-expanded="false" aria-controls="' . $encodedId
             . '" title="' . $encodedShowMoreText . '" aria-label="' . $encodedShowMoreText
-            . '" onclick="this.closest(\'.admidio-collapsible-html-preview\').classList.add(\'d-none\');">'
+            . '" onclick="const preview = this.closest(\'.admidio-collapsible-html-preview\');'
+            . ' const content = preview.nextElementSibling.firstElementChild;'
+            . ' content.replaceWith(content.content); preview.classList.add(\'d-none\');">'
             . $linkContent . '</a>';
 
         $preview = preg_replace_callback(
@@ -85,38 +110,35 @@ final class CollapsibleHtml
         }
 
         return '<div class="admidio-collapsible-html-preview">' . $preview . '</div>'
-            . '<div class="collapse" id="' . $encodedId . '">' . $html . '</div>';
+            . '<div class="collapse" id="' . $encodedId . '"><template>' . $html . '</template></div>';
     }
 
     /**
-     * Split all child nodes of the parsed root element at the visible character limit.
+     * Serialize the child nodes up to the preview's visible character limit.
      *
-     * @param \DOMElement $root Wrapper element containing the HTML fragment.
-     * @param int $length Number of visible characters assigned to the preview.
-     * @return array{0: string, 1: string}
+     * @param \DOMElement $element Parent of the nodes to serialize.
+     * @param int $remaining Number of visible characters still available in the preview.
      */
-    private static function splitRoot(\DOMElement $root, int $length): array
+    private static function renderPreviewChildren(\DOMElement $element, int &$remaining): string
     {
-        $remaining = $length;
         $preview = '';
-        $rest = '';
-        foreach ($root->childNodes as $child) {
-            [$previewPart, $restPart] = self::splitNode($child, $remaining);
-            $preview .= $previewPart;
-            $rest .= $restPart;
+        foreach ($element->childNodes as $child) {
+            if ($remaining === 0) {
+                break;
+            }
+            $preview .= self::renderPreviewNode($child, $remaining);
         }
 
-        return array($preview, $rest);
+        return $preview;
     }
 
     /**
-     * Split one DOM node and recreate valid HTML for the preview and remaining content.
+     * Serialize the part of a DOM node that fits in the preview.
      *
-     * @param \DOMNode $node Node that should be split.
+     * @param \DOMNode $node Node to serialize for the preview.
      * @param int $remaining Number of visible characters still available in the preview.
-     * @return array{0: string, 1: string}
      */
-    private static function splitNode(\DOMNode $node, int &$remaining): array
+    private static function renderPreviewNode(\DOMNode $node, int &$remaining): string
     {
         if ($node instanceof \DOMText) {
             $text = $node->nodeValue;
@@ -124,43 +146,28 @@ final class CollapsibleHtml
 
             if ($textLength <= $remaining) {
                 $remaining -= $textLength;
-                return array(self::encodeText($text), '');
+                return self::encodeText($text);
             }
 
             $previewText = function_exists('mb_substr')
                 ? mb_substr($text, 0, $remaining, 'UTF-8')
                 : substr($text, 0, $remaining);
-            $restText = function_exists('mb_substr')
-                ? mb_substr($text, $remaining, null, 'UTF-8')
-                : substr($text, $remaining);
             $remaining = 0;
 
-            return array(self::encodeText($previewText), self::encodeText($restText));
+            return self::encodeText($previewText);
         }
 
         if (!$node instanceof \DOMElement) {
-            return array('', '');
-        }
-
-        $preview = '';
-        $rest = '';
-        foreach ($node->childNodes as $child) {
-            [$previewPart, $restPart] = self::splitNode($child, $remaining);
-            $preview .= $previewPart;
-            $rest .= $restPart;
+            return '';
         }
 
         $tag = strtolower($node->tagName);
-        $openingTag = self::openingTag($node);
-        if (in_array($tag, array('area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr'), true)) {
-            return $rest === '' ? array($openingTag, '') : array('', $openingTag);
+        if (in_array($tag, array('area', 'br', 'col', 'hr', 'input', 'param', 'wbr'), true)) {
+            return self::openingTag($node);
         }
 
-        $closingTag = '</' . $node->tagName . '>';
-        return array(
-            $preview === '' ? '' : $openingTag . $preview . $closingTag,
-            $rest === '' ? '' : $openingTag . $rest . $closingTag
-        );
+        $preview = self::renderPreviewChildren($node, $remaining);
+        return $preview === '' ? '' : self::openingTag($node) . $preview . '</' . $node->tagName . '>';
     }
 
     /**

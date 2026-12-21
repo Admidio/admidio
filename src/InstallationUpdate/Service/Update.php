@@ -13,7 +13,9 @@ use Admidio\Preferences\Service\PreferencesService;
 use Admidio\Users\Entity\User;
 use Admidio\Infrastructure\Utils\FileSystemUtils;
 use Admidio\Infrastructure\Utils\PhpIniUtils;
+use Admidio\UI\Theme\ThemeTemplateGuard;
 use RuntimeException;
+use Throwable;
 use UnexpectedValueException;
 
 /**
@@ -116,6 +118,14 @@ class Update
             FileSystemUtils::deleteDirectoryIfExists(ADMIDIO_PATH . FOLDER_DATA . '/templates', true);
         } catch (UnexpectedValueException|RuntimeException) {
             $gLogger->warning('Folder adm_my_files/templates could not be deleted!');
+        }
+
+        // The templates of the custom themes are checked against the new version, so that those that
+        // no longer work are replaced by the standard templates before the first page uses them.
+        try {
+            ThemeTemplateGuard::checkThemesInUse();
+        } catch (Throwable $exception) {
+            $gLogger->warning('UPDATE: The templates of the themes could not be checked: ' . $exception->getMessage());
         }
 
         if (!$htaccess->protectFolder()) {

@@ -152,7 +152,7 @@ class GroupsRolesPresenter extends PagePresenter
                     $role->getValue('rol_description'),
                     $gSettingsManager->getInt('groups_roles_preview_characters'),
                     'viewdetails-' . $row['rol_uuid'],
-                    $gL10n->get('SYS_SHOW_MORE')
+                    $gL10n->get('SYS_READ_MORE')
                 );
             }
 

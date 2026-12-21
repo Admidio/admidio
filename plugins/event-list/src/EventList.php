@@ -10,6 +10,7 @@ use Admidio\Infrastructure\Plugins\PluginPanel;
 use Admidio\Infrastructure\Plugins\PluginRegistry;
 use Admidio\Infrastructure\Plugins\PluginWidget;
 use Admidio\Infrastructure\Utils\SecurityUtils;
+use Admidio\Infrastructure\Utils\StringUtils;
 use Admidio\UI\Presenter\PagePresenter;
 use AdmidioPlugin\EventList\Presenter\EventListPreferencesPresenter;
 
@@ -134,7 +135,8 @@ final class EventList
     }
 
     /**
-     * @param array<string,mixed> $config
+     * Load upcoming events and format their descriptions for the overview widget.
+     * @param array<string,mixed> $config Widget settings for category filtering and display.
      * @return array<int,array<string,mixed>>
      * @throws Exception
      */
@@ -165,6 +167,7 @@ final class EventList
         $plgEventsList = $pdoStatement->fetchAll();
 
         $eventsArray = array();
+        $moreLabel = SecurityUtils::encodeHTML($gL10n->get('SYS_MORE'));
 
         if ($pdoStatement->rowCount() > 0) {
             // get events data
@@ -193,20 +196,21 @@ final class EventList
                 }
 
                 // show preview text
+                $plgNewDescription = '';
                 if ($config['event_list_show_full_description']) {
                     $plgNewDescription = $plgEvent->getValue('dat_description');
                 } elseif ($config['event_list_show_preview_chars'] > 0) {
-                    // remove all html tags except some format tags
-                    $plgNewDescription = strip_tags($plgEvent->getValue('dat_description'));
-
-                        // read first x chars of text and additional 15 chars. Then search for last space and cut the text there
-                        $plgNewDescription = substr($plgNewDescription, 0, $config['event_list_show_preview_chars'] + 15);
-                        $plgNewDescription = substr($plgNewDescription, 0, strrpos($plgNewDescription, ' ')) . '
-                            <a class="admidio-icon-link" data-bs-toggle="tooltip" title="' . $gL10n->get('SYS_MORE') . '"
-                                href="' . SecurityUtils::encodeUrl(
+                    $preview = StringUtils::truncateAtWordBoundary(
+                        $plgEvent->getValue('dat_description'),
+                        (int)$config['event_list_show_preview_chars'],
+                        isHtml: true
+                    );
+                    $plgNewDescription = SecurityUtils::encodeHTML($preview) . '
+                        <a class="admidio-icon-link" data-bs-toggle="tooltip" title="' . $moreLabel . '" aria-label="' . $moreLabel . '"
+                            href="' . SecurityUtils::encodeUrl(
                                 ADMIDIO_URL . FOLDER_MODULES . '/events.php',
-                                    array('view' => 'detail', 'dat_uuid' => $plgEvent->getValue('dat_uuid'))
-                                ) . '">»</a>';
+                                array('view' => 'detail', 'dat_uuid' => $plgEvent->getValue('dat_uuid'))
+                            ) . '"><i class="bi bi-chevron-double-right" aria-hidden="true"></i></a>';
                 }
 
                 $eventsArray[] = array(

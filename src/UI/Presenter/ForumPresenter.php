@@ -8,6 +8,8 @@ use Admidio\Forum\Service\ForumService;
 use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\Language;
 use Admidio\Infrastructure\Utils\SecurityUtils;
+use Admidio\Preferences\Service\PreferenceDefinitions;
+use Admidio\UI\Component\CollapsibleHtml;
 
 /**
  * @brief Class with methods to display the module pages of the forum.
@@ -206,6 +208,8 @@ class ForumPresenter extends PagePresenter
     }
 
     /**
+     * Prepare the forum topics and their first-post previews for the overview templates.
+     * Expanding a preview leaves the view count unchanged. The topic page records views.
      * @param int $offset Offset of the first record that should be returned.
      * @throws \DateMalformedStringException
      * @throws Exception
@@ -216,6 +220,9 @@ class ForumPresenter extends PagePresenter
 
         $forumService = new ForumService($gDb, $this->categoryUUID);
         $data = $forumService->findAll($offset, $gSettingsManager->getInt('forum_topics_per_page'));
+        $previewCharacters = $gSettingsManager->has('forum_preview_characters')
+            ? $gSettingsManager->getInt('forum_preview_characters')
+            : (int)PreferenceDefinitions::definition('forum_preview_characters')['default'];
 
         foreach ($data as $forumTopic) {
             $templateRow = array();
@@ -255,15 +262,13 @@ class ForumPresenter extends PagePresenter
                 $templateRow['lastReplyUserNameWithLink'],
                 $templateRow['lastReplyTimestamp']));
 
-            if (strlen($forumTopic['fop_text']) > 250) {
-                $templateRow['text'] = substr(
-                        substr(strip_tags($forumTopic['fop_text']), 0, 250),
-                        0,
-                        strrpos(substr(strip_tags($forumTopic['fop_text']), 0, 250), ' ')
-                    ) . ' ...';
-            } else {
-                $templateRow['text'] = $forumTopic['fop_text'];
-            }
+            $templateRow['text'] = CollapsibleHtml::render(
+                (string)$forumTopic['fop_text'],
+                $previewCharacters,
+                'viewdetails-forum-topic-' . $forumTopic['fot_uuid'],
+                $gL10n->get('SYS_READ_MORE'),
+                true
+            );
             $templateRow['userUUID'] = $forumTopic['usr_uuid'];
             if ($gSettingsManager->getInt('system_show_create_edit') === 2) {
                 $templateRow['userName'] = $forumTopic['usr_login_name'];

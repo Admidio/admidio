@@ -357,8 +357,6 @@
   <string name="SYS_CHILD">Lapsi</string>
   <string name="SYS_CHOOSE_FILE">Valitse tiedosto</string>
   <string name="SYS_CITY">Kaupunki</string>
-  <string name="SYS_CLAMP_TEXT_LINES">Tekstirivien enimmäismäärä</string>
-  <string name="SYS_CLAMP_TEXT_LINES_DESC">Tämän asetuksen avulla voit määrittää, kuinka monta riviä #VAR1#-merkintänä näytetään enintään. Jos valitset arvon 0, koko teksti näytetään. (Oletus: 0)</string>
   <string name="SYS_CLOCK">kello</string>
   <string name="SYS_CLOSE">Sulje</string>
   <string name="SYS_CODING">Koodaus</string>
@@ -1470,6 +1468,7 @@
   <string name="SYS_QUARTERLY">Neljännesvuosittain</string>
   <string name="SYS_QUOTE">Yksittäinen lainausmerkki (\')</string>
   <string name="SYS_RADIO_BUTTON">Valintanappi</string>
+  <string name="SYS_READ_MORE">Näytä lisää</string>
   <string name="SYS_RECENT_ALBUMS_OF_ORGA">Organisaation uusin valokuva -albumi #VAR1#</string>
   <string name="SYS_RECIPIENT">Vastaanottaja</string>
   <string name="SYS_RECIPIENT_EMAIL">Sähköpostin vastaanottaja</string>
@@ -1697,13 +1696,11 @@
   <string name="SYS_SHOW_FORMER_MEMBERS_RIGHT">Käyttäjä, jolla on lupa #VAR1_BOLD#</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP">Näytä aiemmat roolijäsenyydet</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP_DESC">Näkyviin tulee ruutu, jossa näkyvät kaikki käyttäjän roolit nykyisessä organisaatiossa. Jäsenyyden alkamis- ja päättymispäivä tulee näkyviin. (oletus: kyllä)</string>
-  <string name="SYS_SHOW_LESS">Näytä vähemmän</string>
   <string name="SYS_SHOW_LIST">Näytä luettelo</string>
   <string name="SYS_SHOW_MAP">Näytä kartta</string>
   <string name="SYS_SHOW_MAP_LINK">Näytä linkki kartalle</string>
   <string name="SYS_SHOW_MAP_LINK_DESC">Jos sijainti on asetettu, Google Mapsia käytetään sijainnin ja reitin näyttämiseen omasta sijainnista. (oletus: kyllä)</string>
   <string name="SYS_SHOW_MAP_LINK_PROFILE_DESC">Jos osoite on tallennettu profiiliin, kaksi linkkiä Google Mapsiin näytetään osoitteen vieressä. Käyttäjän asuinpaikka linkitetään ja reitti hänen omasta asuinpaikastaan ​​näytetyn käyttäjän asuinpaikkaan linkitetään. Kun käytät linkkejä, Googlelle lähetetään seuraavat profiilitiedot: katu, postinumero, kaupunki ja maa. (Oletus: ei)</string>
-  <string name="SYS_SHOW_MORE">Näytä lisää</string>
   <string name="SYS_SHOW_OBSOLETE_SELECT_FIELD_OPTIONS">Näytä vanhentuneet valintavaihtoehdot</string>
   <string name="SYS_SHOW_OBSOLETE_SELECT_FIELD_OPTIONS_DESC">Tämän asetuksen avulla voit määrittää, näytetäänkö vanhentuneet valintavaihtoehdot profiilikentän määrittelyssä. Jos tämä asetus on valittuna, vanhentuneet valintavaihtoehdot voidaan palauttaa.\nTämä vaihtoehto on käytettävissä vain pudotusvalikko- ja valintakenttätyyppisissä profiilikentissä. (Oletus: kyllä)</string>
   <string name="SYS_SHOW_ORGANIZATION_SELECT">Näytä organisaation valinta</string>

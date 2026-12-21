@@ -23,6 +23,8 @@ read the relevant [changelog](../admidio-changelog/SKILL.md) and [hooks](../admi
   `update_*.xml`; do not assume the update filename from an older branch.
 - Change both fresh installation and development update paths, using `%PREFIX%` as neighboring SQL
   does. Preserve upgrades from the latest release and leave released demo data unchanged.
+- Prefer SQL steps in `update_*.xml` for schema changes and data migrations. Use PHP update
+  methods only when simple SQL steps cannot implement the migration.
 - Keep one executable statement per XML `<step>` without delimiter tricks. Define CREATE-time
   indexes inside that statement and avoid trailing commas. Add foreign keys through separate
   ALTER TABLE statements following the closest table.

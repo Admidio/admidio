@@ -91,6 +91,9 @@
                     {$l10n->get('SYS_SSO_ROLESMAP')}
                 </label>
                 <div class="col-sm-9">
+                    {if $ssoUnavailableRoleCount > 0}
+                        <div class="alert alert-warning" role="alert">{$l10n->get('SYS_SSO_ROLES_UNAVAILABLE', array($ssoUnavailableRoleCount))}</div>
+                    {/if}
                     <div class="table-responsive">
                         <table class="table table-condensed" id="rolesmap_table">
                             <thead>

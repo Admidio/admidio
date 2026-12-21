@@ -408,7 +408,7 @@ class SSOKeyPresenter extends PagePresenter
             $actionsTemplate->assign('data', array('uuid' => $keyData['key_uuid'], 'actions' => $actions));
             $actionsTemplate->assign('listId', 'sso-keys');
             $actionsTemplate->assign('listRow', $keyData);
-            $templateKey[] = $actionsTemplate->fetch();
+            $templateKey[] = $this->smarty->fetch($actionsTemplate);
 
             $columnValues[] = array('id' => 'adm_sso_key_' . $keyData['key_uuid'], 'data' => $templateKey);
         }

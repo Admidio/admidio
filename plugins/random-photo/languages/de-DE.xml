@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <resources>
-  <string name="PLG_RANDOM_PHOTO_NO_ENTRIES_VISITORS">Es stehen keine Fotos für Besucher zur Verfügung. Melden Sie sich an um die Fotos zu sehen.</string>
+  <string name="PLG_RANDOM_PHOTO_NO_ENTRIES_VISITORS">Es stehen keine Fotos für Gäste zur Verfügung. Melden Sie sich an um die Fotos zu sehen.</string>
   <string name="PLG_RANDOM_PHOTO_PLUGIN_DESCRIPTION">Dieses Plugin zeigt ein zufällig ausgewähltes Foto aus dem Fotomodul an.</string>
   <string name="PLG_RANDOM_PHOTO_PLUGIN_NAME">Zufallsfoto</string>
   <string name="PLG_RANDOM_PHOTO_PREFERENCES_ALBUMS">Berücksichtigte Alben</string>

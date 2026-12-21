@@ -10,6 +10,7 @@ use Admidio\Infrastructure\Plugins\PluginPanel;
 use Admidio\Infrastructure\Plugins\PluginRegistry;
 use Admidio\Infrastructure\Plugins\PluginWidget;
 use Admidio\Infrastructure\Utils\SecurityUtils;
+use Admidio\Infrastructure\Utils\StringUtils;
 use Admidio\UI\Presenter\PagePresenter;
 use AdmidioPlugin\AnnouncementList\Presenter\AnnouncementListPreferencesPresenter;
 
@@ -134,7 +135,8 @@ final class AnnouncementList
     }
 
     /**
-     * @param array<string,mixed> $config
+     * Load announcements and format their descriptions for the overview widget.
+     * @param array<string,mixed> $config Widget settings for category filtering and display.
      * @return array<int,array<string,mixed>>
      * @throws Exception
      */
@@ -164,6 +166,7 @@ final class AnnouncementList
         $plgAnnouncementsList = $pdoStatement->fetchAll();
 
         $announcementArray = array();
+        $moreLabel = SecurityUtils::encodeHTML($gL10n->get('SYS_MORE'));
 
         if ($pdoStatement->rowCount() > 0) {
             // get announcements data
@@ -192,20 +195,21 @@ final class AnnouncementList
                 }
 
                 // show preview text
+                $plgNewDescription = '';
                 if ($config['announcement_list_show_full_description'] === true) {
                     $plgNewDescription = $plgAnnouncement->getValue('ann_description');
                 } elseif ($config['announcement_list_show_preview_chars'] > 0) {
-                    // remove all html tags except some format tags
-                    $plgNewDescription = strip_tags($plgAnnouncement->getValue('ann_description'));
-
-                    // read first x chars of text and additional 15 chars. Then search for last space and cut the text there
-                    $plgNewDescription = substr($plgNewDescription, 0, $config['announcement_list_show_preview_chars'] + 15);
-                    $plgNewDescription = substr($plgNewDescription, 0, strrpos($plgNewDescription, ' ')) . '
-                        <a class="admidio-icon-link" data-bs-toggle="tooltip" title="' . $gL10n->get('SYS_MORE') . '"
+                    $preview = StringUtils::truncateAtWordBoundary(
+                        $plgAnnouncement->getValue('ann_description'),
+                        (int)$config['announcement_list_show_preview_chars'],
+                        isHtml: true
+                    );
+                    $plgNewDescription = SecurityUtils::encodeHTML($preview) . '
+                        <a class="admidio-icon-link" data-bs-toggle="tooltip" title="' . $moreLabel . '" aria-label="' . $moreLabel . '"
                             href="' . SecurityUtils::encodeUrl(
                                 ADMIDIO_URL . FOLDER_MODULES . '/announcements.php',
                                 array('announcement_uuid' => $plgAnnouncement->getValue('ann_uuid'))
-                            ) . '">»</a>';
+                            ) . '"><i class="bi bi-chevron-double-right" aria-hidden="true"></i></a>';
                 }
 
                 $announcementArray[] = array(

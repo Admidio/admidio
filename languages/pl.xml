@@ -355,8 +355,6 @@
   <string name="SYS_CHILD">Dziecko</string>
   <string name="SYS_CHOOSE_FILE">Wybierz plik</string>
   <string name="SYS_CITY">Miasto</string>
-  <string name="SYS_CLAMP_TEXT_LINES">Ogranicz liczbę wierszy tekstu</string>
-  <string name="SYS_CLAMP_TEXT_LINES_DESC">To ustawienie pozwala określić maksymalną liczbę wierszy wyświetlanych jako #VAR1#. Jeśli wybrano 0, zostanie wyświetlony cały tekst. (domyślnie: 0)</string>
   <string name="SYS_CLOCK">h</string>
   <string name="SYS_CLOSE">Close</string>
   <string name="SYS_CODING">Kodowanie</string>
@@ -1462,6 +1460,7 @@
   <string name="SYS_QUARTERLY">Kwartalnie</string>
   <string name="SYS_QUOTE">Cudzysłów pojedynczy (\')</string>
   <string name="SYS_RADIO_BUTTON">Radio button</string>
+  <string name="SYS_READ_MORE">Pokaż więcej</string>
   <string name="SYS_RECENT_ALBUMS_OF_ORGA">Najnowszy fotoalbum organizacji #VAR1#</string>
   <string name="SYS_RECIPIENT">Odbiorca</string>
   <string name="SYS_RECIPIENT_EMAIL">Odbiorca e-maila</string>
@@ -1689,13 +1688,11 @@
   <string name="SYS_SHOW_FORMER_MEMBERS_RIGHT">Użytkownik z uprawnieniem #VAR1_BOLD#</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP">Pokaż byłe przynależności do grup użytkownika</string>
   <string name="SYS_SHOW_FORMER_ROLE_MEMBERSHIP_DESC">Pojawi się okienko z wszystkimi rolami użytkownika w danej organizacji. Data początku i końca członkostwa będzie pokazana. (Domyślnie włączone)</string>
-  <string name="SYS_SHOW_LESS">Pokaż mniej</string>
   <string name="SYS_SHOW_LIST">Pokaż listę</string>
   <string name="SYS_SHOW_MAP">Wyświetl mape</string>
   <string name="SYS_SHOW_MAP_LINK">Wyświetl link do mapy</string>
   <string name="SYS_SHOW_MAP_LINK_DESC">Jeśli ustawiona jest lokalizacja, Mapy Google służą do wyświetlania lokalizacji i trasy. (domyślnie: tak)</string>
   <string name="SYS_SHOW_MAP_LINK_PROFILE_DESC">Jeśli adres jest przechowywany w profilu, obok niego wyświetlane są dwa linki do Google Maps. Miejsce zamieszkania użytkownika to jeden link, drugi link to droga z jego miejsca zamieszkania do miejsca zamieszkania wyświetlanego użytkownika. Przy używaniu linku, następujące informacje z profilu zostaną przesłane Google: ulica, kod pocztowy, miasto, kraj. (Domyślnie: nie)</string>
-  <string name="SYS_SHOW_MORE">Pokaż więcej</string>
   <string name="SYS_SHOW_OBSOLETE_SELECT_FIELD_OPTIONS">Pokaż nieaktualne opcje wyboru</string>
   <string name="SYS_SHOW_OBSOLETE_SELECT_FIELD_OPTIONS_DESC">To ustawienie pozwala określić, czy nieaktualne opcje wyboru mają być wyświetlane w konfiguracji pola profilu. Jeśli to ustawienie jest włączone, nieaktualne opcje można przywrócić.\nTa opcja jest dostępna tylko dla pól profilu typu lista rozwijana i pole opcji. (domyślnie: tak)</string>
   <string name="SYS_SHOW_ORGANIZATION_SELECT">Pokaż wybór organizacji</string>

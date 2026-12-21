@@ -82,6 +82,8 @@ use Admidio\SSO\Service\KeyService;
 use Admidio\SSO\Service\SAMLMetadataRefreshService;
 use Admidio\SSO\Service\OIDCService;
 use Admidio\SSO\Service\SAMLService;
+use Admidio\SSO\Service\SSORoleScope;
+use Admidio\UI\Theme\ThemeTemplateGuard;
 use Admidio\Users\Entity\User;
 use Admidio\Users\Entity\UserRegistration;
 use Admidio\Users\Entity\UserRelation;
@@ -675,6 +677,10 @@ final class CoreTasks
         self::task('htaccess:disable', 'htaccessDisable', 'Remove the Admidio .htaccess protection file.',
             'htaccess:disable [--yes]', 'PREFERENCES', true, array(),
             array(self::opt('yes', 'Confirm removal of protection.', '', false, false, true)));
+        self::task('theme:check', 'themeCheck',
+            'Compile the templates of the custom theme of the current organization. Templates that do not work with this version are replaced by the templates of the fallback theme. Exits with 3 if any template is broken.',
+            'theme:check [--format=table|json|json-api|csv|md|dokuwiki]', 'PREFERENCES', true, array(),
+            array(self::opt('format', 'Output format.', 'FORMAT', false, false, false, array('table', 'json', 'json-api', 'csv', 'md', 'dokuwiki'))));
         self::task('maintenance:repair-categories', 'repairCategories', 'Run the native category repair operation.',
             'maintenance:repair-categories [--yes]', 'CORE', true, array(),
             array(self::opt('yes', 'Confirm the repair.', '', false, false, true)));
@@ -3344,6 +3350,45 @@ final class CoreTasks
         );
 
         return $protected ? CliApplication::EXIT_SUCCESS : CliApplication::EXIT_STATE_NOT_OK;
+    }
+
+    /**
+     * Check the templates of the custom theme of the current organization and list those that do
+     * not work with this version of Admidio, see ThemeTemplateGuard::check(). Only the theme of the
+     * current organization is checked, as the right to run the command is checked for it; the
+     * update checks the themes of all organizations.
+     * @param array<int,string> $arguments The arguments of the command; it has none.
+     * @param array<string,mixed> $options The options of the command, of which only --format is used.
+     * @return int Returns EXIT_SUCCESS if all templates work, otherwise EXIT_STATE_NOT_OK.
+     * @throws Exception If the templates could not be checked; the previous result of the check then stays in place.
+     */
+    public static function themeCheck(array $arguments, array $options): int
+    {
+        global $gSettingsManager;
+
+        $theme = $gSettingsManager->getString('theme');
+        $fallbackTheme = $gSettingsManager->getString('theme_fallback');
+        $rows = array();
+        foreach (ThemeTemplateGuard::check($theme, $fallbackTheme) as $template => $result) {
+            $rows[] = array(
+                'theme' => $theme,
+                'fallback_theme' => $fallbackTheme,
+                'template' => $template,
+                'replaced' => $result['replaced'] ? 'yes' : 'no',
+                'error' => $result['error']
+            );
+        }
+
+        $format = CliApplication::optionString($options, 'format', 'table');
+        if ($rows === array() && $format === 'table') {
+            CliApplication::writeSuccess($theme === $fallbackTheme
+                ? 'The organization uses the theme "' . $theme . '" without a fallback theme, so there is nothing to check.'
+                : 'All templates of the theme "' . $theme . '" work with this version.', $options);
+        } else {
+            CliApplication::writeRows($rows, $format, $options);
+        }
+
+        return $rows === array() ? CliApplication::EXIT_SUCCESS : CliApplication::EXIT_STATE_NOT_OK;
     }
 
     public static function htaccessEnable(array $arguments, array $options): int
@@ -12676,8 +12721,13 @@ final class CoreTasks
     }
 
     /**
-     * @param SAMLClient|OIDCClient|null $client
-     * @param array<string,mixed> $options
+     * Build the form values and access roles for saving an SSO client from the command line
+     * options. Values that are not given are taken from the existing client. Stored roles that
+     * the client may no longer use are left out, as the edit form does, so that they do not
+     * keep the client from being saved.
+     * @param string $type Client type, **saml** or **oidc**.
+     * @param SAMLClient|OIDCClient|null $client The existing client, **null** for a new client.
+     * @param array<string,mixed> $options The parsed command line options.
      * @return array{0:array<string,mixed>,1:array<int,int>}
      */
     private static function ssoFormValues(
@@ -12689,9 +12739,12 @@ final class CoreTasks
         $values = array();
 
         if ($client !== null) {
+            global $gDb;
+
             $fieldMapping = $client->getFieldMapping();
+            $roleScope = new SSORoleScope($gDb, (int) $client->getValue($prefix . '_org_id'));
             // One entry per assignment, since the same client role may be mapped to several Admidio roles.
-            $roleMapping = $client->getRoleMappingList();
+            $roleMapping = $roleScope->filterRoleMapping($client->getRoleMappingList());
 
             $values['fieldsmap_sso'] = array_keys($fieldMapping);
             $values['fieldsmap_Admidio'] = array_values($fieldMapping);
@@ -12699,7 +12752,7 @@ final class CoreTasks
             $values['rolesmap_Admidio'] = array_column($roleMapping, 1);
             $values['sso_fields_no_other'] = $client->getFieldMappingCatchall();
             $values['sso_roles_all_other'] = $client->getRoleMappingCatchall();
-            $accessRoles = array_map('intval', $client->getAccessRolesIds());
+            $accessRoles = $roleScope->filterAllowedRoleIds($client->getAccessRolesIds());
         } else {
             $values['fieldsmap_sso'] = array();
             $values['fieldsmap_Admidio'] = array();

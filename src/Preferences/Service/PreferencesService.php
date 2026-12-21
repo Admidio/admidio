@@ -17,6 +17,7 @@ use Admidio\Preferences\ValueObject\SettingsManager;
 use Admidio\SSO\Service\OIDCService;
 use Admidio\SSO\Service\KeyService;
 use Admidio\SSO\Service\SSOOrganization;
+use Admidio\UI\Theme\ThemeTemplateGuard;
 
 /**
  * @brief Class with methods to display the module pages.
@@ -526,6 +527,18 @@ class PreferencesService
 
         if (count($corePreferences) > 0) {
             $this->persistCorePreferences(PreferenceDefinitions::normalizeValues($corePreferences));
+        }
+
+        // A theme that is selected is checked at once, so that its templates that do not work with
+        // this version of Admidio are replaced before the first page uses them. The preferences are
+        // already saved, so a check that fails does not fail the saving; it is logged, and the
+        // button "Check theme" shows its error.
+        if ($panel === 'design') {
+            try {
+                ThemeTemplateGuard::check($gSettingsManager->getString('theme'), $gSettingsManager->getString('theme_fallback'));
+            } catch (Exception) {
+                // ThemeTemplateGuard::check() has logged the reason
+            }
         }
 
         // clean up

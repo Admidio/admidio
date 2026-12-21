@@ -12,7 +12,6 @@
 :root {
     --admidio-header-font-color: #ffffff;
     --admidio-header-link-color: #263340;
-    --admidio-clamp-text-lines: 0;
     --bs-primary: #349aaa;
     --bs-primary-rgb: 52, 154, 170;
     --bs-secondary: #A7D9E0;
@@ -558,8 +557,8 @@ input[type="file"].btn-secondary:hover:not(:disabled):not([readonly])::file-sele
 
 .btn-check:checked + .btn {
     color: var(--bs-body-bg) !important;
-    background-color: var(--bs-secondary);
-    border-color: var(--bs-secondary) !important;
+    background-color: var(--bs-primary);
+    border-color: var(--bs-primary) !important;
 }
 
 .bg-info {
@@ -1391,23 +1390,6 @@ div.adm-changelog-details-table {
 }
 
 /***********************************/
-/* Clamp text */
-/***********************************/
-.clamp-text {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: var(--admidio-clamp-text-lines);
-  line-clamp: var(--admidio-clamp-text-lines);
-  overflow: hidden;
-}
-
-.clamp-text.expanded {
-  -webkit-line-clamp: unset;
-  line-clamp: unset;
-  overflow: visible;
-}
-
-/***********************************/
 /* Date field weekday prefix */
 /***********************************/
 .admidio-input-weekday {
@@ -1615,19 +1597,6 @@ div.adm-changelog-details-table {
     .admidio-folder-sidebar.collapsed .admidio-folder-sidebar-collapse .bi {
         transform: rotate(-90deg);
     }
-}
-
-/* the selected action of the switch between moving and copying a file */
-.admidio-move-copy-switch .btn {
-    --bs-btn-active-bg: var(--bs-primary);
-    --bs-btn-active-border-color: var(--bs-primary);
-    --bs-btn-active-color: #fff;
-}
-
-.admidio-move-copy-switch .btn-check:checked + .btn {
-    background-color: var(--bs-primary);
-    border-color: var(--bs-primary);
-    color: #fff;
 }
 
 /* the buttons of the switch share the width on small screens, where buttons are as wide as the screen otherwise */

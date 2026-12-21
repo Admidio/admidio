@@ -506,7 +506,8 @@ function coreUpdatePageRun(array $context, array $state): void
 
 /**
  * The review: the plan of the installation, the choice of the database backup, and the start of
- * the installation. The decision comes first; what changes in detail is folded away.
+ * the installation. The folded-away details of the file changes follow the summary, before the
+ * backup and statistics choices, so that they are not mistaken for part of the statistics.
  * @param array<string,mixed> $context
  * @param array<string,mixed> $state
  */
@@ -563,8 +564,8 @@ function coreUpdatePageReview(array $context, array $state): void
             . coreUpdateLastError($state)
             . ($problems !== array() ? '<div class="alert alert-' . (U\checksHaveErrors($checks) ? 'danger' : 'warning') . '" role="alert">' . coreUpdateCheckList($problems, $texts) . '</div>' : '')
             . '<p>' . U\h(U\text($texts, 'SYS_CORE_UPDATE_REVIEW_DESC', array((string)$state['installedVersion'], $target))) . '</p>'
-            . (U\checksHaveErrors($checks) ? '' : $backup . coreUpdateStatistics($state, $texts))
-            . $details,
+            . $details
+            . (U\checksHaveErrors($checks) ? '' : $backup . coreUpdateStatistics($state, $texts)),
         $actions
     );
 }
@@ -832,9 +833,10 @@ function coreUpdateCancelForm(string $csrf, array $texts): string
 }
 
 /**
- * The result of the checks, each with its icon.
- * @param array<int,array{status: string, text: string, params: array<int,string>}> $checks
- * @param array{language: string, texts: array<string,string>} $texts
+ * The result of the checks, each with its icon. The items of a check, such as the files it names,
+ * follow its text as a bullet list.
+ * @param array<int,array{status: string, text: string, params: array<int,string>, items?: array<int,string>}> $checks The checks to show.
+ * @param array{language: string, texts: array<string,string>} $texts The texts of the updater's language.
  */
 function coreUpdateCheckList(array $checks, array $texts): string
 {
@@ -846,7 +848,10 @@ function coreUpdateCheckList(array $checks, array $texts): string
             default => 'bi-x-circle-fill text-danger'
         };
         $list .= '<li class="d-flex gap-2 mb-1"><i class="bi ' . $icon . '" aria-hidden="true"></i><span>'
-            . U\h(U\text($texts, $check['text'], $check['params'])) . '</span></li>';
+            . U\h(U\text($texts, $check['text'], $check['params']))
+            . (empty($check['items']) ? '' : '<ul class="mb-0">'
+                . implode('', array_map(static fn(string $item): string => '<li>' . U\h($item) . '</li>', $check['items'])) . '</ul>')
+            . '</span></li>';
     }
 
     return '<ul class="list-unstyled mb-0">' . $list . '</ul>';

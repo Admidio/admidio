@@ -45,6 +45,33 @@ class StringUtilsTest extends AdmidioTestCase
     }
 
     /**
+     * Verify that widget previews preserve short text and handle both word boundaries and unbroken UTF-8 text.
+     */
+    public function testTruncateAtWordBoundary(): void
+    {
+        $this->assertSame('Café', StringUtils::truncateAtWordBoundary('Café', 4));
+        $this->assertSame('Café', StringUtils::truncateAtWordBoundary('Café au lait', 6));
+        $this->assertSame('Café au', StringUtils::truncateAtWordBoundary('Café au lait', 7));
+        $this->assertSame('https://', StringUtils::truncateAtWordBoundary('https://example.org', 8));
+        $this->assertSame('你好世', StringUtils::truncateAtWordBoundary('你好世界', 3));
+        $this->assertSame('good', StringUtils::truncateAtWordBoundary("good\u{00A0}point", 7));
+        $this->assertSame('good', StringUtils::truncateAtWordBoundary("good\u{202F}point", 7));
+        $this->assertSame('<p>plain text</p>', StringUtils::truncateAtWordBoundary('<p>plain text</p>', 40));
+        $this->assertSame('', StringUtils::truncateAtWordBoundary('Text', 0));
+    }
+
+    /**
+     * Verify HTML conversion and truncation through the same preview function.
+     */
+    public function testTruncateHtmlAtWordBoundary(): void
+    {
+        $html = '<p title="1 > 0">good point</p><p><strong>bad</strong> point<br>next line</p>';
+        $this->assertSame('good point bad point next line', StringUtils::truncateAtWordBoundary($html, 40, isHtml: true));
+        $this->assertSame('good point', StringUtils::truncateAtWordBoundary($html, 12, isHtml: true));
+        $this->assertSame('reusable', StringUtils::truncateAtWordBoundary('re<strong>usable</strong>&nbsp;text', 10, isHtml: true));
+    }
+
+    /**
      * @testdox Multiple replacements use the production helper
      */
     public function testMultipleReplacements(): void

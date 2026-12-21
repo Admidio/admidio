@@ -21,6 +21,7 @@ use Admidio\Preferences\Service\PreferenceDefinitions;
 use Admidio\Preferences\Service\PreferencesService;
 use Admidio\SSO\Service\KeyService;
 use Admidio\SSO\Service\OIDCService;
+use Admidio\UI\Theme\ThemeTemplateGuard;
 
 use Admidio\Infrastructure\Plugins\PluginPages;
 use Admidio\Infrastructure\Plugins\PluginPanel;
@@ -1045,6 +1046,22 @@ class PreferencesPresenter extends PagePresenter
             $themes,
             self::preferenceSelectOptions('theme_fallback', array('defaultValue' => $formValues['theme_fallback'], 'arrayKeyIsNotValue' => true, 'helpTextId' => 'ORG_ADMIDIO_THEME_FALLBACK_DESC'))
         );
+        // a custom theme: the result of the last check of its templates and the button for a new check
+        if ($formValues['theme'] !== $formValues['theme_fallback']) {
+            $status = self::brokenThemeTemplatesHtml($formValues['theme'], $formValues['theme_fallback']);
+            if ($status === '') {
+                $status = '<p>' . $gL10n->get(ThemeTemplateGuard::getCheckTime($formValues['theme']) === '' ? 'SYS_THEME_NOT_CHECKED' : 'SYS_THEME_TEMPLATES_OK',
+                    array(SecurityUtils::encodeHTML($formValues['theme']))) . '</p>';
+            }
+            $formDesign->addCustomContent(
+                'theme_check',
+                $gL10n->get('SYS_THEME_CHECK'),
+                $status . '<a class="btn btn-secondary admidio-send-csrf-token" id="adm_theme_check" href="javascript:void(0);" data-url="'
+                    . SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/preferences.php', array('mode' => 'theme_check'))
+                    . '" data-csrf-token="' . $gCurrentSession->getCsrfToken() . '"><i class="bi bi-check2-circle"></i>' . $gL10n->get('SYS_THEME_CHECK') . '</a>',
+                array('helpTextId' => 'SYS_THEME_CHECK_DESC')
+            );
+        }
         $formDesign->addInput(
             'theme_color_primary',
             $gL10n->get('SYS_COLOR_PRIMARY'),
@@ -1768,11 +1785,11 @@ class PreferencesPresenter extends PagePresenter
             $selectBoxEntries,
             array('defaultValue' => $formValues['events_weekday_format'] ?? 'short', 'showContextDependentFirstEntry' => false, 'helpTextId' => 'SYS_WEEKDAY_FORMAT_DESC')
         );
-         $formEvents->addInput(
-            'events_clamp_text_lines',
-            $gL10n->get('SYS_CLAMP_TEXT_LINES', array($gL10n->get('SYS_DESCRIPTION'))),
-            $formValues['events_clamp_text_lines'],
-            self::preferenceInputOptions('events_clamp_text_lines', array('helpTextId' => array('SYS_CLAMP_TEXT_LINES_DESC', array('SYS_DESCRIPTION'))))
+        $formEvents->addInput(
+            'events_preview_characters',
+            $gL10n->get('SYS_PREVIEW_CHARACTERS'),
+            $formValues['events_preview_characters'],
+            self::preferenceInputOptions('events_preview_characters', array('helpTextId' => array('SYS_PREVIEW_CHARACTERS_DESC', array(0))))
         );
         $formEvents->addCheckbox(
             'events_ical_export_enabled',
@@ -2003,6 +2020,13 @@ class PreferencesPresenter extends PagePresenter
             $gL10n->get('SYS_NUMBER_OF_POSTS_PER_PAGE'),
             $formValues['forum_posts_per_page'],
             self::preferenceInputOptions('forum_posts_per_page', array('helpTextId' => array('SYS_NUMBER_OF_ENTRIES_PER_PAGE_DESC', array(15))))
+        );
+        $previewDefault = PreferenceDefinitions::definition('forum_preview_characters')['default'];
+        $formForum->addInput(
+            'forum_preview_characters',
+            $gL10n->get('SYS_PREVIEW_CHARACTERS'),
+            $formValues['forum_preview_characters'] ?? $previewDefault,
+            self::preferenceInputOptions('forum_preview_characters', array('helpTextId' => array('SYS_PREVIEW_CHARACTERS_DESC', array($previewDefault))))
         );
         $formForum->addSubmitButton(
             'adm_button_save_forum',
@@ -2921,6 +2945,15 @@ class PreferencesPresenter extends PagePresenter
             (bool)$formValues['sso_allow_private_network'],
             array('helpTextId' => 'SYS_SSO_ALLOW_PRIVATE_NETWORK_DESC')
         );
+        // Only an organization with a parent or child organization can share its roles.
+        if ($gCurrentOrganization->isChildOrganization() || $gCurrentOrganization->isParentOrganization()) {
+            $formSSO->addCheckbox(
+                'sso_share_roles_with_related_orgs',
+                $gL10n->get('SYS_SSO_SHARE_ROLES'),
+                (bool)($formValues['sso_share_roles_with_related_orgs'] ?? false),
+                array('helpTextId' => 'SYS_SSO_SHARE_ROLES_DESC')
+            );
+        }
 
 
         $formSSO->addSubmitButton(
