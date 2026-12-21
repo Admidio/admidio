@@ -439,7 +439,7 @@ class InventoryPresenter extends PagePresenter
                 'menu_item_inventory_borrowings',
                 $gL10n->get('SYS_BORROWINGS'),
                 SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/inventory.php', ['mode' => 'borrow_list']),
-                'bi-box-arrow-up-right',
+                'bi-box-arrow-up',
             );
         }
 
@@ -1190,11 +1190,11 @@ class InventoryPresenter extends PagePresenter
                             // check if the item is in inventory
                             if (!$this->itemsData->isBorrowed()) {
                                 $item_borrowed = false;
-                                $icon = 'bi bi-box-arrow-right';
+                                $icon = 'bi bi-box-arrow-up';
                                 $tooltip = $gL10n->get('SYS_INVENTORY_ITEM_BORROW');
                             } else {
                                 $item_borrowed = true;
-                                $icon = 'bi bi-box-arrow-in-left';
+                                $icon = 'bi bi-box-arrow-in-down';
                                 $tooltip = $gL10n->get('SYS_INVENTORY_ITEM_RETURN');
                             }
                             array_unshift($rowValues['actions'], array(
@@ -1209,7 +1209,7 @@ class InventoryPresenter extends PagePresenter
                         $rowValues['actions'][] = array(
                             'id' => 'copy',
                             'url' => SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/inventory.php', array('mode' => 'item_edit', 'item_uuid' => $item['ini_uuid'], 'copy' => true)),
-                            'icon' => 'bi bi-file-earmark-plus',
+                            'icon' => 'bi bi-copy',
                             'tooltip' => $gL10n->get('SYS_INVENTORY_ITEM_COPY')
                         );
                     } else {
@@ -1420,11 +1420,11 @@ class InventoryPresenter extends PagePresenter
                         // check if the item is in inventory
                         if (!$itemsData->isBorrowed()) {
                             $item_borrowed = false;
-                            $icon = 'bi bi-box-arrow-right';
+                            $icon = 'bi bi-box-arrow-up';
                             $tooltip = $gL10n->get('SYS_INVENTORY_ITEM_BORROW');
                         } else {
                             $item_borrowed = true;
-                            $icon = 'bi bi-box-arrow-in-left';
+                            $icon = 'bi bi-box-arrow-in-down';
                             $tooltip = $gL10n->get('SYS_INVENTORY_ITEM_RETURN');
                         }
                         array_unshift($rowValues['actions'], array(
@@ -1439,7 +1439,7 @@ class InventoryPresenter extends PagePresenter
                     $rowValues['actions'][] = array(
                         'id' => 'copy',
                         'url' => SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/inventory.php', array('mode' => 'item_edit', 'item_uuid' => $item['ini_uuid'], 'copy' => true)),
-                        'icon' => 'bi bi-file-earmark-plus',
+                        'icon' => 'bi bi-copy',
                         'tooltip' => $gL10n->get('SYS_INVENTORY_ITEM_COPY')
                     );
                 } else {

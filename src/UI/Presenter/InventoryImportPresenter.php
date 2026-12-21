@@ -321,7 +321,7 @@ class InventoryImportPresenter extends PagePresenter
             );
         }
 
-        $form->addSubmitButton('btn_forward', $gL10n->get('SYS_IMPORT'), array('icon' => 'fa-upload'));
+        $form->addSubmitButton('btn_forward', $gL10n->get('SYS_IMPORT'), array('icon' => 'bi-upload'));
 
         $form->addToHtmlPage();
         $gCurrentSession->addFormObject($form);
