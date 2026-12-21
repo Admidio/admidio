@@ -45,7 +45,7 @@
                     <td>{$profileField.dataType}</td>
                     <td>
                         {if $profileField.hidden}
-                            <i class="bi bi-eye-fill admidio-opacity-reduced" data-bs-toggle="tooltip" title="{$l10n->get('ORG_FIELD_HIDDEN')}"></i>
+                            <i class="bi bi-eye-slash-fill admidio-opacity-reduced" data-bs-toggle="tooltip" title="{$l10n->get('ORG_FIELD_HIDDEN')}"></i>
                         {else}
                             <i class="bi bi-eye-fill" data-bs-toggle="tooltip" title="{$l10n->get('ORG_FIELD_NOT_HIDDEN')}"></i>
                         {/if}

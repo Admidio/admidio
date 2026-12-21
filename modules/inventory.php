@@ -485,8 +485,8 @@ try {
                 </div>
                 <div class="modal-body">';
             if (count($getItemUUIDs) > 0) {
-                $msg .= '<p><i class="bi bi-eye-fill"></i>&nbsp;' . $gL10n->get('SYS_INVENTORY_SELECTION_REINSTATE_DESC', array('SYS_INVENTORY_SELECTION_REINSTATE')) . '</p>';
-                $msg .= '<p><i class="bi bi-eye-slash-fill"></i>&nbsp;' . $gL10n->get('SYS_INVENTORY_SELECTION_RETIRE_DESC', array('SYS_INVENTORY_SELECTION_RETIRE')) . '</p>';
+                $msg .= '<p><i class="bi bi-arrow-counterclockwise"></i>&nbsp;' . $gL10n->get('SYS_INVENTORY_SELECTION_REINSTATE_DESC', array('SYS_INVENTORY_SELECTION_REINSTATE')) . '</p>';
+                $msg .= '<p><i class="bi bi-archive"></i>&nbsp;' . $gL10n->get('SYS_INVENTORY_SELECTION_RETIRE_DESC', array('SYS_INVENTORY_SELECTION_RETIRE')) . '</p>';
                 if ($gCurrentUser->isAdministratorInventory()) {
                     $msg .= '<p><i class="bi bi-trash-fill"></i>&nbsp;' . $gL10n->get('SYS_INVENTORY_SELECTION_DELETE_DESC', array('SYS_INVENTORY_SELECTION_DELETE')) . '</p>';
                 } else {
@@ -494,7 +494,7 @@ try {
                 }
             } else {
                 if (!$getRetired) {
-                    $msg .= '<p><i class="bi bi-eye-slash-fill"></i>&nbsp;' . $gL10n->get('SYS_INVENTORY_ITEM_RETIRE_DESC', array('SYS_INVENTORY_ITEM_RETIRE')) . '</p>';
+                    $msg .= '<p><i class="bi bi-archive"></i>&nbsp;' . $gL10n->get('SYS_INVENTORY_ITEM_RETIRE_DESC', array('SYS_INVENTORY_ITEM_RETIRE')) . '</p>';
                 }
                 if ($gCurrentUser->isAdministratorInventory()) {
                     $msg .= '<p><i class="bi bi-trash-fill"></i>&nbsp;' . $gL10n->get('SYS_INVENTORY_ITEM_DELETE_DESC', array('SYS_INVENTORY_ITEM_DELETE')) . '</p>';
@@ -504,9 +504,9 @@ try {
                 <div class="modal-footer">';
             if (count($getItemUUIDs) > 0) {
                 $msg .= '<button id="adm_button_reinstate" type="button" class="btn btn-primary mr-4" onclick="' . SecurityUtils::encodeHTML($reinstateOnClick) . '">
-                        <i class="bi bi-eye"></i>' . $gL10n->get('SYS_INVENTORY_SELECTION_REINSTATE') . '</button>';
+                        <i class="bi bi-arrow-counterclockwise"></i>' . $gL10n->get('SYS_INVENTORY_SELECTION_REINSTATE') . '</button>';
                 $msg .= '<button id="adm_button_retire" type="button" class="btn btn-primary mr-4" onclick="' . SecurityUtils::encodeHTML($retireOnClick) . '">
-                        <i class="bi bi-eye-slash"></i>' . $gL10n->get('SYS_INVENTORY_SELECTION_RETIRE') . '</button>';
+                        <i class="bi bi-archive"></i>' . $gL10n->get('SYS_INVENTORY_SELECTION_RETIRE') . '</button>';
                 if ($gCurrentUser->isAdministratorInventory()) {
                     $msg .= '<button id="adm_button_delete" type="button" class="btn btn-primary" onclick="' . SecurityUtils::encodeHTML($deleteOnClick) . '">
                         <i class="bi bi-trash"></i>' . $gL10n->get('SYS_INVENTORY_SELECTION_DELETE') . '</button>';
@@ -514,7 +514,7 @@ try {
             } else {
                 if (!$getRetired) {
                     $msg .= '<button id="adm_button_retire" type="button" class="btn btn-primary mr-4" onclick="' . SecurityUtils::encodeHTML($retireOnClick) . '">
-                            <i class="bi bi-eye-slash"></i>' . $gL10n->get('SYS_INVENTORY_ITEM_RETIRE') . '</button>';
+                            <i class="bi bi-archive"></i>' . $gL10n->get('SYS_INVENTORY_ITEM_RETIRE') . '</button>';
                 }
                 if ($gCurrentUser->isAdministratorInventory()) {
                     $msg .= '<button id="adm_button_delete" type="button" class="btn btn-primary" onclick="' . SecurityUtils::encodeHTML($deleteOnClick) . '">
@@ -541,11 +541,11 @@ try {
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
-                    <p><i class="bi bi-eye-slash-fill"></i>&nbsp;' . $gL10n->get('SYS_INVENTORY_KEEPER_ITEM_RETIRE_DESC', array('SYS_INVENTORY_KEEPER_ITEM_DELETE_DESC')) . '</p>
+                    <p><i class="bi bi-archive"></i>&nbsp;' . $gL10n->get('SYS_INVENTORY_KEEPER_ITEM_RETIRE_DESC', array('SYS_INVENTORY_KEEPER_ITEM_DELETE_DESC')) . '</p>
                 </div>
                 <div class="modal-footer">
                 <button id="adm_button_retire" type="button" class="btn btn-primary mr-4" onclick="' . $retireOnClick . '">
-                        <i class="bi bi-eye-slash"></i>' . $gL10n->get('SYS_INVENTORY_ITEM_RETIRE') . '</button>
+                        <i class="bi bi-archive"></i>' . $gL10n->get('SYS_INVENTORY_ITEM_RETIRE') . '</button>
                 <div id="adm_status_message" class="mt-4 w-100"></div>
                 </div>';
 

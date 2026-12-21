@@ -386,7 +386,7 @@ class PreferencesPresenter extends PagePresenter
             self::preferenceInputOptions('announcements_preview_characters', array('helpTextId' => array('SYS_PREVIEW_CHARACTERS_DESC', array(0))))
         );
         $html = '<a class="btn btn-secondary" href="' . SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/categories.php', array('type' => 'ANN')) . '">
-            <i class="bi bi-hdd-stack-fill"></i>' . $gL10n->get('SYS_SWITCH_TO_CATEGORIES_ADMINISTRATION') . '</a>';
+            <i class="bi bi-tags-fill"></i>' . $gL10n->get('SYS_SWITCH_TO_CATEGORIES_ADMINISTRATION') . '</a>';
         $formAnnouncements->addCustomContent(
             'maintainCategories',
             $gL10n->get('SYS_EDIT_CATEGORIES'),
@@ -1830,7 +1830,7 @@ class PreferencesPresenter extends PagePresenter
             array('helpTextId' => array('SYS_MAYBE_PARTICIPATE_DESC', array('SYS_PARTICIPATE', 'SYS_CANCEL', 'SYS_EVENT_PARTICIPATION_TENTATIVE')))
         );
         $html = '<a class="btn btn-secondary" href="' . SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/categories.php', array('type' => 'EVT')) . '">
-            <i class="bi bi-hdd-stack-fill"></i>' . $gL10n->get('SYS_SWITCH_TO_CALENDAR_MANAGEMENT') . '</a>';
+            <i class="bi bi-calendar-week-fill"></i>' . $gL10n->get('SYS_SWITCH_TO_CALENDAR_MANAGEMENT') . '</a>';
         $formEvents->addCustomContent(
             'editCalendars',
             $gL10n->get('SYS_EDIT_CALENDARS'),
@@ -1950,7 +1950,7 @@ class PreferencesPresenter extends PagePresenter
             array('defaultValue' => $formValues['groups_roles_edit_lists'], 'showContextDependentFirstEntry' => false, 'helpTextId' => 'SYS_CONFIGURE_LISTS_DESC')
         );
         $html = '<a class="btn btn-secondary" href="' . SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/categories.php', array('type' => 'ROL')) . '">
-            <i class="bi bi-hdd-stack-fill"></i>' . $gL10n->get('SYS_SWITCH_TO_CATEGORIES_ADMINISTRATION') . '</a>';
+            <i class="bi bi-tags-fill"></i>' . $gL10n->get('SYS_SWITCH_TO_CATEGORIES_ADMINISTRATION') . '</a>';
         $formGroupsRoles->addCustomContent(
             'editCategories',
             $gL10n->get('SYS_EDIT_CATEGORIES'),
@@ -2096,7 +2096,7 @@ class PreferencesPresenter extends PagePresenter
             self::preferenceInputOptions('weblinks_redirect_seconds', array('helpTextId' => 'SYS_DISPLAY_REDIRECT_DESC'))
         );
         $html = '<a class="btn btn-secondary" href="' . SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/categories.php', array('type' => 'LNK')) . '">
-            <i class="bi bi-hdd-stack-fill"></i>' . $gL10n->get('SYS_SWITCH_TO_CATEGORIES_ADMINISTRATION') . '</a>';
+            <i class="bi bi-tags-fill"></i>' . $gL10n->get('SYS_SWITCH_TO_CATEGORIES_ADMINISTRATION') . '</a>';
         $formWeblinks->addCustomContent(
             'editCategories',
             $gL10n->get('SYS_EDIT_CATEGORIES'),
