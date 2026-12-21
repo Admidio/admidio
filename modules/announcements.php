@@ -54,7 +54,7 @@ try {
         case 'cards':
             $page = new AnnouncementsPresenter($getCategoryUUID, $getAnnouncementUUID);
             $page->createCards($getOffset);
-            $gNavigation->addStartUrl(CURRENT_URL, $page->getHeadline(), 'bi-chat-dots-fill');
+            $gNavigation->addStartUrl(CURRENT_URL, $page->getHeadline(), 'bi-newspaper');
             $page->show();
             break;
 

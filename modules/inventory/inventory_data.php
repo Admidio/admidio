@@ -431,7 +431,7 @@ try {
             if (!$itemsData->isRetired()) {
                 // keeper retire action (popup)
                 $actions[] = array(
-                    'id' => 'delete',
+                    'id' => 'retire',
                     'popup' => true,
                     'dataHref' => SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/inventory.php', array('mode' => 'item_delete_keeper_explain_msg', 'item_uuid' => $row['ini_uuid'])),
                     'icon' => 'bi bi-archive',

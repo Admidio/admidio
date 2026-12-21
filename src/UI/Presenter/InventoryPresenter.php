@@ -1229,7 +1229,7 @@ class InventoryPresenter extends PagePresenter
                         if (!$this->itemsData->isRetired()) {
                             // Add retire action
                             $rowValues['actions'][] = array(
-                                'id' => 'delete',
+                                'id' => 'retire',
                                 'popup' => true,
                                 'dataHref' => SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/inventory.php', array('mode' => 'item_delete_keeper_explain_msg', 'item_uuid' => $item['ini_uuid'])),
                                 'icon' => 'bi bi-archive',
@@ -1460,7 +1460,7 @@ class InventoryPresenter extends PagePresenter
                     if (!$itemsData->isRetired()) {
                         // Add retire action
                         $rowValues['actions'][] = array(
-                            'id' => 'delete',
+                            'id' => 'retire',
                             'popup' => true,
                             'dataHref' => SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/inventory.php', array('mode' => 'item_delete_keeper_explain_msg', 'item_uuid' => $item['ini_uuid'])),
                             'icon' => 'bi bi-archive',

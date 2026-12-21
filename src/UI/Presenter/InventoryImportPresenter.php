@@ -197,7 +197,7 @@ class InventoryImportPresenter extends PagePresenter
         $form->addSubmitButton(
             'btn_forward',
             $gL10n->get('SYS_ASSIGN_FIELDS'),
-            array('icon' => 'fa-arrow-circle-right', 'class' => ' offset-sm-3')
+            array('icon' => 'bi-arrow-right-circle-fill', 'class' => ' offset-sm-3')
         );
 
         $form->addToHtmlPage();
