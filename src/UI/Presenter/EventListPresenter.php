@@ -652,11 +652,11 @@ class EventListPresenter extends PagePresenter
                                     if ($getView === 'detail') {
                                         $outputButtonParticipants = '
                                         <button class="btn btn-primary" onclick="window.location.href=\'' . $buttonURL . '\'">
-                                            <i class="bi bi-list-task"></i>' . $gL10n->get('SYS_SHOW_PARTICIPANTS') . '</button>';
+                                            <i class="bi bi-card-list"></i>' . $gL10n->get('SYS_SHOW_PARTICIPANTS') . '</button>';
                                     } else {
                                         $outputButtonParticipants = '
                                         <a class="admidio-icon-link" href="' . $buttonURL . '">
-                                            <i class="bi bi-list-task" data-bs-toggle="tooltip" title="' . $gL10n->get('SYS_SHOW_PARTICIPANTS') . '"></i></a>';
+                                            <i class="bi bi-card-list" data-bs-toggle="tooltip" title="' . $gL10n->get('SYS_SHOW_PARTICIPANTS') . '"></i></a>';
                                     }
                                 }
                             }
