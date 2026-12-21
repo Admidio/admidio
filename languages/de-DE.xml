@@ -217,7 +217,6 @@
   <string name="SYS_ADMIDIO">Admidio</string>
   <string name="SYS_ADMIDIO_DOWNLOAD_PAGE">Zur Admidio-Downloadseite</string>
   <string name="SYS_ADMIDIO_HEADLINE_DESC">Die Überschrift wird in der Navigationsleiste von Admidio angezeigt. Hier kann auch der Name eines Übersetzungsstrings angegeben werden. (Voreinstellung: SYS_ONLINE_MEMBERSHIP_ADMINISTRATION)</string>
-  <string name="SYS_ADMIDIO_SHORT_DESC">Das Online-Verwaltungssystem für Vereine, Gruppen und Organisationen</string>
   <string name="SYS_ADMIDIO_VERSION">Admidio-Version</string>
   <string name="SYS_ADMINISTRATION">Administration</string>
   <string name="SYS_ADMINISTRATOR">Administrator:in</string>
@@ -619,7 +618,6 @@
   <string name="SYS_COUNT_INDIVIDUAL_RECIPIENT" description="Singular">#VAR1# individuelle empfangende Person</string>
   <string name="SYS_COUNT_INDIVIDUAL_RECIPIENTS" description="Plural">#VAR1# individuelle Empfangende</string>
   <string name="SYS_CP1252">CP1252</string>
-  <string name="SYS_CREATE">Anlegen</string>
   <string name="SYS_CREATED">Erstellt</string>
   <string name="SYS_CREATED_AT">Angelegt am</string>
   <string name="SYS_CREATED_AT_VAR">Erstellt am #VAR1#</string>
@@ -1726,6 +1724,7 @@
   <string name="SYS_REPLIES_VAR">#VAR1# Antworten</string>
   <string name="SYS_REPLY_TO">Antwort an</string>
   <string name="SYS_REQUEST_FAILED">Die Anfrage konnte nicht abgeschlossen werden. Bitte prüfen Sie Ihre Internetverbindung und versuchen Sie es erneut.</string>
+  <string name="SYS_REQUEST_TOO_LARGE">Die Upload-Anfrage überschreitet die vom Server zugelassene Gesamtgröße von #VAR1# MB.</string>
   <string name="SYS_REQUIRED_INPUT">Erforderliche Eingabe</string>
   <string name="SYS_RESET_PW_AREADY_LOGGED_IN">Sie sind bereits im System angemeldet. Das Anfordern eines neuen Passworts ist nicht notwendig.</string>
   <string name="SYS_RESIZE_IMAGE">Bildgröße ändern</string>
@@ -1934,7 +1933,7 @@
   <string name="SYS_SON">Sohn</string>
   <string name="SYS_SPOUSE">Ehepartner/-in</string>
   <string name="SYS_SSO">Single-Sign-On</string>
-  <string name="SYS_SSO_ACS_URL">ACS URL</string>
+  <string name="SYS_SSO_ACS_URL">URL des Assertion Consumer Service (ACS)</string>
   <string name="SYS_SSO_ACS_URL_DESC">URLs, an die der Service Provider die SAML-Antwort nach der Anmeldung erhält. Eine URL pro Zeile. Die erste ist die Standard-URL, an die geantwortet wird, wenn die Anfrage keine nennt; eine Anfrage kann jede der anderen nennen.</string>
   <string name="SYS_SSO_ACS_URL_INVALID">„#VAR1#“ ist keine gültige ACS-URL. Geben Sie eine http- oder https-Adresse ein.</string>
   <string name="SYS_SSO_ADVANCED_PROPERTIES">Erweiterte Einstellungen</string>
@@ -1956,24 +1955,24 @@
   <string name="SYS_SSO_CERT_COMMON_NAME">Allgemeiner Name</string>
   <string name="SYS_SSO_CERT_ORGANIZATION_UNIT">Organisationseinheit</string>
   <string name="SYS_SSO_CERT_STATE">Staat oder Bundesland</string>
-  <string name="SYS_SSO_CLIENTS_OIDC">OpenID Connect (OIDC) Clients</string>
-  <string name="SYS_SSO_CLIENTS_SAML">SAML 2.0 Clients</string>
+  <string name="SYS_SSO_CLIENTS_OIDC">OIDC-Clients</string>
+  <string name="SYS_SSO_CLIENTS_SAML">SAML-2.0-Clients</string>
   <string name="SYS_SSO_CLIENT_ADD_OIDC">Neuer OIDC Client</string>
   <string name="SYS_SSO_CLIENT_ADD_SAML">Neuer SAML 2.0 Client</string>
-  <string name="SYS_SSO_CLIENT_ADMIN">Single-Sign-On Client Administration (SAML 2.0, OIDC)</string>
+  <string name="SYS_SSO_CLIENT_ADMIN">Clients für Single Sign-on</string>
   <string name="SYS_SSO_CLIENT_ADMIN_DESC">Nutzen Sie Admidio als Anmeldeanbieter für andere Anwendungen, sodass eine Anmeldung mit dem Admidio-Konto auch dort möglich ist. Fügen Sie jede Anwendung als OIDC- oder SAML-Client hinzu und übertragen Sie anschließend die Admidio-Verbindungsdaten in die Anwendung.</string>
   <string name="SYS_SSO_CLIENT_DELETE">SSO Client löschen</string>
-  <string name="SYS_SSO_CLIENT_ID">Client ID</string>
+  <string name="SYS_SSO_CLIENT_ID">Client-ID</string>
   <string name="SYS_SSO_CLIENT_ID_DESC">Der eindeutige Bezeichner des Clients, der in der Regel vom Client bereitgestellt wird. In der Regel handelt es sich dabei entweder um eine eindeutige URL oder eine vom Client bereitgestellte, zufällig generierte Zeichenfolge. Es ist wichtig, dass der Wert hier genau mit dem Wert übereinstimmt, der in der Konfiguration des Clients verwendet wird, sonst funktioniert der Client nicht.</string>
   <string name="SYS_SSO_CLIENT_ID_EXISTS">Die Client ID #VAR1# wird bereits vom Client „#VAR2#“ verwendet. Bitte geben Sie eine andere Client ID ein.</string>
-  <string name="SYS_SSO_CLIENT_NAME">Client Name</string>
+  <string name="SYS_SSO_CLIENT_NAME">Client-Name</string>
   <string name="SYS_SSO_CLIENT_NAME_DESC">Der von Menschen lesbare Name des Clients. Dies ist ein rein beschreibendes Attribut und wird nicht zur Identifizierung von Kunden verwendet.</string>
-  <string name="SYS_SSO_CLIENT_OIDC">OIDC Client</string>
-  <string name="SYS_SSO_CLIENT_SAML">SAML 2.0 Client</string>
+  <string name="SYS_SSO_CLIENT_OIDC">OIDC-Client</string>
+  <string name="SYS_SSO_CLIENT_SAML">SAML-2.0-Client</string>
   <string name="SYS_SSO_CLIENT_SCOPES">Zulässige Bereiche</string>
   <string name="SYS_SSO_CLIENT_SCOPES_DESC">Scopes sind Gruppen von Informationen über den Benutzer, die vom Client angefordert werden können. Der OIDC-Standard definiert bestimmte vordefinierte (aber nicht erforderliche) Bereiche. Nur der Bereich „openid“ ist erforderlich und wird automatisch hinzugefügt. Wenn Sie weitere Bereiche auswählen, kann Admidio diese Profildaten mit dem Client teilen.</string>
   <string name="SYS_SSO_CLIENT_SCOPES_INVALID">Die ausgewählten OIDC-Berechtigungen sind ungültig: #VAR1#</string>
-  <string name="SYS_SSO_CLIENT_SECRET">Client Secret</string>
+  <string name="SYS_SSO_CLIENT_SECRET">Client-Geheimnis</string>
   <string name="SYS_SSO_CLIENT_SECRET_DESC">Die (secret) Passphrase zur Authentifizierung des Clients. In der Regel eine zufällige Zeichenfolge, die einmal ausgetauscht wird. Bei der Erstellung wird das Client-Geheimnis einmal angezeigt und sollte auf den Client kopiert werden. Danach wird es als Hash-Wert in der Datenbank gespeichert, so dass es unmöglich ist, es abzurufen. Man kann nur ein neues Client-Geheimnis generieren und dieses in die Konfiguration des Clients kopieren.</string>
   <string name="SYS_SSO_CLIENT_SECRET_HIDDEN">Wird nach dem Speichern nicht erneut angezeigt.</string>
   <string name="SYS_SSO_CLIENT_SECRET_RECREATE">Neu erstellen</string>
@@ -2056,7 +2055,7 @@
   <string name="SYS_SSO_OIDC_AUTHORIZATION_FAILED">Die Anmeldeanfrage der Anwendung konnte nicht verarbeitet werden: #VAR1#</string>
   <string name="SYS_SSO_OIDC_BACKCHANNEL_LOGOUT_URI">Back-Channel-Abmelde-URL</string>
   <string name="SYS_SSO_OIDC_BACKCHANNEL_LOGOUT_URI_DESC">Abmeldemeldung von Server zu Server mit signiertem Token. Optional.</string>
-  <string name="SYS_SSO_OIDC_CLAIM">OIDC claim</string>
+  <string name="SYS_SSO_OIDC_CLAIM">OIDC-Claim</string>
   <string name="SYS_SSO_OIDC_CLIENT_UNKNOWN">Die Anwendung, die Sie hierher geschickt hat, ist in Admidio nicht registriert (Client-ID #VAR1#). Eine Anmeldung ist nicht möglich. Bitte informieren Sie den Administrator der Anwendung.</string>
   <string name="SYS_SSO_OIDC_CONSENTS">OIDC-Zugriffszustimmungen</string>
   <string name="SYS_SSO_OIDC_CONSENT_DESC">#VAR1# möchte auf Ihr Admidio-Konto zugreifen.</string>
@@ -2234,7 +2233,7 @@
   <string name="SYS_SYSTEM_USER_MISSING">Der Systembenutzer dieser Installation wurde nicht gefunden, daher kann keine Organisation angelegt werden. Führen Sie das Datenbank-Update aus, um ihn zu reparieren.</string>
   <string name="SYS_TAB">Tabulator</string>
   <string name="SYS_TABLE">Tabelle</string>
-  <string name="SYS_TEMPLATE">Template</string>
+  <string name="SYS_TEMPLATE">Vorlage</string>
   <string name="SYS_TEMPLATE_DESC">Legen Sie die Vorlage fest, die bei der Erstellung der E-Card vorausgewählt wird. (Standard: Postkarte)</string>
   <string name="SYS_TEMPLATE_ERROR">Diese Seite kann wegen eines Fehlers in einer Vorlage nicht angezeigt werden.</string>
   <string name="SYS_TEMPLATE_FOLDER_OPEN">Template-Ordner konnte nicht geöffnet/gelesen werden.</string>
@@ -2313,7 +2312,6 @@
   <string name="SYS_USER_ID_NOT_FOUND">Zu der übergebenen ID wurde kein Konto gefunden!</string>
   <string name="SYS_USER_NO_EMAIL">Im Profil von #VAR1_BOLD# ist keine gültige E-Mail-Adresse hinterlegt.</string>
   <string name="SYS_USER_NO_MEMBERSHIP">Diese Person ist noch kein Mitglied der Organisation #VAR1#.</string>
-  <string name="SYS_USER_NO_MEMBERSHIP_LOGIN">Die gefundene Person ist noch kein Mitglied der Organisation #VAR1#, besitzt aber bereits Zugangsdaten. Möchten Sie die neuen Zugangsdaten sowie die entsprechenden Rollen dieser Person zuordnen?</string>
   <string name="SYS_USER_NO_MEMBERSHIP_NO_LOGIN">Die gefundene Person ist noch kein Mitglied der Organisation #VAR1# und hat auch noch keine Zugangsdaten. Möchten Sie die Zugangsdaten sowie die entsprechenden Rollen dieser Person zuordnen?</string>
   <string name="SYS_USER_RELATION">Beziehung</string>
   <string name="SYS_USER_RELATIONS">Beziehungen</string>

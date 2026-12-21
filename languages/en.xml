@@ -216,7 +216,6 @@
   <string name="SYS_ADMIDIO">Admidio</string>
   <string name="SYS_ADMIDIO_DOWNLOAD_PAGE">Go to the Admidio download page</string>
   <string name="SYS_ADMIDIO_HEADLINE_DESC">The headline is displayed in the navigation bar of Admidio. Here you can also enter the name of a translation string. (Default: SYS_ONLINE_MEMBERSHIP_ADMINISTRATION)</string>
-  <string name="SYS_ADMIDIO_SHORT_DESC">The online management system for associations, groups and organizations</string>
   <string name="SYS_ADMIDIO_VERSION">Admidio version</string>
   <string name="SYS_ADMINISTRATION">Administration</string>
   <string name="SYS_ADMINISTRATOR">Administrator</string>
@@ -622,7 +621,6 @@
   <string name="SYS_COUNT_INDIVIDUAL_RECIPIENT" description="Singular">#VAR1# individual recipient</string>
   <string name="SYS_COUNT_INDIVIDUAL_RECIPIENTS" description="Plural">#VAR1# individual recipients</string>
   <string name="SYS_CP1252">CP1252</string>
-  <string name="SYS_CREATE">Create</string>
   <string name="SYS_CREATED">Created</string>
   <string name="SYS_CREATED_AT">Created at</string>
   <string name="SYS_CREATED_AT_VAR">Created at #VAR1#</string>
@@ -1750,6 +1748,7 @@
   <string name="SYS_REQUESTER">Requested by</string>
   <string name="SYS_REQUEST_AGAIN">Request again</string>
   <string name="SYS_REQUEST_FAILED">The request could not be completed. Please check your internet connection and try again.</string>
+  <string name="SYS_REQUEST_TOO_LARGE">The total upload request exceeds the maximum size of #VAR1# MB allowed by the server.</string>
   <string name="SYS_REQUIRED_INPUT">Required input</string>
   <string name="SYS_RESERVATIONS">Reservations</string>
   <string name="SYS_RESERVATIONS_ENABLED">Enable reservation requests</string>
@@ -2368,7 +2367,6 @@
   <string name="SYS_USER_ID_NOT_FOUND">No user could be found with this ID!</string>
   <string name="SYS_USER_NO_EMAIL">The user #VAR1_BOLD# has no valid email address in their profile.</string>
   <string name="SYS_USER_NO_MEMBERSHIP">This user is not a member of organization #VAR1# yet.</string>
-  <string name="SYS_USER_NO_MEMBERSHIP_LOGIN">This person is not yet a member of the organization #VAR1#, but already has login credentials. Do you want to assign the new credentials and the corresponding roles to this person?</string>
   <string name="SYS_USER_NO_MEMBERSHIP_NO_LOGIN">This person is not yet a member of the organization #VAR1# and has no login credentials. Do you want to assign the credentials and the corresponding roles to this person?</string>
   <string name="SYS_USER_RELATION">Relationship</string>
   <string name="SYS_USER_RELATIONS">Relationships</string>

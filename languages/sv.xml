@@ -216,7 +216,6 @@
   <string name="SYS_ADMIDIO">Admidio</string>
   <string name="SYS_ADMIDIO_DOWNLOAD_PAGE">Gå till Admidio nedladdningssida</string>
   <string name="SYS_ADMIDIO_HEADLINE_DESC">Rubriken visas i navigeringsfältet i Admidio. Här kan du också ange namnet på en översättningssträng. (Standard: SYS_ONLINE_MEMBERSHIP_ADMINISTRATION)</string>
-  <string name="SYS_ADMIDIO_SHORT_DESC">Onlinehanteringssystemet för föreningar, grupper och organisationer</string>
   <string name="SYS_ADMIDIO_VERSION">Admidio-version</string>
   <string name="SYS_ADMINISTRATION">Administration</string>
   <string name="SYS_ADMINISTRATOR">Administratör</string>
@@ -238,7 +237,7 @@
   <string name="SYS_ALLOW_ADDITIONAL_GUESTS">Deltagare kan registrera anonyma gäster</string>
   <string name="SYS_ALLOW_ADDITIONAL_GUESTS_DESC">Deltagarna kan lägga till ytterligare platser i sin registrering. Dessa subtraheras sedan från det maximala antalet deltagare och de tillgängliga lediga platser minskas. Detta är t.ex. användbart om en deltagare vill ta med fler besökare och därmed har behov av fler lediga platser.</string>
   <string name="SYS_ALLOW_USER_COMMENTS">Tillåt kommentarer vid anmälan</string>
-  <string name="SYS_ALLOW_USER_COMMENTS_DESC">Deltagarna kan kommentera sitt deltagande. Kommentarerna kan ses via deltagarlistan</string>
+  <string name="SYS_ALLOW_USER_COMMENTS_DESC">Deltagarna kan lägga till kommentarer när de anmäler sig. Kommentarerna visas i deltagarlistan, såvida inte sekretessinställningen begränsar dem till de användare som hanterar evenemanget.</string>
   <string name="SYS_ALL_CONTACTS">Alla kontakter</string>
   <string name="SYS_ALL_DAY">Heltid</string>
   <string name="SYS_ALL_MEMBERS">Alla medlemmar</string>
@@ -462,7 +461,7 @@
   <string name="SYS_CORE_UPDATE_CANCELLED">Uppdateringen avbröts. Ingenting ändrades.</string>
   <string name="SYS_CORE_UPDATE_CHANNEL">Kanal</string>
   <string name="SYS_CORE_UPDATE_CHANNEL_BETA">Betaversion</string>
-  <string name="SYS_CORE_UPDATE_CHANNEL_BRANCH">Branch</string>
+  <string name="SYS_CORE_UPDATE_CHANNEL_BRANCH">Gren</string>
   <string name="SYS_CORE_UPDATE_CHANNEL_MASTER">Utvecklingsversion (master)</string>
   <string name="SYS_CORE_UPDATE_CHANNEL_PR">Pull request</string>
   <string name="SYS_CORE_UPDATE_CHANNEL_STABLE">Stabil version</string>
@@ -622,7 +621,6 @@
   <string name="SYS_COUNT_INDIVIDUAL_RECIPIENT">#VAR1# individuell mottagare</string>
   <string name="SYS_COUNT_INDIVIDUAL_RECIPIENTS">#VAR1# enskilda mottagare</string>
   <string name="SYS_CP1252">CP1252</string>
-  <string name="SYS_CREATE">Skapa</string>
   <string name="SYS_CREATED">Skapad</string>
   <string name="SYS_CREATED_AT">Skapad</string>
   <string name="SYS_CREATED_AT_VAR">Skapad den #VAR1#</string>
@@ -713,7 +711,7 @@
   <string name="SYS_DEFAULT_VALUE">Standardvärde</string>
   <string name="SYS_DEFAULT_VALUE_DESC">Du kan ange ett standardvärde för detta profilfält. Värde kommer att skrivas i fältet för en ny användare. För att göra detta anger du värdet som profilen ska ha i fältet.\n\nFör datatypen kryssruta kan du ange 1 för aktiverad och 0 för avaktiverad. För datatyperna rullgardinslistfält och radioknapp anger du numret på raden i värdelistan där det önskade värdet finns.</string>
   <string name="SYS_DEFAULT_VALUE_SELECT_OPTIONS_DESC">Välj standardvärdet för det här profilfältet när en ny användare skapas. Välj värdet på samma sätt som du gör i själva profilen.</string>
-  <string name="SYS_DEFAULT_VAR">Standard #VAR1#</string>
+  <string name="SYS_DEFAULT_VAR">Standardvärde #VAR1#</string>
   <string name="SYS_DEFAULT_VIEW">Förvald vy</string>
   <string name="SYS_DEFAULT_VIEW_DESC">Visningsläge av evenemang. I läge #VAR1_BOLD# visas all information om evenemanget i en ruta. I läge #VAR2_BOLD# visas endast det mest relevanta om evenemanget i en kompakt lista. (Standard: #VAR1#)</string>
   <string name="SYS_DEFAULT_VIEW_FORUM_DESC">Välj standardvy för forumet. I vyn #VAR1_BOLD# visas varje ämne på ett kort med en textförhandsvisning. I vyn #VAR2_BOLD# visas ämnena i en kompakt lista. (Standard: #VAR1#)</string>
@@ -1237,7 +1235,7 @@
   <string name="SYS_LOCATION_PROFILE_PICTURES_DESC">Ange var du vill lagra profilbilden (i databasen eller i mappen adm_my_files). När en ändring görs kopieras inte de aktuella bilderna till en ny plats. (standard: databas)</string>
   <string name="SYS_LOCKED">Låst</string>
   <string name="SYS_LOCK_ALBUM">Album</string>
-  <string name="SYS_LOCK_ALBUM_DESC">Låsta album kan inte ses av besökare eller medlemmar, du kan t.ex. låsa ett album så länge alla bilder laddas upp.</string>
+  <string name="SYS_LOCK_ALBUM_DESC">Låsta album kan inte ses av besökare eller medlemmar. Om du låser ett album låses även alla dess underalbum. Om du låser upp albumet låses alla underalbum upp, även de som var låsta separat. Det går inte att låsa upp ett enskilt underalbum i ett låst album.</string>
   <string name="SYS_LOG">Logg</string>
   <string name="SYS_LOGGED_AREAS">Loggade områden</string>
   <string name="SYS_LOGGED_AREAS_DESC">Välj de områden som ändringshistoriken ska registreras för. Varje ändring av ett objekt inom ett valt område loggas med gammalt och nytt värde, tidpunkt och användare. Områden för inaktiverade moduler visas inte. Om ett område avmarkeras tas inte befintliga loggposter bort; det kan göras på sidan för ändringshistorik. Ett område vars objekt bara loggas delvis visas i ett tredje, obestämt tillstånd och förblir oförändrat tills det slås på eller av.</string>
@@ -1540,6 +1538,7 @@
   <string name="SYS_PLUGIN_CRASHED_INFO">Tillägget förblir aktiverat, men läses inte in förrän du försöker igen. En ny version av tillägget eller av Admidio provas automatiskt.</string>
   <string name="SYS_PLUGIN_CRASHED_PAGE">Tillägget #VAR1# läses inte in eftersom det kraschade. Kontakta en administratör.</string>
   <string name="SYS_PLUGIN_CRASHED_RETRY">Försök igen</string>
+  <string name="SYS_PLUGIN_DATABASE_VERSION">Databasen har fortfarande version #VAR1#.</string>
   <string name="SYS_PLUGIN_DIRECTORY">Tilläggskatalog för Admidio</string>
   <string name="SYS_PLUGIN_DISABLE">Inaktivera tillägg</string>
   <string name="SYS_PLUGIN_DISABLED">Tillägget har inaktiverats.</string>
@@ -1609,6 +1608,7 @@
   <string name="SYS_PLUGIN_UNINSTALL_SCRIPT_FAILED">Rensningsskriptet för tillägget #VAR1_BOLD# misslyckades: #VAR2#\n\nInget har tagits bort ännu. Du kan ta bort tillägget utan dess rensningsskript. Dess data raderas då permanent, men det som skriptet skulle ha rensat upp – såsom filer eller konton i andra system – kan ligga kvar och tillägget kan inte längre rensa upp det.</string>
   <string name="SYS_PLUGIN_UPDATE">Uppdatera tillägg</string>
   <string name="SYS_PLUGIN_UPDATED_TO">Tillägget har uppdaterats till version #VAR1#.</string>
+  <string name="SYS_PLUGIN_UPDATE_INCOMPLETE">Den senaste uppdateringen slutfördes inte.</string>
   <string name="SYS_PLUGIN_UPDATE_REQUIRED">Tillägget #VAR1_BOLD# måste uppdateras innan det kan användas. #VAR2#Öppna tilläggshanteraren#VAR3#.</string>
   <string name="SYS_PLUGIN_UPDATE_REQUIRED_NO_ACCESS">Tillägget #VAR1_BOLD# måste uppdateras innan det kan användas. Kontakta en administratör.</string>
   <string name="SYS_PLUGIN_UPLOAD_FILE">Ladda upp tilläggsfil</string>
@@ -2000,7 +2000,7 @@
   <string name="SYS_SSO_CERTIFICATE_MISSING">Den valda nyckeln saknar certifikat.</string>
   <string name="SYS_SSO_CERTIFICATE_NOT_YET_VALID">Det valda certifikatet är inte giltigt ännu.</string>
   <string name="SYS_SSO_CERTIFICATE_SETTINGS">Certifikatinställningar</string>
-  <string name="SYS_SSO_CERT_COMMON_NAME">Common Name (CN)</string>
+  <string name="SYS_SSO_CERT_COMMON_NAME">Gemensamt namn (CN)</string>
   <string name="SYS_SSO_CERT_ORGANIZATION_UNIT">Organisationsenhet (OU)</string>
   <string name="SYS_SSO_CERT_STATE">Delstat eller län</string>
   <string name="SYS_SSO_CLIENTS_OIDC">OIDC-klienter</string>
@@ -2170,6 +2170,8 @@
   <string name="SYS_SSO_ROLESMAP_DESC">Välj vilka roller som ska skickas till klienten. Varje roll i Admidio kan kopplas till ett annat rollnamn hos klienten. Om målnamnet lämnas tomt används rollnamnet från Admidio.</string>
   <string name="SYS_SSO_ROLES_ALLOTHER">Inkludera alla övriga roller med oförändrat rollnamn från Admidio</string>
   <string name="SYS_SSO_ROLES_DESC">Endast användare med någon av de valda rollerna får logga in på den här klienten via enkel inloggning. Om inga roller väljs får alla giltiga användare i Admidio logga in.</string>
+  <string name="SYS_SSO_ROLES_UNAVAILABLE">#VAR1# sparade rolltilldelningar gäller roller som den här klienten inte får använda, till exempel roller i en annan organisation. De skickas inte längre till klienten och ger inte längre åtkomst. De tas bort när du sparar. Om ingen åtkomstroll återstår kan alla giltiga Admidio-användare logga in på klienten.</string>
+  <string name="SYS_SSO_ROLE_NOT_AVAILABLE">En av de valda rollerna får inte användas av den här klienten. Du kan bara välja roller från klientens organisation och från närstående organisationer som delar sina roller.</string>
   <string name="SYS_SSO_RSA_KEY_REQUIRED">Den här inställningen kräver en RSA-nyckel.</string>
   <string name="SYS_SSO_SAML">Enkel inloggning med SAML 2.0</string>
   <string name="SYS_SSO_SAML_ALLOWED_CLOCK_SKEW">Tillåten tidsavvikelse</string>
@@ -2215,6 +2217,8 @@
   <string name="SYS_SSO_SAML_WANT_REQUESTS_SIGNED">Kräv signerade autentiseringsbegäranden om klienten stöder det</string>
   <string name="SYS_SSO_SAML_WANT_REQUESTS_SIGNED_DESC">Om en klient stöder signering och ett certifikat anges i klientkonfigurationen måste alla begäranden vara signerade. Klienter utan certifikat påverkas inte och behöver inte signera.</string>
   <string name="SYS_SSO_SELECTED_KEY_INVALID">Tidigare vald nyckel – inte längre användbar</string>
+  <string name="SYS_SSO_SHARE_ROLES">Dela roller med närstående organisationer</string>
+  <string name="SYS_SSO_SHARE_ROLES_DESC">Låter klienter för enkel inloggning i den överordnade organisationen och underorganisationerna använda den här organisationens roller. Deras administratörer kan då se rollernas namn, skicka rollerna till sina klienter och begränsa åtkomsten till klienterna till dessa roller. Aktivera bara detta om du litar på administratörerna i dessa organisationer.</string>
   <string name="SYS_SSO_SIGNING_KEY">Nyckel för signaturer</string>
   <string name="SYS_SSO_SIGN_ASSERTIONS">Signera även SAML-svar</string>
   <string name="SYS_SSO_SLO_URL">Slutpunkt för enkel utloggning (valfritt)</string>
@@ -2361,7 +2365,6 @@
   <string name="SYS_USER_ID_NOT_FOUND">Ingen användare kunde hittas med detta ID!</string>
   <string name="SYS_USER_NO_EMAIL">Användare #VAR1_BOLD# har ingen giltig e-postadress i personlig information!</string>
   <string name="SYS_USER_NO_MEMBERSHIP">Den här användaren är inte medlem i organisationen #VAR1# än.</string>
-  <string name="SYS_USER_NO_MEMBERSHIP_LOGIN">Personen är inte medlem i organisationen #VAR1# men har redan inloggningsinformation tilldelad. Vill du tilldela nya användaruppgifter och motsvarande roller till personen?</string>
   <string name="SYS_USER_NO_MEMBERSHIP_NO_LOGIN">Användaren är inte medlem i organisationen #VAR1# och har ingen inloggningsinformation registrerad. Vill du tilldela användaruppgifter och motsvarande roller till personen?</string>
   <string name="SYS_USER_RELATION">Relation</string>
   <string name="SYS_USER_RELATIONS">Relationer</string>
@@ -2384,6 +2387,7 @@
   <string name="SYS_VENUE">Plats</string>
   <string name="SYS_VENUE_LINK">Med tillräcklig information (stad, gata, koordinater) om platsen anges kan en länk eller vägbeskrivning skapas via Google Maps. </string>
   <string name="SYS_VERSION">Version</string>
+  <string name="SYS_VERSION_AVAILABLE">Version #VAR1# är tillgänglig.</string>
   <string name="SYS_VERSION_TO_OLD">Din nuvarande databasversion är #VAR1#. Tyvärr är det inte möjligt att uppdatera till #VAR2# med denna version.\n\nInstallera först Admidio 4.1 och sedan kan du uppdatera till Admidio #VAR2#.</string>
   <string name="SYS_VERY_LARGE">Mycket stor</string>
   <string name="SYS_VIDEO_URL">YouTube- eller Vimeo-URL</string>
