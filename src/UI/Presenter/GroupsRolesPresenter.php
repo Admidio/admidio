@@ -852,7 +852,7 @@ class GroupsRolesPresenter extends PagePresenter
                 'menu_item_groups_roles_maintain_categories',
                 $gL10n->get('SYS_EDIT_CATEGORIES'),
                 SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/categories.php', array('type' => 'ROL')),
-                'bi-hdd-stack-fill'
+                'bi-tags-fill'
             );
         }
 

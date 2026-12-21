@@ -186,7 +186,7 @@ class EventListPresenter extends PagePresenter
 
                 if ($gCurrentUser->isAdministratorEvents()) {
                     // if no calendar select box is shown, then show a link to edit calendars
-                    $page->addPageFunctionsMenuItem('menu_item_event_categories', $gL10n->get('SYS_EDIT_CALENDARS'), SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/categories.php', array('type' => 'EVT')), 'bi-hdd-stack-fill');
+                    $page->addPageFunctionsMenuItem('menu_item_event_categories', $gL10n->get('SYS_EDIT_CALENDARS'), SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/categories.php', array('type' => 'EVT')), 'bi-calendar-week-fill');
                 }
 
                 // create a filter menu with elements for calendar and start/end date

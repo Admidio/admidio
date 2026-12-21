@@ -470,7 +470,7 @@ class ProfileFieldsPresenter extends PagePresenter
             'menu_item_maintain_category',
             $gL10n->get('SYS_EDIT_CATEGORIES'),
             SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/categories.php', array('type' => 'USF')),
-            'bi-hdd-stack-fill'
+            'bi-tags-fill'
         );
 
         ChangelogService::displayHistoryButton($this, 'profilefields', 'user_fields,user_field_select_options');
