@@ -43,6 +43,29 @@ final class PluginInstaller
     }
 
     /**
+     * Check whether the current organization may manage plugins for the whole installation.
+     * @return bool Whether the organization has no parent.
+     * @throws Exception
+     */
+    public static function canManageInstallation(): bool
+    {
+        global $gCurrentOrganization;
+
+        return isset($gCurrentOrganization) && !$gCurrentOrganization->isChildOrganization();
+    }
+
+    /**
+     * Require an organization without a parent for installation-wide plugin management.
+     * @throws Exception
+     */
+    public static function requireInstallationManagement(): void
+    {
+        if (!self::canManageInstallation()) {
+            throw new Exception('SYS_NO_RIGHTS');
+        }
+    }
+
+    /**
      * Install a plugin: run its installation SQL, create its component record, give its preferences
      * a row in every organization and add its menu entry.
      *
@@ -434,7 +457,8 @@ final class PluginInstaller
      * Whether a plugin has a component record and preference rows is not a state an administrator
      * has any reason to think about: to them a plugin on disk is available and one they switched on
      * is enabled. So the first organization that enables a plugin is what installs it, and every
-     * organization after that only flips its own preference.
+     * organization after that only flips its own preference. An organization without a parent
+     * is required in both cases.
      *
      * A plugin that was not enabled in the current organization before gets the action
      * **plugin_enabled**, see announceStateChange(), for what it has to prepare per organization.
@@ -445,6 +469,8 @@ final class PluginInstaller
     public static function enable(Plugin $plugin): void
     {
         global $gSettingsManager, $gCurrentSession;
+
+        self::requireInstallationManagement();
 
         $wasEnabled = PluginRegistry::isEnabled($plugin->id);
 
@@ -482,8 +508,8 @@ final class PluginInstaller
     }
 
     /**
-     * Disable a plugin for the current organization. It keeps its files, its data and every setting
-     * it has; only the decision whether it is loaded changes.
+     * Disable a plugin for the current organization, which must have no parent. The plugin keeps
+     * its files, data and settings; only the decision whether it is loaded changes.
      *
      * A plugin that was enabled in the current organization before gets the action
      * **plugin_disabled**, see announceStateChange(), for what it set up per organization and wants
@@ -495,6 +521,8 @@ final class PluginInstaller
     public static function disable(Plugin $plugin): void
     {
         global $gSettingsManager, $gCurrentSession;
+
+        self::requireInstallationManagement();
 
         if (!PluginRegistry::isInstalled($plugin->id)) {
             throw new Exception('SYS_PLUGIN_NOT_INSTALLED', array($plugin->id));

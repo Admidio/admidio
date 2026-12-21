@@ -67,36 +67,34 @@ class PluginsPresenter extends PagePresenter
         $this->setHeadline($gL10n->get('SYS_PLUGIN_MANAGER'));
         $this->setContentFullWidth();
 
-        // Adding a plugin is a different question from managing the ones that are here: from the
-        // plugin directory, or from a file the administrator already has. Each has a page of its own.
-        $this->addPageFunctionsMenuItem(
-            'plugin_add',
-            $gL10n->get('SYS_PLUGIN_ADD_FROM_DIRECTORY'),
-            SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/plugins.php', array('mode' => 'add')),
-            'bi-box-seam'
-        );
-        $this->addPageFunctionsMenuItem(
-            'plugin_upload',
-            $gL10n->get('SYS_PLUGIN_UPLOAD_FILE'),
-            SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/plugins.php', array('mode' => 'upload_form')),
-            'bi-upload'
-        );
+        if (PluginInstaller::canManageInstallation()) {
+            $this->addPageFunctionsMenuItem(
+                'plugin_add',
+                $gL10n->get('SYS_PLUGIN_ADD_FROM_DIRECTORY'),
+                SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/plugins.php', array('mode' => 'add')),
+                'bi-box-seam'
+            );
+            $this->addPageFunctionsMenuItem(
+                'plugin_upload',
+                $gL10n->get('SYS_PLUGIN_UPLOAD_FILE'),
+                SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/plugins.php', array('mode' => 'upload_form')),
+                'bi-upload'
+            );
+
+            $this->addActionJavascript();
+        }
+
+        // Settings dialogs are loaded later, so their Select2 assets need to be on the page already.
+        $this->addCssFile(ADMIDIO_URL . FOLDER_LIBS . '/select2/css/select2.css');
+        $this->addCssFile(ADMIDIO_URL . FOLDER_LIBS . '/select2-bootstrap-theme/select2-bootstrap-5-theme.css');
+        $this->addJavascriptFile(ADMIDIO_URL . FOLDER_LIBS . '/select2/js/select2.js');
+        $this->addJavascriptFile(ADMIDIO_URL . FOLDER_LIBS . '/select2/js/i18n/' . $gL10n->getLanguageLibs() . '.js');
 
         $this->addJavascript('
             $(document).on("click", ".admidio-open-close-caret", function() {
                 showHideBlock($(this));
             });
         ', true);
-
-        $this->addActionJavascript();
-
-        // The settings of a plugin open in a dialog that is loaded later, when there is no page any
-        // more to add files to. A panel with a multiselect (roles, languages, ...) needs Select2, so
-        // it is loaded here, as the preferences page does for its panels.
-        $this->addCssFile(ADMIDIO_URL . FOLDER_LIBS . '/select2/css/select2.css');
-        $this->addCssFile(ADMIDIO_URL . FOLDER_LIBS . '/select2-bootstrap-theme/select2-bootstrap-5-theme.css');
-        $this->addJavascriptFile(ADMIDIO_URL . FOLDER_LIBS . '/select2/js/select2.js');
-        $this->addJavascriptFile(ADMIDIO_URL . FOLDER_LIBS . '/select2/js/i18n/' . $gL10n->getLanguageLibs() . '.js');
 
         $this->pageContent .= $this->createListContent();
     }
@@ -116,6 +114,7 @@ class PluginsPresenter extends PagePresenter
         $this->smarty->assign('list', $this->getGroups());
         $this->smarty->assign('failures', PluginLoader::getFailures());
         $this->smarty->assign('crashedPlugins', self::getCrashNotices());
+        $this->smarty->assign('canManageInstallation', PluginInstaller::canManageInstallation());
         $this->smarty->assign('l10n', $gL10n);
 
         try {
@@ -128,7 +127,8 @@ class PluginsPresenter extends PagePresenter
     /**
      * What the administrators are told about the plugins that are kept out after a crash: one notice
      * per crashed plugin, with the plugins that are kept out because they require it, and the
-     * address that tries it again. Template: sys-template-parts/plugins.crashed.tpl.
+     * address that tries it again for administrators of an organization without a parent.
+     * Template: sys-template-parts/plugins.crashed.tpl.
      *
      * The plugin administration and the overview show it. Nobody but an administrator can do
      * anything about a crash, so everybody else gets nothing.
@@ -149,6 +149,7 @@ class PluginsPresenter extends PagePresenter
         }
 
         $excluded = PluginRegistry::getExcluded();
+        $canRetry = PluginInstaller::canManageInstallation();
         $notices = array();
 
         foreach ($crashes as $id => $crash) {
@@ -171,11 +172,11 @@ class PluginsPresenter extends PagePresenter
                 'location' => SecurityUtils::encodeHTML($crash['file'] . ($crash['line'] > 0 ? ':' . $crash['line'] : '')),
                 'time' => $time === false ? SecurityUtils::encodeHTML($crash['time'])
                     : $time->format($gSettingsManager->getString('system_date') . ' ' . $gSettingsManager->getString('system_time')),
-                'retryUrl' => SecurityUtils::encodeUrl(
+                'retryUrl' => $canRetry ? SecurityUtils::encodeUrl(
                     ADMIDIO_URL . FOLDER_MODULES . '/plugins.php',
                     array('mode' => 'retry', 'plugin' => $id)
-                ),
-                'csrfToken' => $gCurrentSession->getCsrfToken()
+                ) : '',
+                'csrfToken' => $canRetry ? $gCurrentSession->getCsrfToken() : ''
             );
         }
 
@@ -853,6 +854,7 @@ class PluginsPresenter extends PagePresenter
     private function getEntry(string $id, ?Plugin $plugin, string $state): array
     {
         $homepage = $plugin?->homepage ?? '';
+        $canManageInstallation = PluginInstaller::canManageInstallation();
 
         /*
          * The name and the description of a plugin are usually keys of the plugin's own language
@@ -879,15 +881,15 @@ class PluginsPresenter extends PagePresenter
             'prereleaseLabel' => $this->getPrereleaseLabel($plugin?->prerelease ?? ''),
             'versionState' => $versionState,
             'versionHint' => $this->getVersionHint($id, $versionState),
-            'toggle' => $this->getStateToggle($id, $plugin, $state),
+            'toggle' => $this->getStateToggle($id, $plugin, $canManageInstallation),
             'diagnostics' => $this->getDiagnostics($plugin, $state),
             'notes' => $this->getNotes($plugin),
-            'actions' => $this->getActions($id, $plugin, $state)
+            'actions' => $this->getActions($id, $plugin, $state, $canManageInstallation)
         );
     }
 
     /**
-     * The switch of the state column, which shows whether the plugin is enabled and flips it.
+     * The switch of the state column, which shows whether the plugin is enabled.
      *
      * It shows the state the plugin is in, not the operation a click performs, so that the column
      * can be read at a glance like a row of switches.
@@ -898,19 +900,14 @@ class PluginsPresenter extends PagePresenter
      * switch uses: see toggleScript().
      * @param string $id ID of the plugin.
      * @param Plugin|null $plugin The plugin, or **null** for an orphan whose files are gone.
-     * @param string $state One of the PluginRegistry STATE_* constants.
+     * @param bool $canManageInstallation Whether the switch can change the activation state.
      * @return array<string,string>|null **null** for a plugin that cannot be enabled at all.
      * @throws Exception
      */
-    private function getStateToggle(string $id, ?Plugin $plugin, string $state): ?array
+    private function getStateToggle(string $id, ?Plugin $plugin, bool $canManageInstallation): ?array
     {
         global $gL10n;
 
-        /*
-         * An orphan has no files left to load and a broken plugin cannot be loaded, so neither has
-         * a switch. Everything else has one, whether or not it has been prepared in the database:
-         * switching on a plugin that is only on disk is what prepares it.
-         */
         if ($plugin === null || !$plugin->isValid()) {
             return null;
         }
@@ -923,7 +920,7 @@ class PluginsPresenter extends PagePresenter
             'label' => $gL10n->get($enabled ? 'SYS_ENABLED' : 'SYS_DISABLED'),
             'tooltip' => $gL10n->get($enabled ? 'SYS_PLUGIN_DISABLE' : 'SYS_PLUGIN_ENABLE'),
             'prereleaseConfirmation' => !$enabled && $plugin->prerelease !== '' ? '1' : '0',
-            'dataHref' => $this->toggleScript($id, $enabled, $plugin->wantsMenuEntry())
+            'dataHref' => $canManageInstallation ? $this->toggleScript($id, $enabled, $plugin->wantsMenuEntry()) : ''
         );
     }
 
@@ -1126,14 +1123,15 @@ class PluginsPresenter extends PagePresenter
     }
 
     /**
-     * The operations a plugin allows in its current state.
+     * The actions available for a plugin in its current state and organization.
      * @param string $id ID of the plugin.
      * @param Plugin|null $plugin The plugin, or **null** for an orphan whose files are gone.
      * @param string $state One of the PluginRegistry STATE_* constants.
+     * @param bool $canManageInstallation Whether installation-wide management is available in this organization.
      * @return array<int,array<string,string>>
      * @throws Exception
      */
-    private function getActions(string $id, ?Plugin $plugin, string $state): array
+    private function getActions(string $id, ?Plugin $plugin, string $state, bool $canManageInstallation): array
     {
         global $gL10n;
 
@@ -1152,6 +1150,10 @@ class PluginsPresenter extends PagePresenter
                 'icon' => 'bi bi-gear',
                 'tooltip' => $gL10n->get('SYS_PLUGIN_PREFERENCES')
             );
+        }
+
+        if (!$canManageInstallation) {
+            return $actions;
         }
 
         /*

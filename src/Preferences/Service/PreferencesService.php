@@ -7,6 +7,8 @@ use Admidio\Infrastructure\Backups;
 use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\InstallationSettings;
 use Admidio\Infrastructure\Htaccess;
+use Admidio\Infrastructure\Plugins\PluginInstaller;
+use Admidio\Infrastructure\Plugins\PluginRegistry;
 use Admidio\Infrastructure\Utils\FileSystemUtils;
 use Admidio\Infrastructure\Utils\SecurityUtils;
 use Admidio\Infrastructure\Utils\StringUtils;
@@ -712,12 +714,6 @@ class PreferencesService
     }
 
     /**
-     * Persist already-normalized core preferences and apply side effects shared by web and CLI.
-     *
-     * @param array<string,string> $normalized
-     * @throws Exception
-     */
-    /**
      * Write the registry default of the named preferences into every organization.
      *
      * A preference exists for an organization as soon as it has a row, and it gets that row here.
@@ -817,9 +813,27 @@ class PreferencesService
         }
     }
 
+    /**
+     * Persist validated preferences and apply side effects shared by web and CLI.
+     * @param array<string,string> $normalized Preference names and their validated values.
+     * @throws Exception
+     */
     private function persistCorePreferences(array $normalized): void
     {
         global $gDb, $gL10n, $gSettingsManager;
+
+        foreach ($normalized as $name => $value) {
+            if (str_starts_with($name, 'plugin_') && str_ends_with($name, '_enabled')
+                && PluginRegistry::getOwnerOfSetting($name)?->getEnabledSettingName() === $name
+                && !PluginInstaller::canManageInstallation()) {
+                if (!$gSettingsManager->has($name, true) || $gSettingsManager->getBool($name) !== ($value === '1')) {
+                    throw new Exception('SYS_NO_RIGHTS');
+                }
+
+                // Allow a configuration round trip without writing the activation flag.
+                unset($normalized[$name]);
+            }
+        }
 
         if (count($normalized) === 0) {
             return;

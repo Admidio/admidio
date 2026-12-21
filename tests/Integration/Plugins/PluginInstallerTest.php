@@ -28,11 +28,13 @@ use Admidio\Infrastructure\Plugins\PluginStore;
 use Admidio\Infrastructure\Plugins\PluginUninstallScriptException;
 use Admidio\Infrastructure\Utils\FileSystemUtils;
 use Admidio\Menu\Entity\MenuEntry;
+use Admidio\Organizations\Entity\Organization;
 use Admidio\Preferences\Service\PreferenceDefinitions;
 use Admidio\Preferences\Service\PreferencesService;
 use Admidio\Session\Entity\Session;
 use Admidio\Tests\Support\AdmidioTestFixture;
 use Admidio\Tests\Support\FilesystemTestCase;
+use Admidio\Tests\Support\PermissionContext;
 use Admidio\UI\Presenter\PluginsPresenter;
 use FilesystemIterator;
 use RecursiveDirectoryIterator;
@@ -44,6 +46,8 @@ use ZipArchive;
 
 class PluginInstallerTest extends FilesystemTestCase
 {
+    use PermissionContext;
+
     /**
      * The fixture plugin, and the version its manifest declares.
      */
@@ -276,6 +280,74 @@ class PluginInstallerTest extends FilesystemTestCase
         $this->assertSame(self::EXTENSIONS_NODE_ID, (int)$entry['men_men_id_parent']);
         $this->assertSame((int)$component['com_id'], (int)$entry['men_com_id']);
         $this->assertSame('Hello', $entry['men_name']);
+    }
+
+    /**
+     * Verify that child organizations cannot change a plugin's installation or activation state.
+     * @dataProvider childOrganizationPluginStates
+     * @param bool $installed Whether the parent has installed the plugin.
+     * @param bool $enabled Whether the plugin is already enabled in the child organization.
+     */
+    public function testChildOrganizationCannotChangePluginState(bool $installed, bool $enabled): void
+    {
+        global $gCurrentOrgId;
+
+        $parentId = (int)$gCurrentOrgId;
+        $childId = $this->getFixture()->createAndSaveOrganization('Plugin Test Child', 'PLGCHILD')['org_id'];
+        $child = new Organization($this->getDatabase(), $childId);
+        $child->setValue('org_org_id_parent', $parentId);
+        $child->save();
+        $actor = $this->loadUserInOrganization(0, $childId);
+        $plugin = $this->plugin();
+
+        if ($installed) {
+            PluginInstaller::enable($plugin);
+            $this->settingsOf($childId)->set($plugin->getEnabledSettingName(), $enabled ? '1' : '0');
+        }
+
+        $this->withCurrentUser($actor, $childId, false, function () use ($plugin, $installed, $enabled): void {
+            try {
+                if ($enabled) {
+                    PluginInstaller::disable($plugin);
+                } else {
+                    PluginInstaller::enable($plugin);
+                }
+                $this->fail('Changing plugin state in a child organization must be denied.');
+            } catch (Exception $exception) {
+                $this->assertSame('SYS_NO_RIGHTS', $exception->getTranslationId());
+            }
+
+            if ($installed) {
+                $preferences = new PreferencesService();
+                $name = $plugin->getEnabledSettingName();
+                $current = $enabled ? '1' : '0';
+                $this->assertSame($current, $preferences->setEditablePreference($name, $current));
+                try {
+                    $preferences->setEditablePreference($name, $enabled ? '0' : '1');
+                    $this->fail('Changing plugin activation through preferences must also be denied.');
+                } catch (Exception $exception) {
+                    $this->assertSame('SYS_NO_RIGHTS', $exception->getTranslationId());
+                }
+            }
+
+            $this->assertSame($installed, PluginRegistry::isInstalled($plugin->id));
+            $this->assertSame($enabled, PluginRegistry::isEnabled($plugin->id));
+        });
+
+        $this->assertSame($installed, PluginRegistry::isEnabled($plugin->id));
+    }
+
+    /**
+     * Supply the plugin states in which a child organization might try to change activation.
+     * @return array<string,array{bool,bool}> Installed and enabled flags for each scenario.
+     */
+    public static function childOrganizationPluginStates(): array
+    {
+        return array(
+            'install on first activation' => array(false, false),
+            'enable an installed plugin' => array(true, false),
+            'disable an enabled plugin' => array(true, true)
+        );
     }
 
     /**

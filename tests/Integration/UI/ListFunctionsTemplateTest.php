@@ -12,6 +12,9 @@ class ListFunctionsTemplateTest extends TestCase
     private Smarty $smarty;
     private string $compileDirectory;
 
+    /**
+     * Configure Smarty and the default plugin management permissions for template tests.
+     */
     protected function setUp(): void
     {
         $this->compileDirectory = sys_get_temp_dir() . '/admidio-list-actions-' . bin2hex(random_bytes(8));
@@ -20,6 +23,8 @@ class ListFunctionsTemplateTest extends TestCase
         $this->smarty->setCompileDir($this->compileDirectory);
         $this->smarty->registerPlugin('function', 'array_key_exists', 'Admidio\Infrastructure\Plugins\Smarty::arrayKeyExists');
         $this->smarty->registerPlugin('function', 'list_actions', 'Admidio\UI\Component\ListActions::smartyFunction');
+        $this->smarty->assign('canManageInstallation', true);
+        $this->smarty->assign('crashedPlugins', array());
         $this->smarty->assign('l10n', new class {
             public function get(string $key): string
             {
@@ -243,6 +248,42 @@ class ListFunctionsTemplateTest extends TestCase
         self::assertCount(2, $xpath->query('//small[normalize-space()="Version 1.3.0 is available."]'));
         self::assertCount(2, $xpath->query('//i[contains(@class, "bi-exclamation-triangle-fill")]'));
         self::assertCount(0, $xpath->query('//i[contains(@class, "bi-check-circle-fill")]'));
+    }
+
+    /**
+     * Verify that child organizations see disabled plugin switches and can open settings on desktop and mobile.
+     */
+    public function testPluginsOnlyOfferSettingsInChildOrganizations(): void
+    {
+        $entry = array(
+            'id' => 'example', 'name' => 'Example', 'icon' => '', 'description' => '',
+            'author' => '', 'url' => '', 'version' => '1.0', 'prereleaseLabel' => '',
+            'versionState' => 'current', 'versionHint' => '', 'notes' => array(), 'diagnostics' => array(),
+            'toggle' => array('label' => 'SYS_DISABLED', 'icon' => 'bi bi-toggle-off'),
+            'actions' => array()
+        );
+        $enabledEntry = array_replace($entry, array(
+            'id' => 'enabled_example',
+            'toggle' => array('label' => 'SYS_ENABLED', 'icon' => 'bi bi-toggle-on'),
+            'actions' => array(array(
+                'id' => 'settings', 'popup' => true, 'dataHref' => '/settings',
+                'icon' => 'bi bi-gear', 'tooltip' => 'SYS_PLUGIN_PREFERENCES'
+            ))
+        ));
+        $this->smarty->assign('canManageInstallation', false);
+        $this->smarty->assign('failures', array());
+        $this->smarty->assign('list', array(array('id' => 'group', 'name' => 'Group', 'entries' => array($entry, $enabledEntry))));
+        $html = $this->smarty->fetch('modules/plugins.list.tpl');
+        $document = new DOMDocument();
+        $document->loadHTML($html);
+        $xpath = new DOMXPath($document);
+
+        self::assertStringContainsString('SYS_PLUGINS_ARE_MANAGED_BY_THE_PARENT_ORGANIZATION', $html);
+        self::assertCount(2, $xpath->query('//button[@disabled and @aria-label="SYS_DISABLED"]/i[contains(@class, "bi-toggle-off")]'));
+        self::assertCount(2, $xpath->query('//button[@disabled and @aria-label="SYS_ENABLED"]/i[contains(@class, "bi-toggle-on")]'));
+        self::assertCount(1, $xpath->query('//tr[@id="adm_plugin_entry_enabled_example"]//a[@data-action-id="settings" and @data-href="/settings"]'));
+        self::assertCount(1, $xpath->query('//div[@id="adm_plugin_card_entry_enabled_example"]//a[@data-action-id="settings" and @data-href="/settings"]'));
+        self::assertCount(0, $xpath->query('//a[@onclick or @data-bs-toggle="dropdown" or (@data-href and not(@data-action-id="settings"))]'));
     }
 
     /** @return array<string,array{0: string, 1: string}> */

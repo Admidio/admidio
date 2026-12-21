@@ -2,6 +2,9 @@
    it after an AJAX enable/disable without reloading the page. A plugin with a menu entry reloads
    the page outright instead, since the menu is not part of this fragment. *}
 <div id="adm_plugins_list">
+{if !$canManageInstallation}
+    <div class="alert alert-info">{$l10n->get('SYS_PLUGINS_ARE_MANAGED_BY_THE_PARENT_ORGANIZATION')}</div>
+{/if}
 {* The plugins that threw while they were loaded. Without this they would merely be absent. *}
 {if count($failures) > 0}
     <div class="alert alert-danger" id="adm_plugins_failures">
@@ -41,15 +44,20 @@
                 <tbody id="adm_plugin_entries_{$pluginNode.id}">
                     {foreach $pluginNode.entries as $pluginEntry}
                         <tr id="adm_plugin_entry_{$pluginEntry.id}" data-uuid="{$pluginEntry.id}">
-                            {* The switch shows the state the plugin is in and flips it when clicked. *}
+                            {* The switch displays the current state in every organization. *}
                             <td class="text-center">
-                                {if $pluginEntry.toggle}
+                                {if $pluginEntry.toggle && $canManageInstallation}
                                     <a class="admidio-icon-link {$pluginEntry.toggle.class}" href="javascript:void(0);"
                                        onclick="{$pluginEntry.toggle.dataHref|escape:'html'}"
                                        data-prerelease-confirmation="{$pluginEntry.toggle.prereleaseConfirmation|escape:'html'}"
                                        data-bs-toggle="tooltip" title="{$pluginEntry.toggle.tooltip|escape:'html'}"
                                        aria-label="{$pluginEntry.toggle.tooltip|escape:'html'}">
                                         <i class="{$pluginEntry.toggle.icon} fs-5"></i></a>
+                                {elseif $pluginEntry.toggle}
+                                    <button type="button" class="btn p-0 border-0 text-body-secondary" disabled
+                                            aria-label="{$pluginEntry.toggle.label|escape:'html'}">
+                                        <i class="{$pluginEntry.toggle.icon} fs-5" aria-hidden="true"></i>
+                                    </button>
                                 {/if}
                             </td>
                             <td style="white-space: nowrap;">
@@ -72,7 +80,11 @@
                                 {include 'modules/plugins.version.tpl' data=$pluginEntry}
                             </td>
                             <td class="text-end">
-                                {include 'sys-template-parts/list.functions.tpl' listId='plugins' data=$pluginEntry}
+                                {if $canManageInstallation}
+                                    {include 'sys-template-parts/list.functions.tpl' listId='plugins' data=$pluginEntry}
+                                {elseif $pluginEntry.actions}
+                                    {include 'sys-template-parts/list.action.tpl' actionItem=$pluginEntry.actions[0] actionClass='admidio-icon-link'}
+                                {/if}
                             </td>
                         </tr>
                     {/foreach}
@@ -97,18 +109,29 @@
                 {foreach $pluginNode.entries as $pluginEntry}
                     <div class="card admidio-accordion-field-group" id="adm_plugin_card_entry_{$pluginEntry.id}" data-uuid="{$pluginEntry.id}">
                         <div class="card-header">
-                            {if $pluginEntry.toggle}
+                            {if $pluginEntry.toggle && $canManageInstallation}
                                 <a class="admidio-icon-link {$pluginEntry.toggle.class}" href="javascript:void(0);"
                                    onclick="{$pluginEntry.toggle.dataHref|escape:'html'}"
                                    data-prerelease-confirmation="{$pluginEntry.toggle.prereleaseConfirmation|escape:'html'}"
                                    data-bs-toggle="tooltip" title="{$pluginEntry.toggle.tooltip|escape:'html'}"
                                    aria-label="{$pluginEntry.toggle.tooltip|escape:'html'}">
                                     <i class="{$pluginEntry.toggle.icon}"></i></a>
+                            {elseif $pluginEntry.toggle}
+                                <button type="button" class="btn p-0 border-0 text-body-secondary" disabled
+                                        aria-label="{$pluginEntry.toggle.label|escape:'html'}">
+                                    <i class="{$pluginEntry.toggle.icon}" aria-hidden="true"></i>
+                                </button>
                             {/if}
                             {if $pluginEntry.icon neq ''}<i class="bi {$pluginEntry.icon}"></i>{/if} {$pluginEntry.name}
-                            <div class="float-end">
-                                {include 'sys-template-parts/list.functions.tpl' listId='plugins' listRow=$pluginEntry cardActions=true data=['uuid' => "mobile_{$pluginEntry.id}", 'actions' => $pluginEntry.actions]}
-                            </div>
+                            {if $canManageInstallation}
+                                <div class="float-end">
+                                    {include 'sys-template-parts/list.functions.tpl' listId='plugins' listRow=$pluginEntry cardActions=true data=['uuid' => "mobile_{$pluginEntry.id}", 'actions' => $pluginEntry.actions]}
+                                </div>
+                            {elseif $pluginEntry.actions}
+                                <div class="float-end">
+                                    {include 'sys-template-parts/list.action.tpl' actionItem=$pluginEntry.actions[0] actionClass='admidio-icon-link'}
+                                </div>
+                            {/if}
                         </div>
                         <div class="card-body">
                             <div id="adm_plugin_card_entry_{$pluginEntry.id}_description">

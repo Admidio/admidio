@@ -9112,8 +9112,16 @@ final class CoreTasks
         return 0;
     }
 
+    /**
+     * Install or replace a plugin from the catalogue or a ZIP archive.
+     * @param array $arguments Positional arguments containing the plugin ID or archive path.
+     * @param array $options Command options, including whether to replace an existing plugin.
+     * @return int CLI exit code.
+     */
     public static function pluginInstall(array $arguments, array $options): int
     {
+        PluginInstaller::requireInstallationManagement();
+
         $source = CliApplication::requireArgument($arguments, 0, 'source');
         $replace = CliApplication::optionBool($options, 'replace', false) === true;
 
@@ -9318,8 +9326,15 @@ final class CoreTasks
         return 0;
     }
 
+    /**
+     * Refresh the shared plugin catalogue.
+     * @param array $arguments Positional arguments (unused by this command).
+     * @param array $options Command options used to format the result.
+     * @return int CLI exit code.
+     */
     public static function pluginStoreRefresh(array $arguments, array $options): int
     {
+        PluginInstaller::requireInstallationManagement();
         PluginStore::refresh();
         self::requirePluginStore();
 
@@ -9350,8 +9365,16 @@ final class CoreTasks
         return 0;
     }
 
+    /**
+     * Update a plugin across the installation.
+     * @param array $arguments Positional arguments containing the plugin ID.
+     * @param array $options Command options used to format the result.
+     * @return int CLI exit code.
+     */
     public static function pluginUpdate(array $arguments, array $options): int
     {
+        PluginInstaller::requireInstallationManagement();
+
         $plugin = self::resolvePlugin(CliApplication::requireArgument($arguments, 0, 'plugin'));
         $plugin = PluginInstaller::updateWithNewerFiles($plugin);
         CliApplication::writeSuccess('Plugin updated to version ' . $plugin->version . '.', $options);
@@ -9423,8 +9446,16 @@ final class CoreTasks
         );
         return 0;
     }
+    /**
+     * Remove a plugin, including its files and data across all organizations.
+     * @param array $arguments Positional arguments containing the plugin ID.
+     * @param array $options Command options for confirmation, uninstall script handling and output.
+     * @return int CLI exit code.
+     */
     public static function pluginRemove(array $arguments, array $options): int
     {
+        PluginInstaller::requireInstallationManagement();
+
         $id = CliApplication::requireArgument($arguments, 0, 'plugin');
         $plugin = PluginRegistry::get($id);
 

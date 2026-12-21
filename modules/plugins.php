@@ -17,7 +17,8 @@
  *             upload        - Install the plugin of that ZIP file
  *             settings      - Show the settings of a plugin as the content of a dialog
  *             settings_save - Save the settings a plugin was given in that dialog
- *             install       - Install a plugin
+ *             store_install - Download and install a plugin from the plugin directory
+ *             store_refresh - Refresh the plugin directory
  *             upload_check  - Inspect an uploaded archive for prerelease confirmation without installing it
  *             enable        - Enable a plugin for the current organization. A plugin with a menu
  *                             entry of its own (Plugin::wantsMenuEntry()) answers with a redirect
@@ -54,7 +55,7 @@ try {
     // Initialize and check the parameters
     $getMode = admFuncVariableIsValid($_GET, 'mode', 'string', array('defaultValue' => 'list',
         'validValues' => array('list', 'list_refresh', 'add', 'upload_form', 'settings', 'settings_save', 'upload', 'upload_check', 'store_install', 'store_refresh', 'enable', 'disable', 'update', 'remove', 'retry')));
-    // Everything but the list, the list refresh, the settings dialog and the retry answers with JSON.
+    // Page loads and HTML fragments use the regular error page, as does the retry form.
     $isAjax = !in_array($getMode, array('list', 'list_refresh', 'add', 'upload_form', 'settings', 'retry'), true);
 
     // check rights to use this module
@@ -81,6 +82,10 @@ try {
      */
     if ($isAjax && in_array($getMode, array('enable', 'disable'), true) && $plugin !== null && $plugin->wantsMenuEntry()) {
         $isAjax = false;
+    }
+
+    if (!in_array($getMode, array('list', 'list_refresh', 'settings', 'settings_save'), true)) {
+        PluginInstaller::requireInstallationManagement();
     }
 
     switch ($getMode) {
