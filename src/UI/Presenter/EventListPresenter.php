@@ -186,7 +186,7 @@ class EventListPresenter extends PagePresenter
 
                 if ($gCurrentUser->isAdministratorEvents()) {
                     // if no calendar select box is shown, then show a link to edit calendars
-                    $page->addPageFunctionsMenuItem('menu_item_event_categories', $gL10n->get('SYS_EDIT_CALENDARS'), SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/categories.php', array('type' => 'EVT')), 'bi-hdd-stack-fill');
+                    $page->addPageFunctionsMenuItem('menu_item_event_categories', $gL10n->get('SYS_EDIT_CALENDARS'), SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/categories.php', array('type' => 'EVT')), 'bi-calendar-week-fill');
                 }
 
                 // create a filter menu with elements for calendar and start/end date
@@ -652,11 +652,11 @@ class EventListPresenter extends PagePresenter
                                     if ($getView === 'detail') {
                                         $outputButtonParticipants = '
                                         <button class="btn btn-primary" onclick="window.location.href=\'' . $buttonURL . '\'">
-                                            <i class="bi bi-list-task"></i>' . $gL10n->get('SYS_SHOW_PARTICIPANTS') . '</button>';
+                                            <i class="bi bi-card-list"></i>' . $gL10n->get('SYS_SHOW_PARTICIPANTS') . '</button>';
                                     } else {
                                         $outputButtonParticipants = '
                                         <a class="admidio-icon-link" href="' . $buttonURL . '">
-                                            <i class="bi bi-list-task" data-bs-toggle="tooltip" title="' . $gL10n->get('SYS_SHOW_PARTICIPANTS') . '"></i></a>';
+                                            <i class="bi bi-card-list" data-bs-toggle="tooltip" title="' . $gL10n->get('SYS_SHOW_PARTICIPANTS') . '"></i></a>';
                                     }
                                 }
                             }

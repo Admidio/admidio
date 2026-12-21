@@ -391,11 +391,11 @@ try {
                 if (!$gSettingsManager->GetBool('inventory_items_disable_borrowing')) {
                     if (!$itemsData->isBorrowed()) {
                         $item_borrowed = false;
-                        $icon = 'bi bi-box-arrow-right';
+                        $icon = 'bi bi-box-arrow-up';
                         $tooltip = $gL10n->get('SYS_INVENTORY_ITEM_BORROW');
                     } else {
                         $item_borrowed = true;
-                        $icon = 'bi bi-box-arrow-in-left';
+                        $icon = 'bi bi-box-arrow-in-down';
                         $tooltip = $gL10n->get('SYS_INVENTORY_ITEM_RETURN');
                     }
                     array_unshift($actions, array(
@@ -410,19 +410,19 @@ try {
                 $actions[] = array(
                     'id' => 'copy',
                     'url' => SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/inventory.php', array('mode' => 'item_edit', 'item_uuid' => $row['ini_uuid'], 'copy' => true)),
-                    'icon' => 'bi bi-file-earmark-plus',
+                    'icon' => 'bi bi-copy',
                     'tooltip' => $gL10n->get('SYS_INVENTORY_ITEM_COPY')
                 );
             } else {
                 // reinstate action for retired item
                 $dataMessage = ($isKeeperAuthorized) ? $gL10n->get('SYS_INVENTORY_KEEPER_ITEM_REINSTATE_DESC', array('SYS_INVENTORY_KEEPER_ITEM_DELETE_DESC', 'SYS_INVENTORY_ITEM_REINSTATE_CONFIRM')) : $gL10n->get('SYS_INVENTORY_ITEM_REINSTATE_CONFIRM');
-                $actions[] = array(
+                array_unshift($actions, array(
                     'id' => 'reinstate',
                     'dataHref' => 'callUrlHideElement(\'adm_inventory_item_' . $row['ini_uuid'] . '\', \'' . SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/inventory.php', array('mode' => 'item_reinstate', 'item_uuid' => $row['ini_uuid'], 'item_retired' => $itemsData->isRetired())) . '\', \'' . $gCurrentSession->getCsrfToken() . '\')',
                     'dataMessage' => $dataMessage,
-                    'icon' => 'bi bi-eye',
+                    'icon' => 'bi bi-arrow-counterclockwise',
                     'tooltip' => $gL10n->get('SYS_INVENTORY_ITEM_REINSTATE')
-                );
+                ));
             }
         }
 
@@ -431,11 +431,11 @@ try {
             if (!$itemsData->isRetired()) {
                 // keeper retire action (popup)
                 $actions[] = array(
-                    'id' => 'delete',
+                    'id' => 'retire',
                     'popup' => true,
                     'dataHref' => SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/inventory.php', array('mode' => 'item_delete_keeper_explain_msg', 'item_uuid' => $row['ini_uuid'])),
-                    'icon' => 'bi bi-trash',
-                    'tooltip' => $gL10n->get('SYS_INVENTORY_ITEM_DELETE')
+                    'icon' => 'bi bi-archive',
+                    'tooltip' => $gL10n->get('SYS_INVENTORY_ITEM_RETIRE')
                 );
             }
         } elseif ($gCurrentUser->isAdministratorInventory()) {
