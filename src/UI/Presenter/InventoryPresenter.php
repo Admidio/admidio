@@ -1215,13 +1215,14 @@ class InventoryPresenter extends PagePresenter
                     } else {
                         $dataMessage = ($this->isKeeperAuthorizedToEdit((int)$this->itemsData->getValue('KEEPER', 'database'))) ? $gL10n->get('SYS_INVENTORY_KEEPER_ITEM_REINSTATE_DESC', array('SYS_INVENTORY_KEEPER_ITEM_DELETE_DESC', 'SYS_INVENTORY_ITEM_REINSTATE_CONFIRM')) : $gL10n->get('SYS_INVENTORY_ITEM_REINSTATE_CONFIRM');
                         // Add reinstate action
-                        $rowValues['actions'][] = array(
+                        $rowValues['actions'] ??= array();
+                        array_unshift($rowValues['actions'], array(
                             'id' => 'reinstate',
                             'dataHref' => 'callUrlHideElement(\'adm_inventory_item_' . $item['ini_uuid'] . '\', \'' . SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/inventory.php', array('mode' => 'item_reinstate', 'item_uuid' => $item['ini_uuid'], 'item_retired' => $this->itemsData->isRetired())) . '\', \'' . $gCurrentSession->getCsrfToken() . '\'' . (($this->getFilterStatus === 0) ? ', \'refreshInventoryTable\'' : '') . ');',
                             'dataMessage' => $dataMessage,
-                            'icon' => 'bi bi-eye',
+                            'icon' => 'bi bi-arrow-counterclockwise',
                             'tooltip' => $gL10n->get('SYS_INVENTORY_ITEM_REINSTATE')
-                        );
+                        ));
                     }
 
                     if (!$gCurrentUser->isAdministratorInventory() && $this->isKeeperAuthorizedToEdit((int)$this->itemsData->getValue('KEEPER', 'database'))) {
@@ -1231,8 +1232,8 @@ class InventoryPresenter extends PagePresenter
                                 'id' => 'delete',
                                 'popup' => true,
                                 'dataHref' => SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/inventory.php', array('mode' => 'item_delete_keeper_explain_msg', 'item_uuid' => $item['ini_uuid'])),
-                                'icon' => 'bi bi-trash',
-                                'tooltip' => $gL10n->get('SYS_INVENTORY_ITEM_DELETE')
+                                'icon' => 'bi bi-archive',
+                                'tooltip' => $gL10n->get('SYS_INVENTORY_ITEM_RETIRE')
                             );
                         }
                     } elseif ($gCurrentUser->isAdministratorInventory()) {
@@ -1445,13 +1446,14 @@ class InventoryPresenter extends PagePresenter
                 } else {
                     $dataMessage = ($this->isKeeperAuthorizedToEdit((int)$itemsData->getValue('KEEPER', 'database'))) ? $gL10n->get('SYS_INVENTORY_KEEPER_ITEM_REINSTATE_DESC', array('SYS_INVENTORY_KEEPER_ITEM_DELETE_DESC', 'SYS_INVENTORY_ITEM_REINSTATE_CONFIRM')) : $gL10n->get('SYS_INVENTORY_ITEM_REINSTATE_CONFIRM');
                     // Add reinstate action
-                    $rowValues['actions'][] = array(
+                    $rowValues['actions'] ??= array();
+                    array_unshift($rowValues['actions'], array(
                         'id' => 'reinstate',
                         'dataHref' => 'callUrlHideElement(\'adm_inventory_item_' . $item['ini_uuid'] . '\', \'' . SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/inventory.php', array('mode' => 'item_reinstate', 'item_uuid' => $item['ini_uuid'], 'item_retired' => $itemsData->isRetired())) . '\', \'' . $gCurrentSession->getCsrfToken() . '\')',
                         'dataMessage' => $dataMessage,
-                        'icon' => 'bi bi-eye',
+                        'icon' => 'bi bi-arrow-counterclockwise',
                         'tooltip' => $gL10n->get('SYS_INVENTORY_ITEM_REINSTATE')
-                    );
+                    ));
                 }
 
                 if (!$gCurrentUser->isAdministratorInventory() && $this->isKeeperAuthorizedToEdit((int)$itemsData->getValue('KEEPER', 'database'))) {
@@ -1461,8 +1463,8 @@ class InventoryPresenter extends PagePresenter
                             'id' => 'delete',
                             'popup' => true,
                             'dataHref' => SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/inventory.php', array('mode' => 'item_delete_keeper_explain_msg', 'item_uuid' => $item['ini_uuid'])),
-                            'icon' => 'bi bi-trash',
-                            'tooltip' => $gL10n->get('SYS_INVENTORY_ITEM_DELETE')
+                            'icon' => 'bi bi-archive',
+                            'tooltip' => $gL10n->get('SYS_INVENTORY_ITEM_RETIRE')
                         );
                     }
                 } elseif ($gCurrentUser->isAdministratorInventory()) {
