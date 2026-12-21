@@ -10,6 +10,7 @@ use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\Utils\FileSystemUtils;
 use Admidio\Menu\Entity\MenuEntry;
 use Admidio\Preferences\Service\PreferencesService;
+use Admidio\UI\Theme\CompiledTemplates;
 use RuntimeException;
 use Throwable;
 
@@ -193,7 +194,8 @@ final class PluginInstaller
      * took one over. Only a failed earlier update of a plugin whose entry an administrator deleted
      * gets the entry back as well. Entries of its own that the plugin created in install.php or in
      * an update step are linked to it, as in install().
-     * @param Plugin $plugin
+     * Clears compiled Smarty templates after completing the update.
+     * @param Plugin $plugin The installed plugin with the files to update to.
      * @return void
      * @throws Exception
      */
@@ -227,6 +229,7 @@ final class PluginInstaller
         self::linkOwnMenuEntries($plugin, $componentId);
 
         LegacyConfig::discardImportedCarriedFile($plugin->id);
+        CompiledTemplates::clear($plugin->id);
     }
 
     /**
