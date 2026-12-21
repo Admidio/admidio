@@ -3,6 +3,7 @@ namespace Admidio\UI\Presenter;
 
 use Admidio\Changelog\Service\ChangelogService;
 use Admidio\Components\Entity\ComponentUpdate;
+use Admidio\Infrastructure\Database;
 use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\Entity\Text;
 use Admidio\Infrastructure\Utils\FileSystemUtils;
@@ -2295,7 +2296,7 @@ class PreferencesPresenter extends PagePresenter
      */
     public function createSystemInformationForm(): string
     {
-        global $gL10n, $gDb, $gLogger, $gDebug, $gImportDemoData, $gSystemComponent;
+        global $gL10n, $gDb, $gLogger, $gDebug, $gImportDemoData, $gSystemComponent, $gCurrentOrganization;
 
         // Admidio Version and Update
         $component = new ComponentUpdate($gDb);
@@ -2314,7 +2315,7 @@ class PreferencesPresenter extends PagePresenter
         $this->assignSmartyVariable('admidioVersion', ADMIDIO_VERSION_TEXT);
         $this->assignSmartyVariable('updateStepColorClass', $updateStepColorClass);
         $this->assignSmartyVariable('updateStepText', $updateStepText);
-        $this->assignSmartyVariable('databaseEngine', DB_ENGINE);
+        $this->assignSmartyVariable('showDatabaseBackup', DB_ENGINE === Database::PDO_ENGINE_MYSQL && !$gCurrentOrganization->isChildOrganization());
         $this->assignSmartyVariable('backupUrl', SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/preferences.php', array('mode' => 'backup')));
         $this->assignSmartyVariable('admidioHomepage', ADMIDIO_HOMEPAGE);
 
