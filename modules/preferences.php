@@ -108,6 +108,10 @@ try {
 
         // create backup of Admidio database
         case 'backup':
+            if ($gCurrentOrganization->isChildOrganization()) {
+                throw new Exception('SYS_NO_RIGHTS');
+            }
+
             // function not available for other databases except MySQL
             if (DB_ENGINE !== Database::PDO_ENGINE_MYSQL) {
                 throw new Exception('SYS_MODULE_DISABLED');
