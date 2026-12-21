@@ -31,8 +31,16 @@ const LOGIN_WINDOW = 900;
 const LOGIN_BLOCK = 900;
 
 /**
- * Check a login and return the ID of the administrator.
+ * Authenticate an administrator of an organization without a parent.
+ * @param PDO $pdo Connection to the installation database.
+ * @param string $tablePrefix Prefix of the installation tables.
  * @param string $directory adm_my_files/core-update, which holds login-throttle.json and login.log.
+ * @param string $loginName Submitted Admidio username.
+ * @param string $password Submitted Admidio password.
+ * @param string $totpCode Submitted code from the authenticator app.
+ * @param string $address Client address recorded in the login log.
+ * @param int $now Current Unix timestamp used for login and membership checks.
+ * @return int ID of the authenticated administrator.
  * @throws UpdaterException SYS_CORE_UPDATE_LOGIN_BLOCKED, SYS_CORE_UPDATE_LOGIN_OUTDATED_PASSWORD or
  *                          SYS_CORE_UPDATE_LOGIN_FAILED.
  */
@@ -66,14 +74,14 @@ function authenticateAdministrator(PDO $pdo, string $tablePrefix, string $direct
     // The organizations whose administrator the user is decide whether the code is required, not
     // only the first organization.
     $organizations = $password === 'valid' ? administratorOrganizations($pdo, $tablePrefix, (int)$user['usr_id'], $now) : array();
-    $secret = $twoFactor && twoFactorInUse($pdo, $tablePrefix, $organizations) ? (string)($user['usr_tfa_secret'] ?? '') : '';
+    $secret = $twoFactor && twoFactorInUse($pdo, $tablePrefix, array_keys($organizations)) ? (string)($user['usr_tfa_secret'] ?? '') : '';
 
     $reason = match (true) {
         $password !== 'valid' => 'wrong login name or password',
         !verifyTotp($secret, $totpCode, $now) => 'wrong security code',
         // Admidio's own lock: 3 wrong passwords within 15 minutes (User::hasMaxInvalidLogins())
         (int)($user['usr_number_invalid'] ?? 0) >= 3 && (int)strtotime((string)$user['usr_date_invalid']) > $now - 900 => 'account locked by Admidio',
-        $organizations === array() => 'no administrator',
+        !in_array(null, $organizations, true) => 'no administrator of an organization without a parent',
         default => ''
     };
 
@@ -204,19 +212,24 @@ function decodeBase32(string $value): string
 }
 
 /**
- * The organizations in which the user is an active member of a role with administrator rights.
- * @return list<int> Empty if the user is no administrator.
+ * Find the organizations in which the user has an active administrator membership.
+ * @param PDO $pdo Connection to the installation database.
+ * @param string $tablePrefix Prefix of the installation tables.
+ * @param int $userId User whose administrator memberships are checked.
+ * @param int $now Unix timestamp used to determine current membership dates.
+ * @return array<int,int|null> Parent IDs keyed by organization ID.
  */
 function administratorOrganizations(PDO $pdo, string $tablePrefix, int $userId, int $now): array
 {
     $today = date('Y-m-d', $now);
-    $statement = $pdo->prepare('SELECT DISTINCT cat_org_id FROM ' . $tablePrefix . '_members
+    $statement = $pdo->prepare('SELECT DISTINCT org_id, org_org_id_parent FROM ' . $tablePrefix . '_members
         INNER JOIN ' . $tablePrefix . '_roles ON rol_id = mem_rol_id
         INNER JOIN ' . $tablePrefix . '_categories ON cat_id = rol_cat_id
+        INNER JOIN ' . $tablePrefix . '_organizations ON org_id = cat_org_id
         WHERE mem_usr_id = ? AND mem_begin <= ? AND mem_end > ? AND rol_valid = true AND rol_administrator = true');
     $statement->execute(array($userId, $today, $today));
 
-    return array_map('intval', $statement->fetchAll(PDO::FETCH_COLUMN));
+    return $statement->fetchAll(PDO::FETCH_KEY_PAIR);
 }
 
 /** The time until which logins are blocked, or 0. */

@@ -744,7 +744,7 @@ class PagePresenter
      */
     public function show(): void
     {
-        global $gSettingsManager, $gLayoutReduced, $gMenu, $gNavigation, $gCurrentUser, $gValidLogin;
+        global $gSettingsManager, $gLayoutReduced, $gMenu, $gNavigation, $gValidLogin;
 
         // The page is finished. The two texts that name it can still be changed, and
         // page_before_render is the last point at which anything can be added to it; everything the
@@ -786,7 +786,7 @@ class PagePresenter
         $this->smarty->assign('content', $this->pageContent);
         // An administrator is told about a new release of Admidio that the last update check found.
         // The version comes from the update information of the Admidio server.
-        $this->smarty->assign('availableUpdate', isset($gCurrentUser) && $gValidLogin && $gCurrentUser->isAdministrator()
+        $this->smarty->assign('availableUpdate', $gValidLogin && PreferencesService::canManageUpdateAndBackups()
             ? SecurityUtils::encodeHTML((new PreferencesService())->getAvailableUpdate()) : '');
         $this->smarty->assign('availableUpdateUrl', ADMIDIO_URL . FOLDER_INSTALLATION . '/core-update/index.php');
         $this->smarty->assign('rssFeeds', $this->rssFiles);

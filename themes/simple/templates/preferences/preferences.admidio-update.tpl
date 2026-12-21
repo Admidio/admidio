@@ -5,7 +5,9 @@
     <div class="col-sm-9">
         <div>
             <span id="adm_version_content">{$admidioVersion}
-                <a id="adm_link_check_update" href="#adm_link_check_update" title="{$l10n->get('SYS_CHECK_FOR_UPDATE')}">{$l10n->get('SYS_CHECK_FOR_UPDATE')}</a>
+                {if $canManageUpdateAndBackups}
+                    <a id="adm_link_check_update" href="#adm_link_check_update" title="{$l10n->get('SYS_CHECK_FOR_UPDATE')}">{$l10n->get('SYS_CHECK_FOR_UPDATE')}</a>
+                {/if}
             </span>
         </div>
     </div>

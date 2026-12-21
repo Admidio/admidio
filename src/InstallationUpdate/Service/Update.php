@@ -28,15 +28,19 @@ use UnexpectedValueException;
 class Update
 {
     /**
-     * checks if login is required and if so, if it is valid
+     * Verify the administrator login for a manual database update.
      * @throws Exception
      */
     public function checkLogin(): void
     {
-        global $gDb, $gLoginForUpdate, $gProfileFields, $gCurrentUser;
+        global $gDb, $gLoginForUpdate, $gProfileFields, $gCurrentUser, $gCurrentOrganization;
 
         if (isset($gLoginForUpdate) && !$gLoginForUpdate) {
             return;
+        }
+
+        if ($gCurrentOrganization->isChildOrganization()) {
+            throw new Exception('SYS_NO_RIGHTS');
         }
 
         // get username and password

@@ -181,6 +181,7 @@ class PreferencesPresenter extends PagePresenter
     }
 
     /**
+     * Initialize the settings tabs and add panels allowed for the current organization.
      * @throws Exception
      */
     private function initialize(): void
@@ -194,7 +195,6 @@ class PreferencesPresenter extends PagePresenter
                 'label'  => $gL10n->get('SYS_SYSTEM'),
                 'panels' => array(
                     array('id'=>'system_information',   'title'=>$gL10n->get('SYS_INFORMATIONS'),           'icon'=>'bi-info-circle-fill',              'subcards'=>true,  'sequence'=>10),
-                    array('id'=>'update_backup',        'title'=>$gL10n->get('SYS_UPDATE_BACKUP'),          'icon'=>'bi-cloud-arrow-down-fill',         'subcards'=>false, 'sequence'=>15),
                     array('id'=>'common',               'title'=>$gL10n->get('SYS_COMMON'),                 'icon'=>'bi-gear-fill',                     'subcards'=>false, 'sequence'=>20),
                     array('id'=>'overview',             'title'=>$gL10n->get('SYS_OVERVIEW'),               'icon'=>'bi-house-door-fill',               'subcards'=>false, 'sequence'=>30),
                     array('id'=>'design',               'title'=>$gL10n->get('SYS_DESIGN'),                 'icon'=>'bi-palette',                       'subcards'=>false, 'sequence'=>40),
@@ -267,6 +267,16 @@ class PreferencesPresenter extends PagePresenter
                 'panels' => array()
             )
         );
+
+        if (PreferencesService::canManageUpdateAndBackups()) {
+            $this->preferenceTabs[0]['panels'][] = array(
+                'id' => 'update_backup',
+                'title' => $gL10n->get('SYS_UPDATE_BACKUP'),
+                'icon' => 'bi-cloud-arrow-down-fill',
+                'subcards' => false,
+                'sequence' => 15
+            );
+        }
 
         $this->addPluginPanels();
     }
@@ -2999,7 +3009,10 @@ class PreferencesPresenter extends PagePresenter
         $this->assignSmartyVariable('admidioVersion', ADMIDIO_VERSION_TEXT);
         // The release the last update check found for this installation, which can be installed
         // from here; the version comes from the update information of the Admidio server.
-        $this->assignSmartyVariable('availableUpdate', SecurityUtils::encodeHTML((new PreferencesService())->getAvailableUpdate()));
+        $canManageUpdateAndBackups = PreferencesService::canManageUpdateAndBackups();
+        $this->assignSmartyVariable('canManageUpdateAndBackups', $canManageUpdateAndBackups);
+        $this->assignSmartyVariable('availableUpdate', $canManageUpdateAndBackups
+            ? SecurityUtils::encodeHTML((new PreferencesService())->getAvailableUpdate()) : '');
         $this->assignSmartyVariable('coreUpdateUrl', ADMIDIO_URL . FOLDER_INSTALLATION . '/core-update/index.php');
         $this->assignSmartyVariable('updateStepColorClass', $updateStepColorClass);
         $this->assignSmartyVariable('updateStepText', $updateStepText);
@@ -3305,6 +3318,10 @@ class PreferencesPresenter extends PagePresenter
     public function createUpdateBackupForm(): string
     {
         global $gL10n, $gSettingsManager, $gCurrentSession, $gDb;
+
+        if (!PreferencesService::canManageUpdateAndBackups()) {
+            throw new Exception('SYS_NO_RIGHTS');
+        }
 
         $formValues = $gSettingsManager->getAll();
 

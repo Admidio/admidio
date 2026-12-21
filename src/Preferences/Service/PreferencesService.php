@@ -361,6 +361,20 @@ class PreferencesService
     }
 
     /**
+     * Check whether the current organization administrator can manage core updates and backups.
+     * @return bool Whether the current user is an administrator in an organization without a parent.
+     * @throws Exception
+     */
+    public static function canManageUpdateAndBackups(): bool
+    {
+        global $gCurrentOrganization, $gCurrentUser;
+
+        return $gCurrentOrganization instanceof Organization
+            && !$gCurrentOrganization->isChildOrganization()
+            && $gCurrentUser?->isAdministrator();
+    }
+
+    /**
      * Save all form data of the panel to the database.
      * @param string $panel Name of the panel for which the data should be saved.
      * @param array $formData All form data of the panel.
@@ -371,8 +385,16 @@ class PreferencesService
     {
         global $gSettingsManager, $gCurrentSession, $gDb, $gCurrentOrgId;
 
+        if ($panel === 'update_backup' && !self::canManageUpdateAndBackups()) {
+            throw new Exception('SYS_NO_RIGHTS');
+        }
+
         // check form field input and sanitized it from malicious content
         $preferencesForm = $gCurrentSession->getFormObject($formData['adm_csrf_token']);
+        if ($preferencesForm->getId() === 'adm_preferences_form_update_backup' && $panel !== 'update_backup') {
+            throw new Exception('SYS_INVALID_PAGE_VIEW');
+        }
+
         $formValues = $preferencesForm->validate($formData);
 
         // Adapt presentation-specific values before canonical preference validation.
@@ -417,8 +439,8 @@ class PreferencesService
 
             case 'update_backup':
                 // The directory and the password of the backups belong to the whole installation
-                // and are only set in the first organization; elsewhere they are shown without
-                // being editable.
+                // and can only be changed by administrators of the first organization
+                // when it has no parent.
                 if (!Backups::areSettingsEditable()) {
                     unset($formValues['system_backup_path'], $formValues['system_update_dump_password'], $formValues['system_update_dump_password_remove']);
                     break;
