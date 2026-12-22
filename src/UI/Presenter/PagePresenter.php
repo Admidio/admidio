@@ -222,18 +222,23 @@ class PagePresenter
 
     /**
      * Adds the script system/js/<name>.js and the styles css/<name>.css of the current theme or, if the theme
-     * doesn't have the file, of the fallback theme to the page. The modification time is part of the url, so the
-     * browser loads a changed file at once.
+     * doesn't have the file, of the fallback theme to the page. If the fallback theme is an older custom theme that
+     * doesn't have the file either, the styles of the theme simple are used. The modification time is part of the url,
+     * so the browser loads a changed file at once.
      * @param string $name Name of the script and the stylesheet without extension, e.g. tree-view.
      */
     private function addSystemComponentFiles(string $name): void
     {
         $cssFile = '/css/' . $name . '.css';
-        $cssUrl = THEME_URL . $cssFile;
-        if (!file_exists(THEME_PATH . $cssFile) && defined('THEME_FALLBACK_PATH')) {
-            $cssUrl = THEME_FALLBACK_URL . $cssFile;
+        $cssPath = getThemedFile($cssFile);
+        $cssUrl = getThemedFileUrl($cssFile);
+        if (!is_file($cssPath)) {
+            $cssPath = ADMIDIO_PATH . FOLDER_THEMES . '/simple' . $cssFile;
+            $cssUrl = ADMIDIO_URL . FOLDER_THEMES . '/simple' . $cssFile;
         }
-        $this->addCssFile($cssUrl . '?v=' . filemtime(getThemedFile($cssFile)));
+        if (is_file($cssPath)) {
+            $this->addCssFile($cssUrl . '?v=' . filemtime($cssPath));
+        }
         $jsFile = '/js/' . $name . '.js';
         $this->addJavascriptFile(ADMIDIO_URL . FOLDER_SYSTEM . $jsFile . '?v=' . filemtime(ADMIDIO_PATH . FOLDER_SYSTEM . $jsFile));
     }
