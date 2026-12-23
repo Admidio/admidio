@@ -95,6 +95,54 @@ class OrganizationServiceTest extends AdministratorTestCase
     }
 
     /**
+     * A rejected edit leaves both the stored organization and the session object unchanged.
+     */
+    public function testRejectedParentChangeLeavesSessionOrganizationUnchanged(): void
+    {
+        $fixture = new AdmidioTestFixture($this->getDatabase());
+        $parentId = (int)$GLOBALS['gCurrentOrgId'];
+        $childId = $fixture->createAndSaveOrganization('Child Organization', 'child', $parentId)['org_id'];
+        $destinationId = $fixture->createAndSaveOrganization('Nested Destination', 'target', $parentId)['org_id'];
+        $previousSession = $GLOBALS['gCurrentSession'];
+        $previousLogging = (new \ReflectionProperty(Entity::class, 'loggingEnabled'))->getValue();
+        $GLOBALS['gCurrentSession'] = new Session($this->getDatabase(), COOKIE_PREFIX);
+
+        try {
+            $this->withCurrentUser($GLOBALS['gCurrentUser'], $childId, true, function () use ($parentId, $childId, $destinationId): void {
+                $session = $GLOBALS['gCurrentSession'];
+                $session->addObject('gCurrentOrganization', $GLOBALS['gCurrentOrganization']);
+                $form = new FormPresenter('adm_organization_edit_form', 'modules/organizations.edit.tpl');
+                $form->addInput('org_longname', 'Organization name', 'Child Organization');
+                $form->addSelectBox('org_org_id_parent', 'Parent organization', array(
+                    $parentId => 'Current parent',
+                    $destinationId => 'Nested destination'
+                ));
+                $session->addFormObject($form);
+
+                try {
+                    (new OrganizationService())->save(array(
+                        'adm_csrf_token' => $form->getCsrfToken(),
+                        'org_longname' => 'Pending name',
+                        'org_org_id_parent' => (string)$destinationId
+                    ));
+                    $this->fail('The organization edit was saved without destination administrator rights.');
+                } catch (Exception $exception) {
+                    $this->assertSame('SYS_NO_RIGHTS', $exception->getTranslationId());
+                }
+
+                $stored = new Organization($this->getDatabase(), $childId);
+                $cached = $session->getObject('gCurrentOrganization');
+                $this->assertSame($parentId, $stored->getValue('org_org_id_parent'));
+                $this->assertSame($parentId, $cached->getValue('org_org_id_parent'));
+                $this->assertSame($stored->getValue('org_longname'), $cached->getValue('org_longname'));
+            });
+        } finally {
+            $GLOBALS['gCurrentSession'] = $previousSession;
+            Entity::setLoggingEnabled($previousLogging);
+        }
+    }
+
+    /**
      * The same parent change is rejected until the administrator has rights in the new parent.
      */
     public function testChangingParentRequiresAdministratorRightsInNewParent(): void
@@ -155,6 +203,65 @@ class OrganizationServiceTest extends AdministratorTestCase
 
         $stored = new Organization($this->getDatabase(), $parent['org_id']);
         $this->assertSame($rootId, (int)$stored->getValue('org_org_id_parent'));
+    }
+
+    /**
+     * Moving a leaf to a nested parent invalidates sessions and updates the sharing scope of cached objects.
+     */
+    public function testMoveUpdatesSharingScopeAndInvalidatesSessions(): void
+    {
+        $db = $this->getDatabase();
+        $fixture = new AdmidioTestFixture($db);
+        $rootId = (int)$GLOBALS['gCurrentOrgId'];
+        $destinationId = $fixture->createAndSaveOrganization('Nested Destination', 'target', $rootId)['org_id'];
+        $childId = $fixture->createAndSaveOrganization('Child Organization', 'child', $rootId)['org_id'];
+        $root = new Organization($db, $rootId);
+        $this->assertTrue($root->setValue('org_suborg_use_same_members', true));
+        $root->save();
+        $role = $fixture->createAndSaveRoleWithRights('Administrator', $destinationId, array('rol_administrator' => 1));
+        $fixture->assignUserToRole((int)$GLOBALS['gCurrentUserId'], $role['rol_id']);
+
+        $cached = new Organization($db, $childId);
+        $this->assertContains($rootId, $cached->getSharedUsersOrganizationIds());
+        $db->queryPrepared(
+            'INSERT INTO ' . TBL_SESSIONS . ' (ses_session_id, ses_org_id, ses_ip_address, ses_reload) VALUES (?, ?, ?, false)',
+            array('organization-move-session', $childId, '127.0.0.1')
+        );
+
+        $organization = new Organization($db, $childId);
+        $organization->setValue('org_org_id_parent', $destinationId);
+        $this->assertTrue($organization->save());
+
+        $stored = new Organization($db, $childId);
+        $this->assertSame($destinationId, $stored->getValue('org_org_id_parent'));
+        $this->assertSame(array($childId), $cached->getSharedUsersOrganizationIds());
+        $this->assertTrue((bool)$db->queryPrepared(
+            'SELECT ses_reload FROM ' . TBL_SESSIONS . ' WHERE ses_session_id = ?',
+            array('organization-move-session')
+        )->fetchColumn());
+    }
+
+    /**
+     * Reject deleting a parent before removing either the organization or its child's relationship.
+     */
+    public function testDeletingParentCannotLeaveChildrenWithoutParent(): void
+    {
+        $fixture = new AdmidioTestFixture($this->getDatabase());
+        $rootId = (int)$GLOBALS['gCurrentOrgId'];
+        $parentId = $fixture->createAndSaveOrganization('Parent Organization', 'parent', $rootId)['org_id'];
+        $childId = $fixture->createAndSaveOrganization('Child Organization', 'child', $parentId)['org_id'];
+        $parent = new Organization($this->getDatabase(), $parentId);
+
+        try {
+            $parent->delete();
+            $this->fail('An organization with children was deleted.');
+        } catch (Exception $exception) {
+            $this->assertSame('SYS_DELETE_ORGANIZATION_WITH_CHILDREN', $exception->getTranslationId());
+        }
+
+        $child = new Organization($this->getDatabase(), $childId);
+        $this->assertSame($parentId, $child->getValue('org_org_id_parent'));
+        $this->assertSame($parentId, (new Organization($this->getDatabase(), $parentId))->getValue('org_id'));
     }
 
     /**

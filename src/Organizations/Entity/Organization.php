@@ -504,20 +504,50 @@ class Organization extends Entity
     }
 
     /**
-     * Deletes the selected record of the table and all references in other tables.
-     * After that the class will be initialized.
+     * Delete a leaf organization and its dependent records.
      * @return bool **true** if no error occurred
-     * @throws Exception
+     * @throws \Throwable
      */
     public function delete(): bool
+    {
+        $ownsTransaction = !$this->db->isInTransaction();
+        if ($ownsTransaction) {
+            $this->db->startTransaction();
+        }
+
+        try {
+            $parents = $this->readLockedHierarchy();
+            $organizationId = (int)$this->getValue('org_id');
+            if ($organizationId > 0 && in_array($organizationId, $parents, true)) {
+                throw new Exception('SYS_DELETE_ORGANIZATION_WITH_CHILDREN');
+            }
+
+            $deleted = $this->deleteOrganizationData();
+            if ($ownsTransaction) {
+                $this->db->endTransaction();
+            }
+
+            return $deleted;
+        } catch (\Throwable $exception) {
+            if ($ownsTransaction) {
+                $this->db->rollback();
+            }
+            throw $exception;
+        }
+    }
+
+    /**
+     * Delete the selected organization and its dependent records after the hierarchy check.
+     * @return bool Whether the organization was deleted.
+     * @throws Exception
+     */
+    private function deleteOrganizationData(): bool
     {
         // The records of the organization are deleted in bulk on purpose and are deliberately not
         // written to the change history: the history is scoped to an organization itself, so the
         // entries of a deleted organization could never be viewed again anyway. Everywhere else a
         // bulk deletion has to go through deleteDependentRecords(), see the class documentation of
         // ChangelogService.
-        $this->db->startTransaction();
-
         // delete all category reports
         $sql = 'DELETE FROM ' . TBL_CATEGORY_REPORT . '
                  WHERE crt_org_id = ? -- $this->getValue(\'org_id\')
@@ -769,9 +799,7 @@ class Organization extends Entity
         $this->db->queryPrepared($sql, array($this->getValue('org_id')));
 
         // now delete the organization
-        parent::delete();
-
-        return $this->db->endTransaction();
+        return parent::delete();
     }
 
     /**
@@ -823,36 +851,30 @@ class Organization extends Entity
     }
 
     /**
-     * Determine all organization ids that share users with the current organization.
-     * Child organizations inherit the member-sharing setting from their direct parent and
-     * cannot define a separate scope.
+     * Determine the member-sharing scope from the persisted hierarchy and direct parent's settings.
      * @return array<int,int>
      * @throws Exception
      */
     public function getSharedUsersOrganizationIds(): array
     {
         $currentOrganizationId = (int)$this->getValue('org_id');
-        $parentOrganizationId = (int)$this->getValue('org_org_id_parent');
-        $sharingRootOrganization = $this;
-
-        if ($parentOrganizationId > 0) {
-            $sharingRootOrganization = new self($this->db, $parentOrganizationId);
+        $sql = 'SELECT sharing.org_id AS sharing_org_id, child.org_id AS child_org_id
+                  FROM ' . TBL_ORGANIZATIONS . ' current_org
+                  JOIN ' . TBL_ORGANIZATIONS . ' sharing
+                    ON sharing.org_id = COALESCE(current_org.org_org_id_parent, current_org.org_id)
+             LEFT JOIN ' . TBL_ORGANIZATIONS . ' child ON child.org_org_id_parent = sharing.org_id
+                 WHERE current_org.org_id = ?
+                   AND sharing.org_suborg_use_same_members = true';
+        $statement = $this->db->queryPrepared($sql, array($currentOrganizationId));
+        $sharedOrganizationIds = array($currentOrganizationId);
+        while ($row = $statement->fetch()) {
+            $sharedOrganizationIds[] = (int)$row['sharing_org_id'];
+            if ($row['child_org_id'] !== null) {
+                $sharedOrganizationIds[] = (int)$row['child_org_id'];
+            }
         }
 
-        $memberSharingEnabled = (bool)$sharingRootOrganization->getValue('org_suborg_use_same_members');
-
-        if (!$memberSharingEnabled) {
-            return array($currentOrganizationId);
-        }
-
-        $sharedOrganizationIds = array_keys($sharingRootOrganization->getOrganizationsInRelationship(true, false));
-        $sharedOrganizationIds[] = (int)$sharingRootOrganization->getValue('org_id');
-
-        if (!in_array($currentOrganizationId, $sharedOrganizationIds, true)) {
-            $sharedOrganizationIds[] = $currentOrganizationId;
-        }
-
-        $sharedOrganizationIds = array_values(array_unique(array_map('intval', $sharedOrganizationIds)));
+        $sharedOrganizationIds = array_values(array_unique($sharedOrganizationIds));
         sort($sharedOrganizationIds);
 
         return $sharedOrganizationIds;
@@ -961,60 +983,65 @@ class Organization extends Entity
     }
 
     /**
-     * Save the organization after checking permissions and hierarchy for changes to its parent.
+     * Save the organization, validating and serializing writes to its parent relationship.
      * @param bool $updateFingerPrint Whether to update the creator or editor metadata.
      * @return bool Whether the organization was inserted or updated.
      * @throws \Throwable
      */
     public function save(bool $updateFingerPrint = true): bool
     {
-        global $gCurrentUser, $gValidLogin;
-
         $parentColumn = $this->columnsInfos['org_org_id_parent'];
-        if (!$this->isNewRecord() && $parentColumn['changed']) {
-            $parentValue = $this->getValue('org_org_id_parent');
-            if ($parentValue === null || $parentValue === '') {
-                if ((int)$parentColumn['previousValue'] > 0) {
-                    throw new Exception('SYS_FIELD_EMPTY', array('SYS_PARENT_ORGANIZATION'));
-                }
-            } else {
-                $parentId = filter_var($parentValue, FILTER_VALIDATE_INT, array('options' => array('min_range' => 1)));
-                if ($parentId === false) {
-                    throw new Exception('SYS_FIELD_INVALID_INPUT', array('SYS_PARENT_ORGANIZATION'));
-                }
-                if (empty($gValidLogin) || !($gCurrentUser instanceof User)
-                    || !$gCurrentUser->isAdminOfOrganization($parentId)) {
-                    throw new Exception('SYS_NO_RIGHTS');
-                }
-
-                return $this->saveWithValidParent($parentId, $updateFingerPrint);
-            }
+        $parentValue = $this->getValue('org_org_id_parent');
+        if ($this->isNewRecord() ? $parentValue === null || $parentValue === '' : !$parentColumn['changed']) {
+            return parent::save($updateFingerPrint);
         }
 
-        return parent::save($updateFingerPrint);
+        $parentId = $parentValue === null || $parentValue === ''
+            ? 0
+            : filter_var($parentValue, FILTER_VALIDATE_INT, array('options' => array('min_range' => 1)));
+        if ($parentId === false) {
+            throw new Exception('SYS_FIELD_INVALID_INPUT', array('SYS_PARENT_ORGANIZATION'));
+        }
+
+        return $this->saveWithValidParent($parentId, $updateFingerPrint);
     }
 
     /**
-     * Lock the hierarchy while validating and saving a new parent for an organization without children.
-     * @param int $parentId ID of the proposed parent organization.
+     * Validate the proposed parent against the locked hierarchy and save the organization.
+     * @param int $parentId ID of the proposed parent organization, or zero when no parent is assigned.
      * @param bool $updateFingerPrint Whether to update the creator or editor metadata.
-     * @return bool Whether the organization was updated.
+     * @return bool Whether the organization was inserted or updated.
      * @throws \Throwable
      */
     private function saveWithValidParent(int $parentId, bool $updateFingerPrint): bool
     {
+        global $gCurrentUser, $gValidLogin;
+
         $ownsTransaction = !$this->db->isInTransaction();
         if ($ownsTransaction) {
             $this->db->startTransaction();
         }
 
         try {
-            $parents = $this->db->queryPrepared(
-                'SELECT org_id, org_org_id_parent FROM ' . TBL_ORGANIZATIONS . ' ORDER BY org_id FOR UPDATE'
-            )->fetchAll(\PDO::FETCH_KEY_PAIR);
+            $parents = $this->readLockedHierarchy();
             $organizationId = (int)$this->getValue('org_id');
-            if (in_array($organizationId, array_map('intval', $parents), true)) {
-                throw new Exception('SYS_FIELD_INVALID_INPUT', array('SYS_PARENT_ORGANIZATION'));
+            $existing = !$this->isNewRecord();
+            if ($existing && !array_key_exists($organizationId, $parents)) {
+                throw new Exception('SYS_NO_RIGHTS');
+            }
+
+            $parentChanged = $existing && $parentId !== $parents[$organizationId];
+            if ($parentChanged) {
+                if ($parentId === 0) {
+                    throw new Exception('SYS_FIELD_EMPTY', array('SYS_PARENT_ORGANIZATION'));
+                }
+                if (empty($gValidLogin) || !($gCurrentUser instanceof User)
+                    || !$gCurrentUser->isAdminOfOrganization($parentId)) {
+                    throw new Exception('SYS_NO_RIGHTS');
+                }
+                if (in_array($organizationId, $parents, true)) {
+                    throw new Exception('SYS_FIELD_INVALID_INPUT', array('SYS_PARENT_ORGANIZATION'));
+                }
             }
 
             $visited = array($organizationId => true);
@@ -1023,10 +1050,14 @@ class Organization extends Entity
                     throw new Exception('SYS_FIELD_INVALID_INPUT', array('SYS_PARENT_ORGANIZATION'));
                 }
                 $visited[$parentId] = true;
-                $parentId = (int)$parents[$parentId];
+                $parentId = $parents[$parentId];
             }
 
             $saved = parent::save($updateFingerPrint);
+            if ($saved && $parentChanged) {
+                // Sessions must see the reload flag when the new hierarchy becomes visible.
+                $this->db->queryPrepared('UPDATE ' . TBL_SESSIONS . ' SET ses_reload = true');
+            }
             if ($ownsTransaction) {
                 $this->db->endTransaction();
             }
@@ -1038,6 +1069,25 @@ class Organization extends Entity
             }
             throw $exception;
         }
+    }
+
+    /**
+     * Lock hierarchy writers in a consistent order, then read the current relationships.
+     * @return array<int,int> Parent IDs keyed by organization ID, using zero for a root.
+     * @throws Exception
+     */
+    private function readLockedHierarchy(): array
+    {
+        $lock = $this->db->queryPrepared('SELECT org_id FROM ' . TBL_ORGANIZATIONS . ' ORDER BY org_id FOR UPDATE');
+        $lock->closeCursor();
+
+        // PostgreSQL can wait for a concurrent insert while retaining the first statement's snapshot.
+        // A second locking read includes that child and also reads current rows on MySQL.
+        $parents = $this->db->queryPrepared(
+            'SELECT org_id, org_org_id_parent FROM ' . TBL_ORGANIZATIONS . ' ORDER BY org_id FOR UPDATE'
+        )->fetchAll(\PDO::FETCH_KEY_PAIR);
+
+        return array_map('intval', $parents);
     }
 
     /**
