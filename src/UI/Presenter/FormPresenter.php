@@ -2079,8 +2079,8 @@ class FormPresenter
                 continue;
             }
 
-            // check if element is required and given value in array $fieldValues is empty
-            if (isset($element['property']) && $element['property'] === $this::FIELD_REQUIRED) {
+            // A CAPTCHA is required even when required-field styling is disabled.
+            if ($element['type'] === 'captcha' || ($element['property'] ?? null) === self::FIELD_REQUIRED) {
                 if (isset($fieldValues[$element['id']])) {
                     if ((is_array($fieldValues[$element['id']]) && count($fieldValues[$element['id']]) === 0)
                         || (!is_array($fieldValues[$element['id']]) && (string)$fieldValues[$element['id']] === '')) {
@@ -2108,6 +2108,14 @@ class FormPresenter
             }
 
             if (isset($fieldValues[$element['id']])) {
+                if ($element['type'] === 'captcha') {
+                    $captchaValue = $fieldValues[$element['id']];
+                    if (!is_string($captchaValue)) {
+                        throw new Exception('SYS_CAPTCHA_CODE_INVALID');
+                    }
+                    $this->validateCaptcha($captchaValue);
+                }
+
                 // a value that the form did not offer must not be accepted, no matter whether the
                 // control submits one value or a list of them
                 $this->validateOfferedValues($element, $fieldValues[$element['id']]);
@@ -2118,9 +2126,6 @@ class FormPresenter
                 // check value depending on the field type
                 if (!is_array($fieldValues[$element['id']]) && strlen($fieldValues[$element['id']]) > 0) {
                     switch ($element['type']) {
-                        case 'captcha':
-                            $this->validateCaptcha($fieldValues[$element['id']]);
-                            break;
                         case 'date':
                             // check if date is a valid Admidio date format
                             $objAdmidioDate = DateTime::createFromFormat($gSettingsManager->getString('system_date'), $fieldValues[$element['id']]);
