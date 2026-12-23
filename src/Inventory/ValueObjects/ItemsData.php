@@ -200,10 +200,7 @@ class ItemsData
     }
 
     /**
-     * Reads the item data of all item fields out of database table @b adm_inventory_manager_data
-     * and @b adm_inventory_manager_items_borrow
-     * and adds an object for each field data to the @b mItemData array.
-     * If profile fields structure wasn't read, this will be done before.
+     * Load the fields and borrowing data of an item visible to the current user.
      *
      * @param string $itemUUID The uuid of the item for which the item data should be read.
      * @return void
@@ -224,7 +221,10 @@ class ItemsData
             }
 
             $item = new Item($this->mDb, $this);
-            $item->readDataByUuid($itemUUID);
+            if ($item->readDataByUuid($itemUUID)
+                && !InventoryAccessService::canViewCategory((int) $item->getValue('ini_cat_id'))) {
+                throw new Exception('SYS_NO_RIGHTS');
+            }
             $itemId = $item->getValue('ini_id');
 
             // remember the item
@@ -271,7 +271,7 @@ class ItemsData
     }
 
     /**
-     * Preload the data required to render a set of inventory items.
+     * Preload the data required to render inventory items visible to the current user.
      *
      * List views still call readItemData() for every row. Keeping that public API while loading
      * the item, field and borrowing records in a fixed number of queries prevents a growing
@@ -289,10 +289,11 @@ class ItemsData
         }
 
         $placeholders = implode(', ', array_fill(0, count($itemUUIDs), '?'));
+        $categoryVisibility = InventoryAccessService::getCategoryVisibilityCondition();
         $sql = 'SELECT * FROM ' . TBL_INVENTORY_ITEMS . '
                 WHERE ini_uuid IN (' . $placeholders . ')
-                  AND (ini_org_id IS NULL OR ini_org_id = ?);';
-        $statement = $this->mDb->queryPrepared($sql, array_merge($itemUUIDs, array($this->organizationId)));
+                  AND (ini_org_id IS NULL OR ini_org_id = ?)' . $categoryVisibility['sql'] . ';';
+        $statement = $this->mDb->queryPrepared($sql, array_merge($itemUUIDs, [$this->organizationId], $categoryVisibility['params']));
 
         $itemIds = array();
         while ($row = $statement->fetch()) {
@@ -373,8 +374,7 @@ class ItemsData
     }
 
     /**
-     * Reads the items out of database table @b adm_inventory_manager_items
-     * and stores the values to the @b items array.
+     * Store the items visible to the current user in the items array.
      *
      * @param string $search Optional search whose words may match different stored fields.
      * @return void
@@ -406,11 +406,12 @@ class ItemsData
         $dataCondition = $searchCondition['sql'] !== '' ? $searchCondition['sql']
             : ' AND EXISTS (SELECT 1 FROM ' . TBL_INVENTORY_ITEM_DATA
                 . ' WHERE ind_ini_id = ' . TBL_INVENTORY_ITEMS . '.ini_id)';
+        $categoryVisibility = InventoryAccessService::getCategoryVisibilityCondition();
         $sql = 'SELECT ini_id, ini_uuid, ini_cat_id, ini_status FROM ' . TBL_INVENTORY_ITEMS . '
                 WHERE (ini_org_id IS NULL
                     OR ini_org_id = ?)
-                ' . $sqlWhereCondition . $dataCondition . ';';
-        $statement = $this->mDb->queryPrepared($sql, array_merge([$this->organizationId], $searchCondition['params']));
+                ' . $sqlWhereCondition . $categoryVisibility['sql'] . $dataCondition . ';';
+        $statement = $this->mDb->queryPrepared($sql, array_merge([$this->organizationId], $categoryVisibility['params'], $searchCondition['params']));
 
         while ($row = $statement->fetch()) {
             $this->mItems[] = array('ini_id' => $row['ini_id'], 'ini_uuid' => $row['ini_uuid'], 'ini_cat_id' => $row['ini_cat_id'], 'ini_status' => $row['ini_status']);
@@ -441,8 +442,7 @@ class ItemsData
     }
 
     /**
-     * Reads the items for a user out of database table @b adm_inventory_manager_items
-     * and stores the values to the @b items array.
+     * Store the profile user's items that are visible to the current viewer.
      *
      * @param int $userId The id of the user for which the items should be read.
      * @param array $fieldNames The internal unique profile field names for which the items should be read
@@ -477,6 +477,9 @@ class ItemsData
             $sqlImfIds = substr($sqlImfIds, 0, -4) . ')';
         }
 
+        $categoryVisibility = InventoryAccessService::getCategoryVisibilityCondition();
+        $params = array_merge([$this->organizationId, $userId], $categoryVisibility['params']);
+
         // first read all item data for the given user
         $sql = 'SELECT DISTINCT ini_id, ini_uuid, ini_cat_id, ini_status FROM ' . TBL_INVENTORY_ITEM_DATA . '
                 INNER JOIN ' . TBL_INVENTORY_FIELDS . '
@@ -487,8 +490,8 @@ class ItemsData
                 WHERE (ini_org_id IS NULL
                     OR ini_org_id = ?)
                 AND ind_value = ?
-                ' . $sqlStatusCondition . ';';
-        $statement = $this->mDb->queryPrepared($sql, array($this->organizationId, $userId));
+                ' . $sqlStatusCondition . $categoryVisibility['sql'] . ';';
+        $statement = $this->mDb->queryPrepared($sql, $params);
 
         while ($row = $statement->fetch()) {
             $this->mItems[] = array('ini_id' => $row['ini_id'], 'ini_uuid' => $row['ini_uuid'], 'ini_cat_id' => $row['ini_cat_id'], 'ini_status' => $row['ini_status']);
@@ -503,8 +506,8 @@ class ItemsData
                 WHERE (ini_org_id IS NULL
                     OR ini_org_id = ?)
                     AND inb_last_receiver = ?
-                    ' . $sqlStatusCondition . ';';
-            $statement = $this->mDb->queryPrepared($sql, array($this->organizationId, $userId));
+                    ' . $sqlStatusCondition . $categoryVisibility['sql'] . ';';
+            $statement = $this->mDb->queryPrepared($sql, $params);
             // check if an item already exists in the items array
             while ($row = $statement->fetch()) {
                 // check if item already exists in the items array
