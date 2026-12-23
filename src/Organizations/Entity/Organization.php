@@ -961,10 +961,10 @@ class Organization extends Entity
     }
 
     /**
-     * Save the organization after checking changes to its parent organization.
+     * Save the organization after checking permissions and hierarchy for changes to its parent.
      * @param bool $updateFingerPrint Whether to update the creator or editor metadata.
      * @return bool Whether the organization was inserted or updated.
-     * @throws Exception
+     * @throws \Throwable
      */
     public function save(bool $updateFingerPrint = true): bool
     {
@@ -986,10 +986,58 @@ class Organization extends Entity
                     || !$gCurrentUser->isAdminOfOrganization($parentId)) {
                     throw new Exception('SYS_NO_RIGHTS');
                 }
+
+                return $this->saveWithValidParent($parentId, $updateFingerPrint);
             }
         }
 
         return parent::save($updateFingerPrint);
+    }
+
+    /**
+     * Lock the hierarchy while validating and saving a new parent for an organization without children.
+     * @param int $parentId ID of the proposed parent organization.
+     * @param bool $updateFingerPrint Whether to update the creator or editor metadata.
+     * @return bool Whether the organization was updated.
+     * @throws \Throwable
+     */
+    private function saveWithValidParent(int $parentId, bool $updateFingerPrint): bool
+    {
+        $ownsTransaction = !$this->db->isInTransaction();
+        if ($ownsTransaction) {
+            $this->db->startTransaction();
+        }
+
+        try {
+            $parents = $this->db->queryPrepared(
+                'SELECT org_id, org_org_id_parent FROM ' . TBL_ORGANIZATIONS . ' ORDER BY org_id FOR UPDATE'
+            )->fetchAll(\PDO::FETCH_KEY_PAIR);
+            $organizationId = (int)$this->getValue('org_id');
+            if (in_array($organizationId, array_map('intval', $parents), true)) {
+                throw new Exception('SYS_FIELD_INVALID_INPUT', array('SYS_PARENT_ORGANIZATION'));
+            }
+
+            $visited = array($organizationId => true);
+            while ($parentId > 0) {
+                if (isset($visited[$parentId]) || !array_key_exists($parentId, $parents)) {
+                    throw new Exception('SYS_FIELD_INVALID_INPUT', array('SYS_PARENT_ORGANIZATION'));
+                }
+                $visited[$parentId] = true;
+                $parentId = (int)$parents[$parentId];
+            }
+
+            $saved = parent::save($updateFingerPrint);
+            if ($ownsTransaction) {
+                $this->db->endTransaction();
+            }
+
+            return $saved;
+        } catch (\Throwable $exception) {
+            if ($ownsTransaction) {
+                $this->db->rollback();
+            }
+            throw $exception;
+        }
     }
 
     /**

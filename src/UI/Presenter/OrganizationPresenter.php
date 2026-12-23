@@ -27,7 +27,7 @@ use Admidio\Changelog\Service\ChangelogService;
 class OrganizationPresenter extends PagePresenter
 {
     /**
-     * Create the data for the edit form of an organization.
+     * Show the assigned parent and allow changes only for organizations without children.
      * @throws Exception
      */
     public function createEditForm()
@@ -84,26 +84,21 @@ class OrganizationPresenter extends PagePresenter
         );
 
         if ($gCurrentOrganization->countAllRecords() > 1) {
-            // Falls andere Orgas untergeordnet sind, darf diese Orga keiner anderen Orga untergeordnet werden
-            if (!$gCurrentOrganization->isParentOrganization()) {
+            if ($gCurrentOrganization->isChildOrganization()) {
                 $parentId = (int)$gCurrentOrganization->getValue('org_org_id_parent');
                 $sqlData = array();
                 $sqlData['query'] = 'SELECT org_id, org_longname
                                FROM ' . TBL_ORGANIZATIONS . '
                               WHERE org_id <> ? -- $gCurrentOrgId
-                                AND (org_org_id_parent IS NULL OR org_id = ?)
                            ORDER BY org_longname, org_shortname';
-                $sqlData['params'] = array($gCurrentOrgId, $parentId);
+                $sqlData['params'] = array($gCurrentOrgId);
                 $parentOptions = array(
-                    'defaultValue' => $parentId > 0 ? $parentId : '',
-                    'helpTextId' => 'SYS_PARENT_ORGANIZATION_DESC'
+                    'defaultValue' => $parentId,
+                    'helpTextId' => 'SYS_PARENT_ORGANIZATION_DESC',
+                    'property' => $gCurrentOrganization->isParentOrganization()
+                        ? FormPresenter::FIELD_DISABLED : FormPresenter::FIELD_REQUIRED,
+                    'showContextDependentFirstEntry' => false
                 );
-                if ($parentId > 0) {
-                    $parentOptions['property'] = FormPresenter::FIELD_REQUIRED;
-                    $parentOptions['showContextDependentFirstEntry'] = false;
-                } else {
-                    $parentOptions['firstEntry'] = array('', $gL10n->get('SYS_NONE'));
-                }
                 $formOrganization->addSelectBoxFromSql(
                     'org_org_id_parent',
                     $gL10n->get('SYS_PARENT_ORGANIZATION'),

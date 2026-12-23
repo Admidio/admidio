@@ -22,12 +22,14 @@ class OrganizationServiceTest extends AdministratorTestCase
     use PermissionContext;
 
     /**
-     * The dialog requires a parent and retains the current option for a nested child.
+     * Show the parent selection for organizations with an assigned parent and disable it if they have children.
      */
     public function testChildOrganizationFormRequiresItsParent(): void
     {
         $fixture = new AdmidioTestFixture($this->getDatabase());
-        $parent = $fixture->createAndSaveOrganization('Nested Parent', 'nested', (int)$GLOBALS['gCurrentOrgId']);
+        $rootId = (int)$GLOBALS['gCurrentOrgId'];
+        $parent = $fixture->createAndSaveOrganization('Nested Parent', 'nested', $rootId);
+        $otherParent = $fixture->createAndSaveOrganization('Other Nested Parent', 'other', $rootId);
         $child = $fixture->createAndSaveOrganization('Child Organization', 'child', $parent['org_id']);
         $organization = new Organization($this->getDatabase(), $child['org_id']);
         $organization->getSettingsManager()->setMulti(PreferenceDefinitions::defaults(), false);
@@ -35,7 +37,7 @@ class OrganizationServiceTest extends AdministratorTestCase
         $previousSession = $GLOBALS['gCurrentSession'];
         $GLOBALS['gCurrentSession'] = new Session($this->getDatabase(), COOKIE_PREFIX);
         try {
-            $this->withCurrentUser($GLOBALS['gCurrentUser'], $child['org_id'], true, function () use ($parent): void {
+            $this->withCurrentUser($GLOBALS['gCurrentUser'], $child['org_id'], true, function () use ($rootId, $parent, $otherParent, $child): void {
                 $presenter = new OrganizationPresenter();
                 $presenter->createEditForm();
 
@@ -44,9 +46,27 @@ class OrganizationServiceTest extends AdministratorTestCase
                 $optionIds = array_map('strval', array_column($field['values'], 'id'));
                 $this->assertSame(FormPresenter::FIELD_REQUIRED, $field['property']);
                 $this->assertSame($parent['org_id'], (int)$field['defaultValue']);
+                $this->assertContains((string)$rootId, $optionIds);
                 $this->assertContains((string)$parent['org_id'], $optionIds);
+                $this->assertContains((string)$otherParent['org_id'], $optionIds);
+                $this->assertNotContains((string)$child['org_id'], $optionIds);
                 $this->assertNotContains('', $optionIds);
             });
+
+            $fixture->createAndSaveOrganization('Grandchild Organization', 'grandchild', $child['org_id']);
+            $this->withCurrentUser($GLOBALS['gCurrentUser'], $child['org_id'], true, function () use ($parent): void {
+                $presenter = new OrganizationPresenter();
+                $presenter->createEditForm();
+                $elements = $presenter->getSmartyTemplate()->getTemplateVars('elements');
+                $field = $elements['org_org_id_parent'];
+                $this->assertSame(FormPresenter::FIELD_DISABLED, $field['property']);
+                $this->assertSame($parent['org_id'], (int)$field['defaultValue']);
+            });
+
+            $presenter = new OrganizationPresenter();
+            $presenter->createEditForm();
+            $elements = $presenter->getSmartyTemplate()->getTemplateVars('elements');
+            $this->assertArrayNotHasKey('org_org_id_parent', $elements);
         } finally {
             $GLOBALS['gCurrentSession'] = $previousSession;
         }
@@ -109,6 +129,32 @@ class OrganizationServiceTest extends AdministratorTestCase
         $this->assertTrue($child->save());
         $stored = new Organization($this->getDatabase(), $childId);
         $this->assertSame($newParent['org_id'], (int)$stored->getValue('org_org_id_parent'));
+    }
+
+    /**
+     * Even with administrator rights in the new parent, an organization with children cannot be moved.
+     */
+    public function testOrganizationWithChildrenCannotBeMoved(): void
+    {
+        $fixture = new AdmidioTestFixture($this->getDatabase());
+        $rootId = (int)$GLOBALS['gCurrentOrgId'];
+        $parent = $fixture->createAndSaveOrganization('Parent Organization', 'parent', $rootId);
+        $fixture->createAndSaveOrganization('Child Organization', 'child', $parent['org_id']);
+        $newParent = $fixture->createAndSaveOrganization('New Parent', 'newparent');
+        $role = $fixture->createAndSaveRoleWithRights('Administrator', $newParent['org_id'], array('rol_administrator' => 1));
+        $fixture->assignUserToRole((int)$GLOBALS['gCurrentUserId'], $role['rol_id']);
+        $organization = new Organization($this->getDatabase(), $parent['org_id']);
+        $organization->setValue('org_org_id_parent', $newParent['org_id']);
+
+        try {
+            $organization->save();
+            $this->fail('An organization with children was moved.');
+        } catch (Exception $exception) {
+            $this->assertSame('SYS_FIELD_INVALID_INPUT', $exception->getTranslationId());
+        }
+
+        $stored = new Organization($this->getDatabase(), $parent['org_id']);
+        $this->assertSame($rootId, (int)$stored->getValue('org_org_id_parent'));
     }
 
     /**
