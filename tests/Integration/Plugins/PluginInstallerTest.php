@@ -22,6 +22,7 @@ use Admidio\Infrastructure\Plugins\LegacyConfig;
 use Admidio\Infrastructure\Plugins\Plugin;
 use Admidio\Infrastructure\Plugins\PluginInstaller;
 use Admidio\Infrastructure\Plugins\PluginLoader;
+use Admidio\Infrastructure\Plugins\PluginPackage;
 use Admidio\Infrastructure\Plugins\PluginPages;
 use Admidio\Infrastructure\Plugins\PluginRegistry;
 use Admidio\Infrastructure\Plugins\PluginStore;
@@ -33,6 +34,7 @@ use Admidio\Preferences\Service\PreferencesService;
 use Admidio\Session\Entity\Session;
 use Admidio\Tests\Support\AdmidioTestFixture;
 use Admidio\Tests\Support\FilesystemTestCase;
+use Admidio\UI\Presenter\PagePresenter;
 use Admidio\UI\Presenter\PluginsPresenter;
 use FilesystemIterator;
 use RecursiveDirectoryIterator;
@@ -40,6 +42,7 @@ use RecursiveIteratorIterator;
 use ReflectionMethod;
 use ReflectionProperty;
 use RuntimeException;
+use Smarty\Template;
 use ZipArchive;
 
 class PluginInstallerTest extends FilesystemTestCase
@@ -1587,6 +1590,78 @@ class PluginInstallerTest extends FilesystemTestCase
         $this->assertTrue(PluginRegistry::isInstalled(self::PLUGIN_ID));
         $this->assertFalse(PluginRegistry::isEnabled(self::PLUGIN_ID));
         $this->assertSame('0', $this->preferences((int)$gCurrentOrgId, $plugin)[$plugin->getEnabledSettingName()]);
+    }
+
+    /**
+     * Verify that replacing plugin files from a ZIP clears the old compilation immediately.
+     */
+    public function testReplacingPluginZipClearsCompiledTemplate(): void
+    {
+        PluginInstaller::enable($this->plugin());
+        $template = $this->createTemplateForUpdate();
+        $compiledPath = $template->getCompiled()->filepath;
+        $this->assertSame('old template', $template->fetch());
+        $this->assertFileExists($compiledPath);
+
+        $archive = $this->createIsolatedDirectory('plugin-archive') . '/hello.zip';
+        $zip = new ZipArchive();
+        $this->assertTrue($zip->open($archive, ZipArchive::CREATE));
+        $this->assertTrue($zip->addFromString('hello/plugin.json', '{"version":"1.3.0"}'));
+        $this->assertTrue($zip->addFromString('hello/templates/plugin.hello.tpl', 'new template'));
+        $this->assertTrue($zip->setMtimeName('hello/templates/plugin.hello.tpl', time() - 3600));
+        $this->assertTrue($zip->close());
+
+        PluginPackage::install($archive, true);
+
+        $this->assertFileDoesNotExist($compiledPath);
+        $this->assertDirectoryExists(dirname($compiledPath));
+        $this->assertSame('new template', $this->getTemplateForUpdate()->fetch());
+    }
+
+    /**
+     * Verify that updating manually replaced plugin files recompiles a backdated template.
+     */
+    public function testUpdatingManuallyReplacedPluginClearsCompiledTemplate(): void
+    {
+        PluginInstaller::enable($this->plugin());
+        $template = $this->createTemplateForUpdate();
+        $compiledPath = $template->getCompiled()->filepath;
+        $this->assertSame('old template', $template->fetch());
+
+        $templatePath = $this->pluginsPath . '/hello/templates/plugin.hello.tpl';
+        $this->assertNotFalse(file_put_contents($templatePath, 'new template'));
+        $this->assertTrue(touch($templatePath, time() - 3600));
+        clearstatcache(true, $templatePath);
+        $this->assertSame('old template', $this->getTemplateForUpdate()->fetch());
+        $this->writeManifestVersion('1.3.0');
+
+        PluginInstaller::update($this->plugin());
+
+        $this->assertSame('1.3.0', PluginRegistry::getInstalledVersion(self::PLUGIN_ID));
+        $this->assertFileDoesNotExist($compiledPath);
+        $this->assertSame('new template', $this->getTemplateForUpdate()->fetch());
+    }
+
+    /**
+     * Prepare the old fixture template and register its compile artifact for cleanup.
+     */
+    private function createTemplateForUpdate(): Template
+    {
+        $directory = $this->pluginsPath . '/hello/templates';
+        $path = $this->createFixtureFile($directory, 'plugin.hello.tpl', 'old template');
+        $this->assertTrue(touch($path, time() - 7200));
+        $template = $this->getTemplateForUpdate();
+        $this->registerCleanupPath($template->getCompiled()->filepath);
+
+        return $template;
+    }
+
+    /**
+     * Resolve the plugin template with a fresh Smarty instance, as in a new request.
+     */
+    private function getTemplateForUpdate(): Template
+    {
+        return PagePresenter::createSmartyObject()->createTemplate($this->pluginsPath . '/hello/templates/plugin.hello.tpl');
     }
 
     /**
