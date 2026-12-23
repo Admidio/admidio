@@ -2489,7 +2489,7 @@ CREATE TABLE `%PREFIX%_users` (
 
 INSERT INTO `%PREFIX%_users` (`usr_id`, `usr_uuid`, `usr_login_name`, `usr_password`, `usr_photo`, `usr_text`, `usr_pw_reset_id`, `usr_pw_reset_timestamp`, `usr_last_login`, `usr_actual_login`, `usr_number_login`, `usr_date_invalid`, `usr_number_invalid`, `usr_usr_id_create`, `usr_timestamp_create`, `usr_usr_id_change`, `usr_timestamp_change`, `usr_valid`, `usr_tfa_secret`) VALUES
 (1, '7a854ed2-50db-49ee-9379-31d07f467d47', 'admin', '$2y$10$4t2PfiywA9CVkp5Tn3D1iOc5WpG5QWkq84zM1vZrfeGBpROMXvVie', NULL, NULL, NULL, NULL, '2025-10-05 13:27:49', '2025-10-05 13:28:17', 41, NULL, 0, 2, '2008-05-03 07:43:02', 354, '2009-02-24 08:43:02', 1, NULL),
-(2, '5b84e9c8-b9b9-44d1-acf2-29fbb1015d01', 'System', NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, 0, NULL, '2008-05-03 07:40:43', NULL, NULL, 0, NULL),
+(2, '5b84e9c8-b9b9-44d1-acf2-29fbb1015d01', 'SYS_SYSTEM', NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, 0, NULL, '2008-05-03 07:40:43', NULL, NULL, 0, NULL),
 (202, '93ce816e-7cfd-45e1-b025-a3644828c47c', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, 0, 1, '2008-04-26 18:44:59', NULL, NULL, 1, NULL),
 (203, 'f4361cf5-0b58-4602-b6f9-9ce4535b111f', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, 0, 1, '2008-04-26 18:44:59', 1, '2009-02-14 14:24:39', 1, NULL),
 (204, 'df18391b-e9a0-454a-ba0d-c589ade80b17', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, 0, 1, '2008-04-26 18:45:00', 1, '2009-02-14 19:45:00', 1, NULL),
@@ -4382,7 +4382,7 @@ INSERT INTO `%PREFIX%_user_data` (`usd_id`, `usd_usr_id`, `usd_usf_id`, `usd_val
 (13001, 1, 26, 'AdmidioApp'),
 (13002, 1, 28, '@admidio'),
 (13004, 1, 14, '1'),
-(13100, 2, 1, 'System'),
+(13100, 2, 1, 'SYS_SYSTEM'),
 (18011, 352, 14, '1'),
 (18081, 353, 14, '1'),
 (18131, 354, 22, 'Admidio'),
