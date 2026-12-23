@@ -20,7 +20,11 @@ class ReservationService
         $this->database = $database;
     }
 
-    /** Return the number of pending requests visible to reservation managers. */
+    /**
+     * Return the number of pending requests for items visible to the reservation manager.
+     *
+     * @param Database $database Connection used to count the requests.
+     */
     public static function countPendingReservations(Database $database): int
     {
         global $gCurrentOrgId, $gCurrentUser, $gCurrentUserId;
@@ -44,19 +48,29 @@ class ReservationService
         if (!$gCurrentUser->isAdministratorInventory()) {
             $queryParameters[] = $gCurrentUserId;
         }
+        $categoryVisibility = InventoryAccessService::getCategoryVisibilityCondition();
 
         return (int) $database->queryPrepared(
             'SELECT COUNT(*) FROM ' . TBL_INVENTORY_RESERVATIONS . '
              INNER JOIN ' . TBL_INVENTORY_ITEMS . ' ON ini_id = ivr_ini_id
                     ' . $keeperJoin . '
                    WHERE ini_org_id = ? AND ivr_status = ?'
-                    . (!$gCurrentUser->isAdministratorInventory() ? ' AND keeper_data.ind_value = ?' : ''),
-            $queryParameters,
+                    . (!$gCurrentUser->isAdministratorInventory() ? ' AND keeper_data.ind_value = ?' : '')
+                    . $categoryVisibility['sql'],
+            array_merge($queryParameters, $categoryVisibility['params']),
         )->fetchColumn();
     }
 
     /**
      * Creates a request only when no confirmed reservation overlaps the requested period.
+     *
+     * @param int $itemId Inventory item to reserve.
+     * @param DateTimeInterface $begin Start of the requested period.
+     * @param DateTimeInterface $end Exclusive end of the requested period.
+     * @param string $guestName Name of a requester without an account.
+     * @param string $guestEmail Email address of a requester without an account.
+     * @param int|null $eventId Optional event associated with the reservation.
+     * @param string $comment Additional information from the requester.
      */
     public function request(
         int $itemId,
@@ -79,6 +93,9 @@ class ReservationService
 
         return $this->withinReservationTransaction(function () use ($itemId, $begin, $end, $guestName, $guestEmail, $eventId, $comment, $gCurrentUser, $gSettingsManager, $gValidLogin): Reservation {
             $item = $this->getItemInCurrentOrganization($itemId);
+            if (!InventoryAccessService::canViewCategory((int) $item->getValue('ini_cat_id'))) {
+                throw new Exception('SYS_NO_RIGHTS');
+            }
             if ($item->isRetired()) {
                 throw new Exception('SYS_INVALID_PAGE_VIEW');
             }
@@ -111,7 +128,14 @@ class ReservationService
         });
     }
 
-    /** Create exactly one follow-up request for the latest rejected or cancelled event reservation. */
+    /**
+     * Create exactly one follow-up request for the latest rejected or cancelled event reservation.
+     *
+     * @param int $itemId Inventory item to reserve again.
+     * @param int $eventId Event associated with the previous reservation.
+     * @param DateTimeInterface $begin Start of the requested period.
+     * @param DateTimeInterface $end Exclusive end of the requested period.
+     */
     public function requestAgainForEvent(int $itemId, int $eventId, DateTimeInterface $begin, DateTimeInterface $end): Reservation
     {
         global $gCurrentUser, $gSettingsManager, $gValidLogin;
@@ -124,6 +148,9 @@ class ReservationService
 
         return $this->withinReservationTransaction(function () use ($itemId, $eventId, $begin, $end, $gCurrentUser, $gSettingsManager, $gValidLogin): Reservation {
             $item = $this->getItemInCurrentOrganization($itemId);
+            if (!InventoryAccessService::canViewCategory((int) $item->getValue('ini_cat_id'))) {
+                throw new Exception('SYS_NO_RIGHTS');
+            }
             if ($item->isRetired()) {
                 throw new Exception('SYS_INVALID_PAGE_VIEW');
             }
