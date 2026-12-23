@@ -2430,7 +2430,8 @@ class FormPresenter
     /**
      * Validates the input of a form against the form definition. Therefore, this method needs
      * the $_POST variable as parameter $fieldValues. An exception is thrown if a required
-     * form field doesn't have a value in the $fieldValues array. EEmails and urls must have a
+     * form field doesn't have a value in the $fieldValues array. CAPTCHA fields require a valid
+     * string response even when required-field styling is disabled. Emails and URLs must have a
      * valid format. The method will return an array with all form input with sanitized html
      * from editor fields and html free content of all other fields.
      * @param array $fieldValues Array with field name as key and field value as array value.
@@ -2481,8 +2482,10 @@ class FormPresenter
                 continue;
             }
 
-            // check if element is required and given value in array $fieldValues is empty
-            if (isset($element['property']) && $element['property'] === $this::FIELD_REQUIRED) {
+            $property = $element['property'] ?? self::FIELD_DEFAULT;
+            $isCaptcha = $element['type'] === 'captcha';
+
+            if ($property === self::FIELD_REQUIRED || ($isCaptcha && $property !== self::FIELD_DISABLED)) {
                 if (isset($fieldValues[$element['id']])) {
                     if ((is_array($fieldValues[$element['id']]) && count($fieldValues[$element['id']]) === 0)
                         || (!is_array($fieldValues[$element['id']]) && (string)$fieldValues[$element['id']] === '')) {
@@ -2497,7 +2500,7 @@ class FormPresenter
                     // if field is required and no value is set then throw an exception
                     throw new Exception('SYS_FIELD_EMPTY', array($element['label']));
                 }
-            } elseif (isset($element['property']) && $element['property'] === $this::FIELD_DISABLED) {
+            } elseif ($property === self::FIELD_DISABLED) {
                 // No value should be set if a field is marked as disabled. The browser does not
                 // submit a disabled control at all, so there is nothing the user could have
                 // entered. Continue with the next element instead of only dropping the value:
@@ -2513,6 +2516,14 @@ class FormPresenter
             }
 
             if (isset($fieldValues[$element['id']])) {
+                if ($isCaptcha) {
+                    $captchaValue = $fieldValues[$element['id']];
+                    if (!is_string($captchaValue)) {
+                        throw new Exception('SYS_CAPTCHA_CODE_INVALID');
+                    }
+                    $this->validateCaptcha($captchaValue);
+                }
+
                 // remove html from every input value
                 $validFieldValues[$element['id']] = StringUtils::strStripTags($fieldValues[$element['id']]);
 
@@ -2523,9 +2534,6 @@ class FormPresenter
                 // check value depending on the field type
                 if (!is_array($fieldValues[$element['id']]) && strlen($fieldValues[$element['id']]) > 0) {
                     switch ($element['type']) {
-                        case 'captcha':
-                            $this->validateCaptcha($fieldValues[$element['id']]);
-                            break;
                         case 'date':
                             if (DateTimeUtils::parseDate($fieldValues[$element['id']]) === null) {
                                 throw new Exception('The date "' . $element['label'] . '" has an invalid date format!');
