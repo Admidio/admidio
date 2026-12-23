@@ -28,11 +28,13 @@ use Admidio\Infrastructure\Plugins\PluginStore;
 use Admidio\Infrastructure\Plugins\PluginUninstallScriptException;
 use Admidio\Infrastructure\Utils\FileSystemUtils;
 use Admidio\Menu\Entity\MenuEntry;
+use Admidio\Organizations\Entity\Organization;
 use Admidio\Preferences\Service\PreferenceDefinitions;
 use Admidio\Preferences\Service\PreferencesService;
 use Admidio\Session\Entity\Session;
 use Admidio\Tests\Support\AdmidioTestFixture;
 use Admidio\Tests\Support\FilesystemTestCase;
+use Admidio\Tests\Support\PermissionContext;
 use Admidio\UI\Presenter\PluginsPresenter;
 use FilesystemIterator;
 use RecursiveDirectoryIterator;
@@ -42,8 +44,13 @@ use ReflectionProperty;
 use RuntimeException;
 use ZipArchive;
 
+/**
+ * Verify plugin lifecycle operations with real organizations and isolated plugin files.
+ */
 class PluginInstallerTest extends FilesystemTestCase
 {
+    use PermissionContext;
+
     /**
      * The fixture plugin, and the version its manifest declares.
      */
@@ -550,6 +557,82 @@ class PluginInstallerTest extends FilesystemTestCase
 
         $this->assertSame($runsBefore + 1, (int)$GLOBALS['helloPluginEntryFileRuns']);
         $this->assertTrue(PluginLoader::isLoaded(self::PLUGIN_ID));
+    }
+
+    /**
+     * Create a child of the current organization for plugin permission checks.
+     * @return int ID of the new child organization.
+     */
+    private function createChildOrganization(): int
+    {
+        global $gCurrentOrgId;
+
+        $child = $this->getFixture()->createAndSaveOrganization('Child Organization', 'CHILD');
+        $organization = new Organization($this->getDatabase(), $child['org_id']);
+        $organization->setValue('org_org_id_parent', $gCurrentOrgId);
+        $organization->save();
+
+        return $child['org_id'];
+    }
+
+    /**
+     * Provide the CLI operations that modify plugins for the entire installation.
+     * @return array<string,array{string}> Command callback for each operation.
+     */
+    public static function installationCommands(): array
+    {
+        return array(
+            'install' => array('pluginInstall'),
+            'first activation' => array('pluginEnable'),
+            'update' => array('pluginUpdate'),
+            'remove' => array('pluginRemove')
+        );
+    }
+
+    /**
+     * Verify that a child organization cannot perform an installation-wide plugin operation.
+     * @param string $method CLI callback for the operation under test.
+     * @dataProvider installationCommands
+     */
+    public function testChildOrganizationCannotManageInstallation(string $method): void
+    {
+        global $gCurrentUser, $gL10n;
+
+        $childId = $this->createChildOrganization();
+        if (in_array($method, array('pluginUpdate', 'pluginRemove'), true)) {
+            PluginInstaller::enable($this->plugin());
+        }
+
+        $this->expectException(Exception::class);
+        $this->expectExceptionMessage($gL10n->get('SYS_NO_RIGHTS'));
+
+        $this->withCurrentUser($gCurrentUser, $childId, true, function () use ($method) {
+            CoreTasks::$method(array(self::PLUGIN_ID), self::CLI_OPTIONS);
+        });
+    }
+
+    /**
+     * Verify that a child organization can enable and disable a plugin installed in the root organization.
+     */
+    public function testChildOrganizationCanToggleInstalledPlugin(): void
+    {
+        global $gCurrentUser;
+
+        $childId = $this->createChildOrganization();
+        $plugin = $this->plugin();
+        PluginInstaller::enable($plugin);
+        $componentId = PluginRegistry::getComponentId(self::PLUGIN_ID);
+
+        $this->withCurrentUser($gCurrentUser, $childId, true, function () use ($plugin) {
+            $this->assertFalse(PluginRegistry::isEnabled(self::PLUGIN_ID));
+            PluginInstaller::enable($plugin);
+            $this->assertTrue(PluginRegistry::isEnabled(self::PLUGIN_ID));
+            PluginInstaller::disable($plugin);
+            $this->assertFalse(PluginRegistry::isEnabled(self::PLUGIN_ID));
+        });
+
+        $this->assertTrue(PluginRegistry::isEnabled(self::PLUGIN_ID));
+        $this->assertSame($componentId, PluginRegistry::getComponentId(self::PLUGIN_ID));
     }
 
     /**

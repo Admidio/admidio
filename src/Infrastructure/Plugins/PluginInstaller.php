@@ -43,6 +43,29 @@ final class PluginInstaller
     }
 
     /**
+     * Check whether the current organization may manage plugins for the entire installation.
+     * Callers must also check the actor's administration rights.
+     * @return bool Whether the current organization has no parent.
+     */
+    public static function canManageInstallation(): bool
+    {
+        global $gCurrentOrganization;
+
+        return isset($gCurrentOrganization) && !$gCurrentOrganization->isChildOrganization();
+    }
+
+    /**
+     * Require a root organization for an installation-wide plugin operation.
+     * @throws Exception If the current organization may only manage its own plugin settings.
+     */
+    public static function requireInstallationAccess(): void
+    {
+        if (!self::canManageInstallation()) {
+            throw new Exception('SYS_NO_RIGHTS');
+        }
+    }
+
+    /**
      * Install a plugin: run its installation SQL, create its component record, give its preferences
      * a row in every organization and add its menu entry.
      *
@@ -431,10 +454,9 @@ final class PluginInstaller
     /**
      * Enable a plugin for the current organization, preparing it first if that has not happened yet.
      *
-     * Whether a plugin has a component record and preference rows is not a state an administrator
-     * has any reason to think about: to them a plugin on disk is available and one they switched on
-     * is enabled. So the first organization that enables a plugin is what installs it, and every
-     * organization after that only flips its own preference.
+     * The first activation creates the component record and preferences for the entire installation
+     * and requires a root organization. Once installed, activation only changes the current
+     * organization's preference.
      *
      * A plugin that was not enabled in the current organization before gets the action
      * **plugin_enabled**, see announceStateChange(), for what it has to prepare per organization.
@@ -449,6 +471,7 @@ final class PluginInstaller
         $wasEnabled = PluginRegistry::isEnabled($plugin->id);
 
         if (!PluginRegistry::isInstalled($plugin->id)) {
+            self::requireInstallationAccess();
             self::install($plugin);
 
             /*

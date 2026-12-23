@@ -9112,8 +9112,17 @@ final class CoreTasks
         return 0;
     }
 
+    /**
+     * Install a plugin from the store or an archive in a root organization.
+     * @param array $arguments Positional arguments identifying the plugin or installation source.
+     * @param array $options Command and output options supplied by the CLI.
+     * @return int CLI exit code.
+     * @throws Exception If the operation is not allowed or fails.
+     */
     public static function pluginInstall(array $arguments, array $options): int
     {
+        PluginInstaller::requireInstallationAccess();
+
         $source = CliApplication::requireArgument($arguments, 0, 'source');
         $replace = CliApplication::optionBool($options, 'replace', false) === true;
 
@@ -9350,8 +9359,17 @@ final class CoreTasks
         return 0;
     }
 
+    /**
+     * Update a plugin in a root organization, fetching newer files if available.
+     * @param array $arguments Positional arguments identifying the plugin or installation source.
+     * @param array $options Command and output options supplied by the CLI.
+     * @return int CLI exit code.
+     * @throws Exception If the operation is not allowed or fails.
+     */
     public static function pluginUpdate(array $arguments, array $options): int
     {
+        PluginInstaller::requireInstallationAccess();
+
         $plugin = self::resolvePlugin(CliApplication::requireArgument($arguments, 0, 'plugin'));
         $plugin = PluginInstaller::updateWithNewerFiles($plugin);
         CliApplication::writeSuccess('Plugin updated to version ' . $plugin->version . '.', $options);
@@ -9423,8 +9441,17 @@ final class CoreTasks
         );
         return 0;
     }
+    /**
+     * Remove a plugin from the entire installation in a root organization.
+     * @param array $arguments Positional arguments identifying the plugin or installation source.
+     * @param array $options Command and output options supplied by the CLI.
+     * @return int CLI exit code.
+     * @throws Exception If the operation is not allowed or fails.
+     */
     public static function pluginRemove(array $arguments, array $options): int
     {
+        PluginInstaller::requireInstallationAccess();
+
         $id = CliApplication::requireArgument($arguments, 0, 'plugin');
         $plugin = PluginRegistry::get($id);
 

@@ -374,11 +374,9 @@ final class PluginPages
     /**
      * Answer a request for a page of a plugin that may not run, and end the request.
      *
-     * An administrator who opens a page of a plugin that waits for its update gets a page that can
-     * run the update and then loads the page that was asked for, instead of only being told to go to
-     * the plugin manager. Everybody else, and every other refusal, gets the message the exception
-     * carries: as JSON for a request of a script, as a message page otherwise.
-     * @param string $id Plugin ID.
+     * A root organization administrator can run a pending update and return to the requested page.
+     * Other refusals use the exception message as JSON for AJAX requests or as a message page.
+     * @param string $id ID of the plugin that owns the requested page.
      * @param Throwable $exception Why the page may not run.
      * @return never
      */
@@ -390,7 +388,7 @@ final class PluginPages
         $get = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET';
 
         if (!$ajax && $get && isset($gCurrentUser) && $gCurrentUser->isAdministrator()
-            && PluginRegistry::isEnabled($id)
+            && PluginInstaller::canManageInstallation() && PluginRegistry::isEnabled($id)
             && PluginRegistry::getState($id) === PluginRegistry::STATE_UPDATE) {
             try {
                 self::showUpdatePage(PluginRegistry::get($id));

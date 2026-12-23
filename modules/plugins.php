@@ -17,7 +17,6 @@
  *             upload        - Install the plugin of that ZIP file
  *             settings      - Show the settings of a plugin as the content of a dialog
  *             settings_save - Save the settings a plugin was given in that dialog
- *             install       - Install a plugin
  *             upload_check  - Inspect an uploaded archive for prerelease confirmation without installing it
  *             enable        - Enable a plugin for the current organization. A plugin with a menu
  *                             entry of its own (Plugin::wantsMenuEntry()) answers with a redirect
@@ -60,6 +59,10 @@ try {
     // check rights to use this module
     if (!$gCurrentUser->isAdministrator()) {
         throw new Exception('SYS_NO_RIGHTS');
+    }
+
+    if (in_array($getMode, array('add', 'upload_form', 'upload', 'upload_check', 'store_install', 'update', 'remove'), true)) {
+        PluginInstaller::requireInstallationAccess();
     }
 
     /*
