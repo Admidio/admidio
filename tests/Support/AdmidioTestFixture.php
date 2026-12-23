@@ -46,9 +46,10 @@ class AdmidioTestFixture
      *
      * @param string $name Organization name
      * @param string $shortName Organization short name
+     * @param int|null $parentId ID of the parent organization when creating a child organization
      * @return array Organization data with org_id
      */
-    public function createAndSaveOrganization(string $name, string $shortName = ''): array
+    public function createAndSaveOrganization(string $name, string $shortName = '', ?int $parentId = null): array
     {
         if (empty($shortName)) {
             $shortName = strtolower(str_replace(' ', '', $name));
@@ -62,6 +63,7 @@ class AdmidioTestFixture
         // them back gets something meaningful.
         $org->setValue('org_homepage', 'https://www.example.local');
         $org->setValue('org_email_administrator', 'admin@example.local');
+        $org->setValue('org_org_id_parent', $parentId);
         $org->save();
 
         // org_shortname is varchar(10) with a unique index, and the collation is case insensitive,

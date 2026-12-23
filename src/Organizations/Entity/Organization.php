@@ -17,6 +17,7 @@ use Admidio\Roles\Entity\Role;
 use Admidio\Infrastructure\Entity\Entity;
 use Admidio\Infrastructure\Entity\Text;
 use Admidio\Roles\Entity\RolesRights;
+use Admidio\Users\Entity\User;
 use Ramsey\Uuid\Uuid;
 use Admidio\Infrastructure\Exception;
 use Admidio\Changelog\Entity\LogChanges;
@@ -957,6 +958,38 @@ class Organization extends Entity
     public function isParentOrganization(): bool
     {
         return count($this->getChildOrganizations()) > 0;
+    }
+
+    /**
+     * Save the organization after checking changes to its parent organization.
+     * @param bool $updateFingerPrint Whether to update the creator or editor metadata.
+     * @return bool Whether the organization was inserted or updated.
+     * @throws Exception
+     */
+    public function save(bool $updateFingerPrint = true): bool
+    {
+        global $gCurrentUser, $gValidLogin;
+
+        $parentColumn = $this->columnsInfos['org_org_id_parent'];
+        if (!$this->isNewRecord() && $parentColumn['changed']) {
+            $parentValue = $this->getValue('org_org_id_parent');
+            if ($parentValue === null || $parentValue === '') {
+                if ((int)$parentColumn['previousValue'] > 0) {
+                    throw new Exception('SYS_FIELD_EMPTY', array('SYS_PARENT_ORGANIZATION'));
+                }
+            } else {
+                $parentId = filter_var($parentValue, FILTER_VALIDATE_INT, array('options' => array('min_range' => 1)));
+                if ($parentId === false) {
+                    throw new Exception('SYS_FIELD_INVALID_INPUT', array('SYS_PARENT_ORGANIZATION'));
+                }
+                if (empty($gValidLogin) || !($gCurrentUser instanceof User)
+                    || !$gCurrentUser->isAdminOfOrganization($parentId)) {
+                    throw new Exception('SYS_NO_RIGHTS');
+                }
+            }
+        }
+
+        return parent::save($updateFingerPrint);
     }
 
     /**

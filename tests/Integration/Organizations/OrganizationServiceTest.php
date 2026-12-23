@@ -3,20 +3,113 @@
 namespace Admidio\Tests\Integration\Organizations;
 
 use Admidio\Infrastructure\Entity\Entity;
+use Admidio\Infrastructure\Exception;
 use Admidio\Organizations\Entity\Organization;
 use Admidio\Organizations\Service\OrganizationService;
 use Admidio\Preferences\Service\PreferenceDefinitions;
 use Admidio\Session\Entity\Session;
+use Admidio\Tests\Support\AdmidioTestFixture;
 use Admidio\Tests\Support\AdministratorTestCase;
 use Admidio\Tests\Support\PermissionContext;
 use Admidio\UI\Presenter\FormPresenter;
+use Admidio\UI\Presenter\OrganizationPresenter;
 
 /**
- * Tests setting up a sub-organization through the service that the organization module calls.
+ * Tests creating sub-organizations and changing their parent relationships.
  */
 class OrganizationServiceTest extends AdministratorTestCase
 {
     use PermissionContext;
+
+    /**
+     * The dialog requires a parent and retains the current option for a nested child.
+     */
+    public function testChildOrganizationFormRequiresItsParent(): void
+    {
+        $fixture = new AdmidioTestFixture($this->getDatabase());
+        $parent = $fixture->createAndSaveOrganization('Nested Parent', 'nested', (int)$GLOBALS['gCurrentOrgId']);
+        $child = $fixture->createAndSaveOrganization('Child Organization', 'child', $parent['org_id']);
+        $organization = new Organization($this->getDatabase(), $child['org_id']);
+        $organization->getSettingsManager()->setMulti(PreferenceDefinitions::defaults(), false);
+
+        $previousSession = $GLOBALS['gCurrentSession'];
+        $GLOBALS['gCurrentSession'] = new Session($this->getDatabase(), COOKIE_PREFIX);
+        try {
+            $this->withCurrentUser($GLOBALS['gCurrentUser'], $child['org_id'], true, function () use ($parent): void {
+                $presenter = new OrganizationPresenter();
+                $presenter->createEditForm();
+
+                $elements = $presenter->getSmartyTemplate()->getTemplateVars('elements');
+                $field = $elements['org_org_id_parent'];
+                $optionIds = array_map('strval', array_column($field['values'], 'id'));
+                $this->assertSame(FormPresenter::FIELD_REQUIRED, $field['property']);
+                $this->assertSame($parent['org_id'], (int)$field['defaultValue']);
+                $this->assertContains((string)$parent['org_id'], $optionIds);
+                $this->assertNotContains('', $optionIds);
+            });
+        } finally {
+            $GLOBALS['gCurrentSession'] = $previousSession;
+        }
+    }
+
+    /**
+     * A direct entity save cannot remove an existing parent even with field validation disabled.
+     */
+    public function testChildOrganizationCannotLoseItsParent(): void
+    {
+        $parentId = (int)$GLOBALS['gCurrentOrgId'];
+        $fixture = new AdmidioTestFixture($this->getDatabase());
+        $data = $fixture->createAndSaveOrganization('Child Organization', 'child', $parentId);
+        $child = new Organization($this->getDatabase(), $data['org_id']);
+        $child->setValue('org_org_id_parent', null, false);
+
+        try {
+            $child->save();
+            $this->fail('The child organization was saved without its parent.');
+        } catch (Exception $exception) {
+            $this->assertSame('SYS_FIELD_EMPTY', $exception->getTranslationId());
+        }
+
+        $stored = new Organization($this->getDatabase(), $data['org_id']);
+        $this->assertSame($parentId, (int)$stored->getValue('org_org_id_parent'));
+    }
+
+    /**
+     * The same parent change is rejected until the administrator has rights in the new parent.
+     */
+    public function testChangingParentRequiresAdministratorRightsInNewParent(): void
+    {
+        $fixture = new AdmidioTestFixture($this->getDatabase());
+        $childId = (int)$GLOBALS['gCurrentOrgId'];
+        $oldParent = $fixture->createAndSaveOrganization('Old Parent', 'oldparent');
+        $newParent = $fixture->createAndSaveOrganization('New Parent', 'newparent');
+        $this->getDatabase()->queryPrepared(
+            'UPDATE ' . TBL_ORGANIZATIONS . ' SET org_org_id_parent = ? WHERE org_id = ?',
+            array($oldParent['org_id'], $childId)
+        );
+        $child = new Organization($this->getDatabase(), $childId);
+
+        // Saving unrelated changes must still work without rights in the current parent.
+        $child->setValue('org_longname', 'Updated child organization');
+        $this->assertTrue($child->save());
+
+        $child->setValue('org_org_id_parent', $newParent['org_id']);
+        try {
+            $child->save();
+            $this->fail('The parent was changed without administrator rights in the new parent.');
+        } catch (Exception $exception) {
+            $this->assertSame('SYS_NO_RIGHTS', $exception->getTranslationId());
+        }
+        $stored = new Organization($this->getDatabase(), $childId);
+        $this->assertSame($oldParent['org_id'], (int)$stored->getValue('org_org_id_parent'));
+
+        $role = $fixture->createAndSaveRoleWithRights('Administrator', $newParent['org_id'], array('rol_administrator' => 1));
+        $fixture->assignUserToRole((int)$GLOBALS['gCurrentUserId'], $role['rol_id']);
+
+        $this->assertTrue($child->save());
+        $stored = new Organization($this->getDatabase(), $childId);
+        $this->assertSame($newParent['org_id'], (int)$stored->getValue('org_org_id_parent'));
+    }
 
     /**
      * Submit the form for a new sub-organization while the given organization is the current one.

@@ -86,23 +86,30 @@ class OrganizationPresenter extends PagePresenter
         if ($gCurrentOrganization->countAllRecords() > 1) {
             // Falls andere Orgas untergeordnet sind, darf diese Orga keiner anderen Orga untergeordnet werden
             if (!$gCurrentOrganization->isParentOrganization()) {
+                $parentId = (int)$gCurrentOrganization->getValue('org_org_id_parent');
                 $sqlData = array();
                 $sqlData['query'] = 'SELECT org_id, org_longname
                                FROM ' . TBL_ORGANIZATIONS . '
                               WHERE org_id <> ? -- $gCurrentOrgId
-                                AND org_org_id_parent IS NULL
+                                AND (org_org_id_parent IS NULL OR org_id = ?)
                            ORDER BY org_longname, org_shortname';
-                $sqlData['params'] = array($gCurrentOrgId);
+                $sqlData['params'] = array($gCurrentOrgId, $parentId);
+                $parentOptions = array(
+                    'defaultValue' => $parentId > 0 ? $parentId : '',
+                    'helpTextId' => 'SYS_PARENT_ORGANIZATION_DESC'
+                );
+                if ($parentId > 0) {
+                    $parentOptions['property'] = FormPresenter::FIELD_REQUIRED;
+                    $parentOptions['showContextDependentFirstEntry'] = false;
+                } else {
+                    $parentOptions['firstEntry'] = array('', $gL10n->get('SYS_NONE'));
+                }
                 $formOrganization->addSelectBoxFromSql(
                     'org_org_id_parent',
                     $gL10n->get('SYS_PARENT_ORGANIZATION'),
                     $gDb,
                     $sqlData,
-                    array(
-                        'defaultValue' => $gCurrentOrganization->getValue('org_org_id_parent'),
-                        'firstEntry' => array('', $gL10n->get('SYS_NONE')),
-                        'helpTextId' => 'SYS_PARENT_ORGANIZATION_DESC'
-                    )
+                    $parentOptions
                 );
             }
 
