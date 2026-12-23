@@ -2,6 +2,7 @@
 
 namespace Admidio\Inventory\Service;
 
+use Admidio\Infrastructure\Database;
 use Admidio\UI\Presenter\InventoryPresenter;
 
 /**
@@ -9,6 +10,27 @@ use Admidio\UI\Presenter\InventoryPresenter;
  */
 class InventoryAccessService
 {
+    /**
+     * Restrict an item query to categories visible to the current visitor.
+     *
+     * @param string $categoryColumn Trusted SQL column name, optionally qualified.
+     * @return array{sql: string, params: array<int, int>}
+     */
+    public static function getCategoryVisibilityCondition(string $categoryColumn = 'ini_cat_id'): array
+    {
+        global $gCurrentUser;
+
+        $categoryIds = $gCurrentUser->getAllVisibleCategories('IVT');
+        if ($categoryIds === []) {
+            return ['sql' => ' AND 1 = 0', 'params' => []];
+        }
+
+        return [
+            'sql' => ' AND ' . $categoryColumn . ' IN (' . Database::getQmForValues($categoryIds) . ')',
+            'params' => $categoryIds,
+        ];
+    }
+
     /**
      * Whether the current visitor may view the inventory module.
      */

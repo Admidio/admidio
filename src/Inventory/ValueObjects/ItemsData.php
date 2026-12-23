@@ -197,6 +197,8 @@ class ItemsData
      */
     public function readItemData(string $itemUUID = ''): void
     {
+        global $gCurrentUser;
+
         if (count($this->mItemFields) === 0) {
             $this->readItemFields();
         }
@@ -210,7 +212,10 @@ class ItemsData
             }
 
             $item = new Item($this->mDb, $this);
-            $item->readDataByUuid($itemUUID);
+            if ($item->readDataByUuid($itemUUID)
+                && !in_array((int) $item->getValue('ini_cat_id'), $gCurrentUser->getAllVisibleCategories('IVT'), true)) {
+                throw new Exception('SYS_NO_RIGHTS');
+            }
             $itemId = $item->getValue('ini_id');
 
             // remember the item
@@ -275,10 +280,11 @@ class ItemsData
         }
 
         $placeholders = implode(', ', array_fill(0, count($itemUUIDs), '?'));
+        $categoryVisibility = InventoryAccessService::getCategoryVisibilityCondition();
         $sql = 'SELECT * FROM ' . TBL_INVENTORY_ITEMS . '
                 WHERE ini_uuid IN (' . $placeholders . ')
-                  AND (ini_org_id IS NULL OR ini_org_id = ?);';
-        $statement = $this->mDb->queryPrepared($sql, array_merge($itemUUIDs, array($this->organizationId)));
+                  AND (ini_org_id IS NULL OR ini_org_id = ?)' . $categoryVisibility['sql'] . ';';
+        $statement = $this->mDb->queryPrepared($sql, array_merge($itemUUIDs, [$this->organizationId], $categoryVisibility['params']));
 
         $itemIds = array();
         while ($row = $statement->fetch()) {
@@ -392,11 +398,12 @@ class ItemsData
         $dataCondition = $searchCondition['sql'] !== '' ? $searchCondition['sql']
             : ' AND EXISTS (SELECT 1 FROM ' . TBL_INVENTORY_ITEM_DATA
                 . ' WHERE ind_ini_id = ' . TBL_INVENTORY_ITEMS . '.ini_id)';
+        $categoryVisibility = InventoryAccessService::getCategoryVisibilityCondition();
         $sql = 'SELECT ini_id, ini_uuid, ini_cat_id, ini_status FROM ' . TBL_INVENTORY_ITEMS . '
                 WHERE (ini_org_id IS NULL
                     OR ini_org_id = ?)
-                ' . $sqlWhereCondition . $dataCondition . ';';
-        $statement = $this->mDb->queryPrepared($sql, array_merge([$this->organizationId], $searchCondition['params']));
+                ' . $sqlWhereCondition . $categoryVisibility['sql'] . $dataCondition . ';';
+        $statement = $this->mDb->queryPrepared($sql, array_merge([$this->organizationId], $categoryVisibility['params'], $searchCondition['params']));
 
         while ($row = $statement->fetch()) {
             $this->mItems[] = array('ini_id' => $row['ini_id'], 'ini_uuid' => $row['ini_uuid'], 'ini_cat_id' => $row['ini_cat_id'], 'ini_status' => $row['ini_status']);
@@ -463,6 +470,9 @@ class ItemsData
             $sqlImfIds = substr($sqlImfIds, 0, -4) . ')';
         }
 
+        $categoryVisibility = InventoryAccessService::getCategoryVisibilityCondition();
+        $params = array_merge([$this->organizationId, $userId], $categoryVisibility['params']);
+
         // first read all item data for the given user
         $sql = 'SELECT DISTINCT ini_id, ini_uuid, ini_cat_id, ini_status FROM ' . TBL_INVENTORY_ITEM_DATA . '
                 INNER JOIN ' . TBL_INVENTORY_FIELDS . '
@@ -473,8 +483,8 @@ class ItemsData
                 WHERE (ini_org_id IS NULL
                     OR ini_org_id = ?)
                 AND ind_value = ?
-                ' . $sqlStatusCondition . ';';
-        $statement = $this->mDb->queryPrepared($sql, array($this->organizationId, $userId));
+                ' . $sqlStatusCondition . $categoryVisibility['sql'] . ';';
+        $statement = $this->mDb->queryPrepared($sql, $params);
 
         while ($row = $statement->fetch()) {
             $this->mItems[] = array('ini_id' => $row['ini_id'], 'ini_uuid' => $row['ini_uuid'], 'ini_cat_id' => $row['ini_cat_id'], 'ini_status' => $row['ini_status']);
@@ -489,8 +499,8 @@ class ItemsData
                 WHERE (ini_org_id IS NULL
                     OR ini_org_id = ?)
                     AND inb_last_receiver = ?
-                    ' . $sqlStatusCondition . ';';
-            $statement = $this->mDb->queryPrepared($sql, array($this->organizationId, $userId));
+                    ' . $sqlStatusCondition . $categoryVisibility['sql'] . ';';
+            $statement = $this->mDb->queryPrepared($sql, $params);
             // check if an item already exists in the items array
             while ($row = $statement->fetch()) {
                 // check if item already exists in the items array
