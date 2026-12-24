@@ -840,8 +840,11 @@ class PreferencesPresenter extends PagePresenter
     }
 
     /**
-     * Generates the HTML of the form from the plugin overview preferences and will return the complete HTML.
-     * @return string Returns the complete HTML of the form from the contact preferences.
+     * Generates the HTML of the form from the overview preferences and will return the complete HTML.
+     *
+     * The form arranges the overview widgets: their order, their width in columns and the number of
+     * columns of the overview page.
+     * @return string Returns the complete HTML of the form from the overview preferences.
      * @throws Exception
      * @throws \Smarty\Exception
      */
@@ -849,9 +852,11 @@ class PreferencesPresenter extends PagePresenter
     {
         global $gL10n, $gCurrentSession;
 
+        $columns = PluginWidget::getColumns();
+
         // A widget whose plugin does not store its position cannot be ordered in this form.
         $overviewPlugins = array_values(array_filter(
-            $this->overviewWidgets(),
+            $this->overviewWidgets($columns),
             static fn(array $overviewPlugin): bool => $overviewPlugin['sequence']['key'] !== ''
         ));
 
@@ -878,13 +883,30 @@ class PreferencesPresenter extends PagePresenter
             $gL10n->get('SYS_OVERVIEW_EXTENSIONS_SEQUENCE_DESC')
         );
 
-        // add hidden inputs for the plugin sequence
+        $columnValues = array();
+        for ($number = 1; $number <= PluginWidget::MAX_COLUMNS; $number++) {
+            $columnValues[(string)$number] = (string)$number;
+        }
+        $formOverview->addSelectBox(
+            'overview_columns',
+            $gL10n->get('SYS_NUMBER_OF_COLUMNS'),
+            $columnValues,
+            array('defaultValue' => (string)$columns, 'showContextDependentFirstEntry' => false, 'helpTextId' => 'SYS_OVERVIEW_COLUMNS_DESC')
+        );
+
+        // add hidden inputs for the plugin sequence and width
         foreach ($overviewPlugins as $overviewPlugin) {
             $formOverview->addInput(
                 $overviewPlugin['sequence']['key'],
                 '',
                 $overviewPlugin['sequence']['value'],
                 array('type' => 'number', 'property' => FormPresenter::FIELD_HIDDEN)
+            );
+            $formOverview->addInput(
+                $overviewPlugin['width']['key'],
+                '',
+                $overviewPlugin['width']['value'],
+                array('type' => 'number', 'minNumber' => 1, 'maxNumber' => PluginWidget::MAX_COLUMNS, 'property' => FormPresenter::FIELD_HIDDEN)
             );
         }
 
@@ -896,6 +918,7 @@ class PreferencesPresenter extends PagePresenter
 
         $smarty = $this->getSmartyTemplate();
         $smarty->assign('overviewPlugins', $overviewPlugins);
+        $smarty->assign('overviewColumns', $columns);
         $formOverview->addToSmarty($smarty);
         $gCurrentSession->addFormObject($formOverview);
         return $smarty->fetch('preferences/preferences.overview.tpl');
@@ -906,10 +929,12 @@ class PreferencesPresenter extends PagePresenter
      *
      * A declaration exists whether the widget is visible in this request or not, so a widget an
      * administrator switched off is listed here as well and can be switched on again.
-     * @return array<int,array{id: string, name: string, icon: string, enabled: bool, sequence: array{key: string, value: int}}>
+     * @param int $columns Number of columns of the overview. A width is limited to it, so the form
+     *                     shows each widget as wide as the overview page does.
+     * @return array<int,array{id: string, name: string, icon: string, enabled: bool, sequence: array{key: string, value: int}, width: array{key: string, value: int}}>
      * @throws Exception
      */
-    private function overviewWidgets(): array
+    private function overviewWidgets(int $columns): array
     {
         $widgets = array();
 
@@ -922,6 +947,13 @@ class PreferencesPresenter extends PagePresenter
                 'sequence' => array(
                     'key' => $declaration['sequencePreference'],
                     'value' => PluginWidget::getSequence($declaration['sequencePreference'], $declaration['sequence'])
+                ),
+                'width' => array(
+                    'key' => $declaration['widthPreference'],
+                    'value' => PluginWidget::limitWidth(
+                        PluginWidget::getWidth($declaration['widthPreference'], $declaration['width']),
+                        $columns
+                    )
                 )
             );
         }

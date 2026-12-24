@@ -9,6 +9,7 @@ namespace Admidio\Tests\Unit\Plugins;
 use Admidio\Hooks\Hooks;
 use Admidio\Infrastructure\Plugins\PluginRegistry;
 use Admidio\Infrastructure\Plugins\PluginWidget;
+use Admidio\Preferences\Service\PreferenceDefinitions;
 use Admidio\Tests\Unit\Plugins\Support\PluginSettingsDouble;
 use Admidio\Tests\Unit\Plugins\Support\PluginTestCase;
 
@@ -49,7 +50,7 @@ final class PluginWidgetTest extends PluginTestCase
         });
 
         $this->assertSame(
-            array(array('id' => 'birthday', 'name' => 'Birthdays', 'sequence' => 20, 'html' => '<p>Ada</p>')),
+            array(array('id' => 'birthday', 'name' => 'Birthdays', 'sequence' => 20, 'width' => 1, 'html' => '<p>Ada</p>')),
             PluginWidget::collect($this->page())
         );
     }
@@ -136,7 +137,9 @@ final class PluginWidgetTest extends PluginTestCase
                 'icon' => 'bi-emoji-smile',
                 'sequencePreference' => 'hello_overview_sequence',
                 'enabledPreference' => 'hello_plugin_enabled',
-                'sequence' => PluginWidget::DEFAULT_SEQUENCE
+                'sequence' => PluginWidget::DEFAULT_SEQUENCE,
+                'widthPreference' => 'hello_overview_width',
+                'width' => PluginWidget::DEFAULT_WIDTH
             )),
             PluginWidget::getDeclarations()
         );
@@ -145,6 +148,7 @@ final class PluginWidgetTest extends PluginTestCase
                 'id' => 'hello',
                 'name' => 'Hello',
                 'sequence' => PluginWidget::DEFAULT_SEQUENCE,
+                'width' => PluginWidget::DEFAULT_WIDTH,
                 'html' => '<p>Ada</p>'
             )),
             PluginWidget::collect($this->page())
@@ -227,6 +231,91 @@ final class PluginWidgetTest extends PluginTestCase
         PluginWidget::register(PluginRegistry::get('hello'), static fn(): string => '');
 
         $this->assertSame(array(), PluginWidget::collect($this->page()));
+    }
+
+    /**
+     * @testdox register() gives the widget a width preference that the preferences form can save
+     */
+    public function testRegisterRegistersTheWidthPreference(): void
+    {
+        PluginWidget::register(PluginRegistry::get('hello'), static fn(): string => 'x');
+
+        $this->assertSame('hello_overview_width', PluginWidget::getWidthPreferenceName('hello'));
+        $this->assertTrue(PreferenceDefinitions::isSupported('hello_overview_width'));
+        $this->assertSame('int', PreferenceDefinitions::definition('hello_overview_width')['type']);
+    }
+
+    /**
+     * @testdox The name of the width preference follows the setting key of the plugin
+     */
+    public function testWidthPreferenceName(): void
+    {
+        $this->assertSame('latest_documents_files_overview_width', PluginWidget::getWidthPreferenceName('latest-documents-files'));
+    }
+
+    /**
+     * @testdox A registered widget is as wide as its preference says, and as its declared width without one
+     */
+    public function testWidthComesFromThePreference(): void
+    {
+        PluginWidget::register(PluginRegistry::get('hello'), static fn(): string => 'x', array('width' => 2));
+
+        $this->assertSame(2, PluginWidget::getDeclarations()['hello']['width']);
+        $this->assertSame(2, PluginWidget::collect($this->page())[0]['width'],
+            'a widget without a stored width has the width the plugin declared');
+
+        $GLOBALS['gSettingsManager'] = new PluginSettingsDouble(array('hello_overview_width' => '3'));
+
+        $this->assertSame(3, PluginWidget::collect($this->page())[0]['width']);
+    }
+
+    /**
+     * @testdox A widget is never wider than the overview has columns
+     */
+    public function testWidthIsLimitedToTheColumns(): void
+    {
+        $GLOBALS['gSettingsManager'] = new PluginSettingsDouble(array(
+            'overview_columns' => '3',
+            'hello_overview_width' => '5'
+        ));
+        PluginWidget::register(PluginRegistry::get('hello'), static fn(): string => 'x');
+        Hooks::addFilter(PluginWidget::HOOK, static function (array $widgets): array {
+            $widgets[] = array('id' => 'wide', 'sequence' => 1, 'width' => 9, 'html' => 'w');
+            $widgets[] = array('id' => 'narrow', 'sequence' => 2, 'width' => 0, 'html' => 'n');
+            return $widgets;
+        });
+
+        $this->assertSame(
+            array('wide' => 3, 'narrow' => 1, 'hello' => 3),
+            array_column(PluginWidget::collect($this->page()), 'width', 'id')
+        );
+        $this->assertSame(5, PluginWidget::getWidth('hello_overview_width'),
+            'the stored width stays, so raising the number of columns makes the widget wide again');
+    }
+
+    /**
+     * @testdox The overview has the columns of its preference, between 1 and the maximum
+     * @dataProvider columnValues
+     */
+    public function testColumnsComeFromThePreference(?string $stored, int $expected): void
+    {
+        $GLOBALS['gSettingsManager'] = new PluginSettingsDouble($stored === null ? array() : array('overview_columns' => $stored));
+
+        $this->assertSame($expected, PluginWidget::getColumns());
+    }
+
+    /**
+     * @return array<string,array{0: ?string, 1: int}>
+     */
+    public static function columnValues(): array
+    {
+        return array(
+            'no preference yet' => array(null, PluginWidget::DEFAULT_COLUMNS),
+            'three columns' => array('3', 3),
+            'the maximum' => array('9', PluginWidget::MAX_COLUMNS),
+            'more than the maximum' => array('12', PluginWidget::MAX_COLUMNS),
+            'less than one' => array('0', 1)
+        );
     }
 
     /**

@@ -1,6 +1,7 @@
 <?php
 namespace Admidio\Preferences\Service;
 
+use Admidio\Infrastructure\Plugins\PluginWidget;
 use Admidio\Infrastructure\Utils\StringUtils;
 use Admidio\Inventory\Entity\Reservation;
 use Admidio\Inventory\ValueObjects\ItemsData;
@@ -162,6 +163,7 @@ final class PreferenceDefinitions
             'logout_minutes' => array('default' => '20', 'type' => 'int', 'minimum' => 0, 'maximum' => 9999),
             'homepage_logout' => array('default' => 'modules/overview.php', 'maxLength' => 250, 'required' => true),
             'homepage_login' => array('default' => 'modules/overview.php', 'maxLength' => 250, 'required' => true),
+            'overview_columns' => array('default' => (string)PluginWidget::DEFAULT_COLUMNS, 'type' => 'int', 'minimum' => 1, 'maximum' => PluginWidget::MAX_COLUMNS),
             'enable_password_recovery' => array('default' => '1', 'type' => 'bool'),
             'two_factor_authentication_enabled' => array('default' => '0', 'type' => 'bool'),
             'system_backup_path' => array('default' => '', 'maxLength' => 250),

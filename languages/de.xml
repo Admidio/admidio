@@ -772,6 +772,7 @@
   <string name="SYS_DQUOTE">Anführungszeichen (\")</string>
   <string name="SYS_DRAG_AND_DROP_FILES">Dateien per Drag &amp; Drop hier ablegen</string>
   <string name="SYS_DRAG_AND_DROP_PHOTOS">Fotos per Drag &amp; Drop hier ablegen</string>
+  <string name="SYS_DRAG_TO_CHANGE_WIDTH">Ziehen, um die Breite zu ändern</string>
   <string name="SYS_DROPDOWN_DATE_INTERVAL_LISTBOX">Dropdown-Listenfeld (Datumsintervall)</string>
   <string name="SYS_DROPDOWN_LISTBOX">Dropdown-Listenfeld</string>
   <string name="SYS_DROPDOWN_MULTISELECT_LISTBOX">Dropdown-Listenfeld (Mehrfachauswahl)</string>
@@ -899,6 +900,8 @@
   <string name="SYS_EXTENSION">Erweiterung</string>
   <string name="SYS_EXTENSIONS">Erweiterungen</string>
   <string name="SYS_EXTENSIONS_AVAILABLE">Verfügbare Erweiterungen</string>
+  <string name="SYS_EXTENSION_COLUMNS_WIDE">#VAR1#: #VAR2# von #VAR3# Spalten breit</string>
+  <string name="SYS_EXTENSION_POSITION">#VAR1#: Position #VAR2# von #VAR3#</string>
   <string name="SYS_FACEBOOK">Facebook</string>
   <string name="SYS_FATHER">Vater</string>
   <string name="SYS_FAVICON_FILE">Favicon-Datei</string>
@@ -1258,6 +1261,8 @@
   <string name="SYS_MAINTAIN_USER_RELATION_TYPES_DESC">Es können Beziehungstypen (Elternteil - Kind) definiert werden. Zu jeder definierten Beziehung wird der Typ (asymmetrisch, symmetrisch oder unidirektional) hinterlegt, sowie die Profilbearbeitungsrechte innerhalb der Beziehung festgelegt.</string>
   <string name="SYS_MAKE_FORMER">Du kannst diesen Kontakt zu einer/einem Ehemaligen machen. Dabei werden die Daten nicht gelöscht, sondern nur alle Rollenmitgliedschaften beendet. Das hat den Vorteil, dass du später immer sehen kannst, welche Daten und Rollen du diesem Kontakt zugewiesen hattest.</string>
   <string name="SYS_MAKE_FORMER_SELECTION">Du kannst die ausgewählten Kontakte zu Ehemaligen machen. Dabei werden die Daten nicht gelöscht, sondern nur alle Rollenmitgliedschaften beendet. Das hat den Vorteil, dass du später immer sehen kannst, welche Daten und Rollen du diesen Kontakten zugewiesen hattest.</string>
+  <string name="SYS_MAKE_NARROWER">#VAR1# schmaler machen</string>
+  <string name="SYS_MAKE_WIDER">#VAR1# breiter machen</string>
   <string name="SYS_MALE">Männlich</string>
   <string name="SYS_MANAGE_CATEGORY_REPORTS">Kategoriereporte verwalten</string>
   <string name="SYS_MANAGE_NEW_REGISTRATIONS_DESC">Gäste, die sich auf der Homepage registriert haben, werden hier aufgelistet und können freigeschaltet oder abgewiesen werden.</string>
@@ -1445,8 +1450,10 @@
   <string name="SYS_OUTBOUND_URL_NOT_ALLOWED">Admidio darf Anfragen nur an öffentliche HTTPS-Adressen senden. Diese URL kann nicht verwendet werden.</string>
   <string name="SYS_OVERHANG">Überhang</string>
   <string name="SYS_OVERVIEW">Übersicht</string>
+  <string name="SYS_OVERVIEW_COLUMNS_DESC">Anzahl der Spalten der Übersichtsseite auf breiten Bildschirmen. Auf kleineren Bildschirmen werden die Erweiterungen in zwei Spalten oder untereinander angezeigt. Eine Erweiterung kann sich über mehrere Spalten erstrecken.</string>
   <string name="SYS_OVERVIEW_EXTENSIONS">Übersicht Erweiterungen</string>
-  <string name="SYS_OVERVIEW_EXTENSIONS_SEQUENCE_DESC">Das Erscheinungsbild der Übersichts-Erweiterungen auf der Übersichtsseite kann hier geändert werden. Die Reihenfolge der Erweiterungen kann per Drag &amp; Drop (große Bildschirme) oder durch Klicken auf die Verschieben-Schaltflächen (kleine Bildschirme) geändert werden. Die neue Reihenfolge wird erst nach dem Speichern der Einstellungen wirksam!</string>
+  <string name="SYS_OVERVIEW_EXTENSIONS_SEQUENCE_DESC">Die Reihenfolge der Erweiterungen auf der Übersichtsseite kannst du per Drag &amp; Drop oder mit ihren Pfeil-Schaltflächen ändern. Um eine Erweiterung schmaler oder breiter zu machen, ziehst du an ihrem rechten Rand oder verwendest ihre Minus- und Plus-Schaltflächen. Die Änderungen werden erst nach dem Speichern der Einstellungen wirksam!</string>
+  <string name="SYS_OVERVIEW_WIDE_SCREEN_PREVIEW">Nur auf einem breiten Bildschirm zeigt die Übersichtsseite die gewählte Anzahl an Spalten. Verwende ein breiteres Fenster, um zu sehen, wie die Erweiterungen in Zeilen angeordnet werden.</string>
   <string name="SYS_PAGE_NEXT">Nächste</string>
   <string name="SYS_PAGE_PREVIOUS">Vorherige</string>
   <string name="SYS_PARAMETER1_AND_PARAMETER2"
@@ -2378,6 +2385,7 @@
   <string name="SYS_WEEKDAYS">Wochentage</string>
   <string name="SYS_WEEKLY">Wöchentlich</string>
   <string name="SYS_WIDTH">Breite</string>
+  <string name="SYS_WIDTH_IN_COLUMNS">Breite in Spalten</string>
   <string name="SYS_WIFE">Ehefrau</string>
   <string name="SYS_WORKSHEET_NAMEINDEX">Arbeitsblatt (Index oder Name)</string>
   <string name="SYS_WRITE_EMAIL">E-Mail schreiben</string>

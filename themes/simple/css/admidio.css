@@ -1269,6 +1269,117 @@ tr.admidio-event-highlight {
     border-radius: inherit;
 }
 
+/* Overview page: the widgets fill the columns from left to right and wrap into rows.
+   Small screens show one column, from sm on two columns, and from lg on as many as the
+   preference overview_columns says. A widget spans as many columns as its width class.
+   All selectors have the same specificity, so a later rule overrides an earlier one:
+   keep the order and do not add :not() or child selectors. */
+.admidio-overview-grid {
+    display: grid;
+    gap: 1.5rem;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 576px) {
+    .admidio-overview-columns-2,
+    .admidio-overview-columns-3,
+    .admidio-overview-columns-4,
+    .admidio-overview-columns-5,
+    .admidio-overview-columns-6,
+    .admidio-overview-columns-7,
+    .admidio-overview-columns-8,
+    .admidio-overview-columns-9 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .admidio-overview-width-2,
+    .admidio-overview-width-3,
+    .admidio-overview-width-4,
+    .admidio-overview-width-5,
+    .admidio-overview-width-6,
+    .admidio-overview-width-7,
+    .admidio-overview-width-8,
+    .admidio-overview-width-9 {
+        grid-column: span 2;
+    }
+}
+
+@media (min-width: 992px) {
+    .admidio-overview-columns-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .admidio-overview-columns-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .admidio-overview-columns-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .admidio-overview-columns-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .admidio-overview-columns-7 { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+    .admidio-overview-columns-8 { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+    .admidio-overview-columns-9 { grid-template-columns: repeat(9, minmax(0, 1fr)); }
+
+    .admidio-overview-width-3 { grid-column: span 3; }
+    .admidio-overview-width-4 { grid-column: span 4; }
+    .admidio-overview-width-5 { grid-column: span 5; }
+    .admidio-overview-width-6 { grid-column: span 6; }
+    .admidio-overview-width-7 { grid-column: span 7; }
+    .admidio-overview-width-8 { grid-column: span 8; }
+    .admidio-overview-width-9 { grid-column: span 9; }
+}
+
+/* The overview editor in the preferences shows the same grid with a card per widget. */
+#adm_preferences_form_overview .admidio-overview-plugin .card {
+    cursor: move;
+}
+
+#adm_preferences_form_overview .admidio-overview-placeholder {
+    border: 2px dashed var(--bs-border-color);
+    border-radius: var(--bs-border-radius-lg);
+}
+
+/* Buttons of the overview editor that cannot be used at the moment stay focusable for the keyboard. */
+#adm_preferences_form_overview .admidio-icon-link[aria-disabled="true"] {
+    opacity: 0.35;
+    cursor: default;
+    pointer-events: none;
+}
+
+/* Grip on the right edge of a widget in the overview editor. It sits in the gap between two
+   widgets and is only offered where the configured columns are shown. */
+#adm_preferences_form_overview .admidio-overview-plugin {
+    position: relative;
+}
+
+#adm_preferences_form_overview .admidio-overview-resize-handle {
+    display: none;
+}
+
+@media (min-width: 992px) {
+    #adm_preferences_form_overview .admidio-overview-resize-handle {
+        position: absolute;
+        top: 0;
+        right: -0.75rem;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 1.5rem;
+        height: 100%;
+        cursor: ew-resize;
+        touch-action: none;
+    }
+}
+
+#adm_preferences_form_overview .admidio-overview-resize-handle::after {
+    content: "";
+    width: 4px;
+    height: 2.5rem;
+    border-radius: 2px;
+    background-color: var(--bs-secondary-color);
+    opacity: 0.4;
+}
+
+#adm_preferences_form_overview .admidio-overview-resize-handle:hover::after,
+#adm_preferences_form_overview .admidio-overview-resize-handle.admidio-overview-resizing::after {
+    background-color: var(--bs-primary);
+    opacity: 1;
+}
+
 /* The login widget on the overview already sits in a tinted card. Use a slightly
    darker background for the nested registration card to preserve the contrast it
    has on the standalone login page. */

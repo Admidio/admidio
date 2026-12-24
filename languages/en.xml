@@ -773,6 +773,7 @@
   <string name="SYS_DQUOTE">Double quote (")</string>
   <string name="SYS_DRAG_AND_DROP_FILES">Drag &amp; drop files here</string>
   <string name="SYS_DRAG_AND_DROP_PHOTOS">Drag &amp; drop photos here</string>
+  <string name="SYS_DRAG_TO_CHANGE_WIDTH">Drag to change the width</string>
   <string name="SYS_DROPDOWN_DATE_INTERVAL_LISTBOX">Drop-down list box (date interval)</string>
   <string name="SYS_DROPDOWN_LISTBOX">Drop-down list box</string>
   <string name="SYS_DROPDOWN_MULTISELECT_LISTBOX">Drop-down list box (multi-select)</string>
@@ -900,6 +901,8 @@
   <string name="SYS_EXTENSION">Extension</string>
   <string name="SYS_EXTENSIONS">Extensions</string>
   <string name="SYS_EXTENSIONS_AVAILABLE">Available extensions</string>
+  <string name="SYS_EXTENSION_COLUMNS_WIDE">#VAR1#: #VAR2# of #VAR3# columns wide</string>
+  <string name="SYS_EXTENSION_POSITION">#VAR1#: position #VAR2# of #VAR3#</string>
   <string name="SYS_FACEBOOK">Facebook</string>
   <string name="SYS_FATHER">Father</string>
   <string name="SYS_FAVICON_FILE">Favicon file</string>
@@ -1271,6 +1274,8 @@
   <string name="SYS_MAINTAIN_USER_RELATION_TYPES_DESC">Define relationship types, such as parent and child. For each relationship, choose whether it is asymmetrical, symmetrical, or unidirectional, and configure permissions to edit the related users\' profiles.</string>
   <string name="SYS_MAKE_FORMER">You can mark this contact as a former contact. This ends all role memberships while preserving the contact\'s data, so you can still see their information and previous role assignments.</string>
   <string name="SYS_MAKE_FORMER_SELECTION">You can mark the selected contacts as former contacts. This ends all their role memberships while preserving their data, so you can still see their information and previous role assignments.</string>
+  <string name="SYS_MAKE_NARROWER">Make #VAR1# narrower</string>
+  <string name="SYS_MAKE_WIDER">Make #VAR1# wider</string>
   <string name="SYS_MALE">Male</string>
   <string name="SYS_MANAGE_CATEGORY_REPORTS">Manage category reports</string>
   <string name="SYS_MANAGE_NEW_REGISTRATIONS_DESC">View, approve, or reject new visitor registrations.</string>
@@ -1462,8 +1467,10 @@
   <string name="SYS_OUTBOUND_URL_NOT_ALLOWED">Admidio may only send requests to public HTTPS addresses. This URL cannot be used.</string>
   <string name="SYS_OVERHANG">Overhang</string>
   <string name="SYS_OVERVIEW">Overview</string>
+  <string name="SYS_OVERVIEW_COLUMNS_DESC">Number of columns of the overview page on wide screens. On smaller screens the extensions are shown in two columns or one below the other. An extension can span several columns.</string>
   <string name="SYS_OVERVIEW_EXTENSIONS">Overview extensions</string>
-  <string name="SYS_OVERVIEW_EXTENSIONS_SEQUENCE_DESC">Change the order of extensions on the overview page using drag and drop on larger screens or the move buttons on smaller screens.\n\nThe new order takes effect only after you save the settings.</string>
+  <string name="SYS_OVERVIEW_EXTENSIONS_SEQUENCE_DESC">Change the order of extensions on the overview page using drag and drop or their arrow buttons. To make an extension narrower or wider, drag its right edge or use its minus and plus buttons.\n\nThe changes take effect only after you save the settings.</string>
+  <string name="SYS_OVERVIEW_WIDE_SCREEN_PREVIEW">Only on a wide screen does the overview page show the chosen number of columns. Use a wider window to see how the extensions are arranged in rows.</string>
   <string name="SYS_PAGE_NEXT">Next</string>
   <string name="SYS_PAGE_PREVIOUS">Previous</string>
   <string name="SYS_PARAMETER1_AND_PARAMETER2" description="Two parameters are connected with an and">#VAR1# and #VAR2#</string>
@@ -2429,6 +2436,7 @@
   <string name="SYS_WEEKDAY_SHORT">Abbreviated (e.g. Tue)</string>
   <string name="SYS_WEEKLY">Weekly</string>
   <string name="SYS_WIDTH">Width</string>
+  <string name="SYS_WIDTH_IN_COLUMNS">Width in columns</string>
   <string name="SYS_WIFE">Wife</string>
   <string name="SYS_WITHDRAW">Withdraw</string>
   <string name="SYS_WORKSHEET_NAMEINDEX">Worksheet (index or name)</string>
