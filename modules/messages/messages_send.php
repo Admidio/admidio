@@ -42,17 +42,6 @@ try {
         $postListUuid = admFuncVariableIsValid($_POST, 'list_uuid', 'uuid');
     }
 
-    // check form field input and sanitized it from malicious content
-    $messagesSendForm = $gCurrentSession->getFormObject($_POST['adm_csrf_token']);
-    $formValues = $messagesSendForm->validate($_POST);
-
-    if (isset($_POST['msg_to'])) {
-        $postTo = $_POST['msg_to'];
-        if ($getMsgType === Message::MESSAGE_TYPE_PM && $getUsrUUID === '' && UUID::isValid($postTo[0])) {
-            $getUsrUUID = $postTo[0];
-        }
-    }
-
     // if message not PM it must be Email and then directly check the parameters
     if ($getMsgType !== Message::MESSAGE_TYPE_PM) {
         $getMsgType = Message::MESSAGE_TYPE_EMAIL;
@@ -81,7 +70,9 @@ try {
     $message->readDataByUuid($getMsgUUID);
 
     if ($getMsgUUID !== '') {
-        $getMsgType = $message->getValue('msg_type');
+        if ($getMsgType !== $message->getValue('msg_type')) {
+            throw new Exception('SYS_INVALID_PAGE_VIEW');
+        }
         // Only the sender of an email or a participant of a PM may use an existing message.
         if (!$gValidLogin || $gCurrentUserId <= 0
             || ($gCurrentUserId !== (int) $message->getValue('msg_usr_id_sender')
@@ -89,7 +80,23 @@ try {
                     || $gCurrentUserId !== (int) $message->getConversationPartner()))) {
             throw new Exception('SYS_INVALID_PAGE_VIEW');
         }
-    } else {
+    }
+
+    $messagesSendForm = $gCurrentSession->getFormObject($_POST['adm_csrf_token']);
+    $expectedFormId = $getMsgType === Message::MESSAGE_TYPE_PM ? 'adm_pm_send_form' : 'adm_email_send_form';
+    if ($messagesSendForm->getAttributes()['id'] !== $expectedFormId) {
+        throw new Exception('SYS_INVALID_PAGE_VIEW');
+    }
+    $formValues = $messagesSendForm->validate($_POST);
+
+    if (isset($_POST['msg_to'])) {
+        $postTo = $_POST['msg_to'];
+        if ($getMsgType === Message::MESSAGE_TYPE_PM && $getUsrUUID === '' && UUID::isValid($postTo[0])) {
+            $getUsrUUID = $postTo[0];
+        }
+    }
+
+    if ($getMsgUUID === '') {
         $message->setValue('msg_type', $getMsgType);
         $message->setValue('msg_usr_id_sender', $gCurrentUserId);
         $message->setValue('msg_subject', $formValues['msg_subject']);

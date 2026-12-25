@@ -258,7 +258,7 @@ try {
         $form->addMultilineTextInput(
             'msg_body',
             $gL10n->get('SYS_MESSAGE'),
-            $message->getContent('database'),
+            SecurityUtils::encodeHTML($message->getContent('database')),
             10,
             array('maxLength' => 254, 'property' => FormPresenter::FIELD_REQUIRED)
         );
@@ -573,7 +573,7 @@ try {
             $form->addMultilineTextInput(
                 'msg_body',
                 $gL10n->get('SYS_TEXT'),
-                $message->getContent('database'),
+                SecurityUtils::encodeHTML($message->getContent('database')),
                 10,
                 array('property' => FormPresenter::FIELD_REQUIRED)
             );
