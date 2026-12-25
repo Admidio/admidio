@@ -34,7 +34,7 @@
             {foreach $list as $row}
                 <tr id="row_{$row.uuid}">
                     <td><i class="{$row.icon}" data-bs-toggle="tooltip" title="{$row.title}"></i></td>
-                    <td style="word-break: break-word;"><a href="{$row.url}"{if !$row.folder} data-adm-file-preview{/if}>{$row.name}</a>
+                    <td style="word-break: break-word;"><a href="{$row.url}"{if !$row.folder} data-adm-file-preview{/if}>{$row.name|escape:'html'}</a>
                         {if strlen($row.description) > 0}
                             <i class="bi bi-info-circle-fill admidio-info-icon" data-bs-toggle="popover"
                                 data-bs-html="false" data-bs-trigger="hover click" data-bs-placement="auto"
@@ -76,7 +76,7 @@
             {foreach $unregisteredList as $row}
                 <tr>
                     <td><i class="{$row.icon}" data-bs-toggle="tooltip" title="{$row.title}"></i></td>
-                    <td>{$row.name}</td>
+                    <td>{$row.name|escape:'html'}</td>
                     <td class="text-end">{$row.size}</td>
                     <td class="text-end">
                         <a class="admidio-icon-link admidio-send-csrf-token" data-url="{$row.url}" data-csrf-token="{$row.csrfToken}">

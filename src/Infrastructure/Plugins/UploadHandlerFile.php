@@ -36,35 +36,38 @@ class UploadHandlerFile extends UploadHandler
      * Override the default method to handle the specific things of the download module and
      * update the database after file was successfully uploaded.
      * This method has the same parameters as the default.
-     * @param string $uploaded_file
-     * @param string $name
-     * @param int $size
-     * @param        $type
-     * @param        $error
-     * @param null $index
-     * @param null $content_range
+     * @param string|null $uploaded_file Temporary upload path, if provided by PHP.
+     * @param string $name Filename supplied by the client.
+     * @param int $size Size reported for the upload, in bytes.
+     * @param string $type Media type reported by the client.
+     * @param int|null $error PHP upload error code, if available.
+     * @param int|null $index File index in a multipart request.
+     * @param array|null $content_range Byte range for a chunked upload.
      * @return stdClass
      */
     protected function handle_file_upload($uploaded_file, $name, $size, $type, $error, $index = null, $content_range = null): stdClass
     {
         global $gSettingsManager, $gDb, $gLogger, $gDisableFileUpload;
 
+        $file = new stdClass();
+        $file->name = $name;
+        $writtenFile = null;
+
         try {
+            SecurityUtils::validateCsrfToken($_REQUEST['adm_csrf_token'] ?? '');
+            if ($gDisableFileUpload) {
+                throw new Exception('File upload disabled in global config file!');
+            }
+            StringUtils::strIsValidFileName($name, false);
+            if (!FileSystemUtils::allowedFileExtension($name)) {
+                throw new Exception('SYS_FILE_EXTENSION_INVALID');
+            }
+
             $file = parent::handle_file_upload($uploaded_file, $name, $size, $type, $error, $index, $content_range);
             if (isset($file->error)) {
                 throw new Exception($file->error);
             }
-
-            if ($gDisableFileUpload) {
-                throw new Exception('File upload disabled in global config file!');
-            }
-
-            // check filename and throw exception if something is wrong
-            StringUtils::strIsValidFileName($name, false);
-
-            if (!FileSystemUtils::allowedFileExtension($name)) {
-                throw new Exception('SYS_FILE_EXTENSION_INVALID');
-            }
+            $writtenFile = $this->get_upload_path($file->name);
 
             // check filesize against module settings (check total size if content-range is used)
             $totalSize = ($content_range && isset($content_range[3])) ? (int)$content_range[3] : $file->size;
@@ -96,41 +99,19 @@ class UploadHandlerFile extends UploadHandler
                 $newFile->sendNotification();
             }
         } catch (Exception $e) {
-            try {
-                FileSystemUtils::deleteFileIfExists($this->options['upload_dir'] . $file->name);
-            } catch (\RuntimeException $exception) {
-                $gLogger->error('Could not delete file!', array('filePath' => $this->options['upload_dir'] . $file->name));
-                // TODO
+            // Use the path returned by the upload handler before any filename changes.
+            if ($writtenFile !== null && is_file($writtenFile) && !unlink($writtenFile)) {
+                $gLogger->error('Could not delete file!', array('filePath' => $writtenFile));
             }
             // remove XSS from filename before the name will be shown in the error message
             $file->name = SecurityUtils::encodeHTML(StringUtils::strStripTags($file->name));
             $file->error = $e->getMessage();
-            // the uploaded part was deleted, so the client must not continue a chunked upload after this size
+            // Tell the client to stop a failed chunked upload.
             $file->size = 0;
 
             return $file;
         }
 
         return $file;
-    }
-
-    /**
-     * Override the default method to handle specific form data that will be set when creating the Javascript
-     * file upload object. Here we validate the CSRF token that will be set. If the check failed an error will
-     * be set and the file upload will be canceled.
-     * @param string $file
-     * @param int $index
-     */
-    protected function handle_form_data($file, $index)
-    {
-        // ADM Start
-        try {
-            // check the CSRF token of the form against the session token
-            SecurityUtils::validateCsrfToken($_REQUEST['adm_csrf_token']);
-        } catch (Exception $exception) {
-            $file->error = $exception->getMessage();
-            // => EXIT
-        }
-        // ADM End
     }
 }
