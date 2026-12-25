@@ -1528,6 +1528,7 @@
   <string name="SYS_PIPE">Pipe (|)</string>
   <string name="SYS_PLEASE_CHOOSE">Select option</string>
   <string name="SYS_PLEASE_WAIT">Please wait...</string>
+  <string name="SYS_PLUGINS_MANAGED_BY_ORGANIZATION">The administrators of #VAR1_BOLD# install, update and remove plugins for this installation.</string>
   <string name="SYS_PLUGIN_ADD_FROM_DIRECTORY">Add from plugin directory</string>
   <string name="SYS_PLUGIN_ALREADY_EXISTS">The plugin #VAR1# already exists. Its files are replaced only if replacement was explicitly requested.</string>
   <string name="SYS_PLUGIN_ALREADY_INSTALLED">The plugin #VAR1# is already installed.</string>
@@ -1611,6 +1612,7 @@
   <string name="SYS_PLUGIN_UPDATED_TO">Plugin successfully updated to version #VAR1#.</string>
   <string name="SYS_PLUGIN_UPDATE_INCOMPLETE">The last update did not finish.</string>
   <string name="SYS_PLUGIN_UPDATE_REQUIRED">The plugin #VAR1_BOLD# must be updated before it can be used. #VAR2#Open Plugin Manager#VAR3#.</string>
+  <string name="SYS_PLUGIN_UPDATE_REQUIRED_CONTACT_ORGANIZATION">The plugin #VAR1_BOLD# must be updated before it can be used. Please contact an administrator of #VAR2_BOLD#.</string>
   <string name="SYS_PLUGIN_UPDATE_REQUIRED_NO_ACCESS">The plugin #VAR1_BOLD# must be updated before it can be used. Please contact an administrator.</string>
   <string name="SYS_PLUGIN_UPLOAD_FILE">Upload plugin file</string>
   <string name="SYS_PLUGIN_VERSION">Plugin version</string>

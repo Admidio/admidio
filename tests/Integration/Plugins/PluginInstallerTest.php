@@ -18,6 +18,7 @@ use Admidio\Hooks\Hooks;
 use Admidio\Infrastructure\Cli\CliApplication;
 use Admidio\Infrastructure\Cli\CoreTasks;
 use Admidio\Infrastructure\Exception;
+use Admidio\Infrastructure\InstallationSettings;
 use Admidio\Infrastructure\Plugins\LegacyConfig;
 use Admidio\Infrastructure\Plugins\Plugin;
 use Admidio\Infrastructure\Plugins\PluginInstaller;
@@ -28,13 +29,13 @@ use Admidio\Infrastructure\Plugins\PluginStore;
 use Admidio\Infrastructure\Plugins\PluginUninstallScriptException;
 use Admidio\Infrastructure\Utils\FileSystemUtils;
 use Admidio\Menu\Entity\MenuEntry;
-use Admidio\Organizations\Entity\Organization;
 use Admidio\Preferences\Service\PreferenceDefinitions;
 use Admidio\Preferences\Service\PreferencesService;
 use Admidio\Session\Entity\Session;
 use Admidio\Tests\Support\AdmidioTestFixture;
 use Admidio\Tests\Support\FilesystemTestCase;
 use Admidio\Tests\Support\PermissionContext;
+use Admidio\UI\Presenter\FormPresenter;
 use Admidio\UI\Presenter\PluginsPresenter;
 use FilesystemIterator;
 use RecursiveDirectoryIterator;
@@ -236,9 +237,7 @@ class PluginInstallerTest extends FilesystemTestCase
      */
     private function allowModulePages(): void
     {
-        global $gSettingsManager;
-
-        $gSettingsManager->set(PluginPages::SETTING, '1');
+        (new InstallationSettings($this->getDatabase()))->set(PluginPages::SETTING, '1');
     }
 
     /**
@@ -567,12 +566,7 @@ class PluginInstallerTest extends FilesystemTestCase
     {
         global $gCurrentOrgId;
 
-        $child = $this->getFixture()->createAndSaveOrganization('Child Organization', 'CHILD');
-        $organization = new Organization($this->getDatabase(), $child['org_id']);
-        $organization->setValue('org_org_id_parent', $gCurrentOrgId);
-        $organization->save();
-
-        return $child['org_id'];
+        return $this->getFixture()->createAndSaveOrganization('Child Organization', 'CHILD', $gCurrentOrgId)['org_id'];
     }
 
     /**
@@ -585,7 +579,9 @@ class PluginInstallerTest extends FilesystemTestCase
             'install' => array('pluginInstall'),
             'first activation' => array('pluginEnable'),
             'update' => array('pluginUpdate'),
-            'remove' => array('pluginRemove')
+            'remove' => array('pluginRemove'),
+            'refresh catalogue' => array('pluginStoreRefresh'),
+            'synchronize pages' => array('pluginSyncPages')
         );
     }
 
@@ -633,6 +629,31 @@ class PluginInstallerTest extends FilesystemTestCase
 
         $this->assertTrue(PluginRegistry::isEnabled(self::PLUGIN_ID));
         $this->assertSame($componentId, PluginRegistry::getComponentId(self::PLUGIN_ID));
+    }
+
+    /**
+     * Verify child administrators see the root organization when an installed plugin needs updating.
+     */
+    public function testChildAdministratorIsDirectedToRootForPluginUpdate(): void
+    {
+        global $gCurrentUser, $gCurrentOrganization;
+
+        $childId = $this->createChildOrganization();
+        PluginInstaller::enable($this->plugin());
+        PluginRegistry::setInstallations(array(self::PLUGIN_ID => array(
+            'comId' => PluginRegistry::getComponentId(self::PLUGIN_ID),
+            'version' => '1.0.0'
+        )));
+        $this->expectException(Exception::class);
+        $this->expectExceptionMessage($this->translated('SYS_PLUGIN_UPDATE_REQUIRED_CONTACT_ORGANIZATION', array(
+            $this->plugin()->name,
+            $gCurrentOrganization->getValue('org_longname')
+        )));
+
+        $this->withCurrentUser($gCurrentUser, $childId, true, function () {
+            PluginInstaller::enable($this->plugin());
+            PluginRegistry::requireEnabled(self::PLUGIN_ID);
+        });
     }
 
     /**
@@ -2234,13 +2255,75 @@ class PluginInstallerTest extends FilesystemTestCase
     }
 
     /**
+     * Verify that a form opened in the root organization cannot save the shared setting from a child.
+     */
+    public function testChildCannotSaveModulePagesPreferenceFromRootForm(): void
+    {
+        global $gCurrentUser, $gCurrentSession;
+
+        $childId = $this->createChildOrganization();
+        $previousSession = $gCurrentSession;
+        $gCurrentSession = new Session($this->getDatabase(), COOKIE_PREFIX);
+        try {
+            $form = new FormPresenter('adm_preferences_form_common', 'preferences/preferences.common.tpl');
+            $form->addCheckbox(PluginPages::SETTING, 'SYS_PLUGIN_MODULE_PAGES', false);
+            $gCurrentSession->addFormObject($form);
+            $formData = array('adm_csrf_token' => $form->getCsrfToken(), PluginPages::SETTING => '1');
+
+            $this->expectException(Exception::class);
+            $this->expectExceptionMessage($this->translated('SYS_NO_RIGHTS'));
+            $this->withCurrentUser($gCurrentUser, $childId, true, static function () use ($formData): void {
+                (new PreferencesService())->save('common', $formData);
+            });
+        } finally {
+            $gCurrentSession = $previousSession;
+            $this->assertFalse(PluginPages::isAllowed());
+        }
+    }
+
+    /**
+     * Verify the upgrade takes the oldest root's publishing setting and removes scoped rows.
+     */
+    public function testUpgradeMigratesModulePagesPreference(): void
+    {
+        global $gCurrentOrgId;
+
+        $childId = $this->createChildOrganization();
+        $db = $this->getDatabase();
+        $db->queryPrepared(
+            'DELETE FROM ' . TBL_PREFERENCES . ' WHERE prf_name IN (?, ?, ?)',
+            array(PluginPages::SETTING, PluginPages::SETTING_APPLIED, PluginPages::SETTING_FORMAT)
+        );
+        $db->queryPrepared(
+            'INSERT INTO ' . TBL_PREFERENCES . ' (prf_org_id, prf_name, prf_value) VALUES (?, ?, ?), (?, ?, ?), (?, ?, ?)',
+            array($gCurrentOrgId, PluginPages::SETTING, '1', $childId, PluginPages::SETTING, '0',
+                $childId, PluginPages::SETTING_FORMAT, '1')
+        );
+
+        $update = simplexml_load_file(ADMIDIO_PATH . '/install/db_scripts/update_6_0.xml');
+        foreach (array('570', '580', '590') as $id) {
+            $steps = $update->xpath('step[@id="' . $id . '"]');
+            $this->assertCount(1, $steps);
+            $db->query(str_replace('%PREFIX%', TABLE_PREFIX, (string)$steps[0]));
+        }
+
+        $settings = new InstallationSettings($db);
+        $this->assertTrue(PluginPages::isAllowed());
+        $this->assertSame('0', $settings->get(PluginPages::SETTING_FORMAT));
+        $this->assertSame(0, (int)$db->queryPrepared(
+            'SELECT COUNT(*) FROM ' . TBL_PREFERENCES . ' WHERE prf_org_id IS NOT NULL AND prf_name IN (?, ?, ?)',
+            array(PluginPages::SETTING, PluginPages::SETTING_APPLIED, PluginPages::SETTING_FORMAT)
+        )->fetchColumn());
+    }
+
+    /**
      * Test that the menu entry follows the preference in both directions
      *
      * @testdox Switching the module pages preference off and on again moves the menu entry with it
      */
     public function testMenuEntryFollowsThePagePreference(): void
     {
-        global $gSettingsManager;
+        $settings = new InstallationSettings($this->getDatabase());
 
         $this->allowModulePages();
         // the first request after the administrator changed the preference records it as applied
@@ -2248,7 +2331,7 @@ class PluginInstallerTest extends FilesystemTestCase
         PluginInstaller::enable($this->plugin());
         $this->assertSame(FOLDER_MODULES . '/' . self::PLUGIN_ID . '/index.php', $this->menuEntry()['men_url']);
 
-        $gSettingsManager->set(PluginPages::SETTING, '0');
+        $settings->set(PluginPages::SETTING, '0');
         PluginPages::reconcile();
 
         $this->assertFalse(PluginPages::isPublished(self::PLUGIN_ID));
@@ -2257,7 +2340,7 @@ class PluginInstallerTest extends FilesystemTestCase
             $this->menuEntry()['men_url']
         );
 
-        $gSettingsManager->set(PluginPages::SETTING, '1');
+        $settings->set(PluginPages::SETTING, '1');
         PluginPages::reconcile();
 
         $this->assertSame(FOLDER_MODULES . '/' . self::PLUGIN_ID . '/index.php', $this->menuEntry()['men_url']);

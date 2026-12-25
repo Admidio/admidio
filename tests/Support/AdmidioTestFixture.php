@@ -46,15 +46,17 @@ class AdmidioTestFixture
      *
      * @param string $name Organization name
      * @param string $shortName Organization short name
+     * @param int|null $parentId ID of the parent for a child organization, or null for a legacy root fixture.
      * @return array Organization data with org_id
      */
-    public function createAndSaveOrganization(string $name, string $shortName = ''): array
+    public function createAndSaveOrganization(string $name, string $shortName = '', ?int $parentId = null): array
     {
         if (empty($shortName)) {
             $shortName = strtolower(str_replace(' ', '', $name));
         }
 
         $org = new Organization($this->gDb);
+        $org->setValue('org_org_id_parent', $parentId);
         $org->setValue('org_longname', $name);
         $org->setValue('org_shortname', $shortName);
         // org_homepage and org_email_administrator are NOT NULL without a default. Entity::save()

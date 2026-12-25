@@ -9,6 +9,7 @@ use Admidio\Infrastructure\Database;
 use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\Utils\FileSystemUtils;
 use Admidio\Menu\Entity\MenuEntry;
+use Admidio\Organizations\Entity\Organization;
 use Admidio\Preferences\Service\PreferencesService;
 use RuntimeException;
 use Throwable;
@@ -52,6 +53,31 @@ final class PluginInstaller
         global $gCurrentOrganization;
 
         return isset($gCurrentOrganization) && !$gCurrentOrganization->isChildOrganization();
+    }
+
+    /**
+     * Find the root of the current organization hierarchy for plugin administration notices.
+     * @return Organization|null The root, if the organization hierarchy can be resolved.
+     */
+    public static function getRootOrganization(): ?Organization
+    {
+        global $gCurrentOrganization, $gDb;
+
+        $organization = $gCurrentOrganization ?? null;
+        $visited = array();
+        while ($organization instanceof Organization && $organization->getValue('org_id') > 0) {
+            $parentId = (int)$organization->getValue('org_org_id_parent');
+            if ($parentId === 0) {
+                return $organization;
+            }
+            if (isset($visited[$parentId]) || !isset($gDb)) {
+                break;
+            }
+            $visited[$parentId] = true;
+            $organization = new Organization($gDb, $parentId);
+        }
+
+        return null;
     }
 
     /**

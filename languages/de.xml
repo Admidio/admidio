@@ -1512,6 +1512,7 @@
   <string name="SYS_PIPE">Pipe (|)</string>
   <string name="SYS_PLEASE_CHOOSE">Bitte wählen</string>
   <string name="SYS_PLEASE_WAIT">Bitte warten...</string>
+  <string name="SYS_PLUGINS_MANAGED_BY_ORGANIZATION">Die Administration von #VAR1_BOLD# installiert, aktualisiert und entfernt Plugins für diese Installation.</string>
   <string name="SYS_PLUGIN_ADD_FROM_DIRECTORY">Aus dem Plugin-Verzeichnis hinzufügen</string>
   <string name="SYS_PLUGIN_ALREADY_EXISTS">Das Plugin #VAR1# ist bereits vorhanden. Seine Dateien werden nur ersetzt, wenn dies ausdrücklich angefordert wurde.</string>
   <string name="SYS_PLUGIN_ALREADY_INSTALLED">Das Plugin #VAR1# ist bereits installiert.</string>
@@ -1594,6 +1595,7 @@
   <string name="SYS_PLUGIN_UPDATE">Plugin aktualisieren</string>
   <string name="SYS_PLUGIN_UPDATE_INCOMPLETE">Das letzte Update wurde nicht abgeschlossen.</string>
   <string name="SYS_PLUGIN_UPDATE_REQUIRED">Das Plugin #VAR1_BOLD# muss vor der Verwendung aktualisiert werden. #VAR2#Plugin-Manager öffnen#VAR3#.</string>
+  <string name="SYS_PLUGIN_UPDATE_REQUIRED_CONTACT_ORGANIZATION">Das Plugin #VAR1_BOLD# muss vor der Verwendung aktualisiert werden. Bitte wende dich an die Administration von #VAR2_BOLD#.</string>
   <string name="SYS_PLUGIN_UPDATE_REQUIRED_NO_ACCESS">Das Plugin #VAR1_BOLD# muss vor der Verwendung aktualisiert werden. Bitte wende dich an eine administrierende Person.</string>
   <string name="SYS_PLUGIN_UPDATED_TO">Das Plugin wurde erfolgreich auf Version #VAR1# aktualisiert.</string>
   <string name="SYS_PLUGIN_UPLOAD_FILE">Plugin-Datei hochladen</string>

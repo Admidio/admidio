@@ -9327,8 +9327,17 @@ final class CoreTasks
         return 0;
     }
 
+    /**
+     * Refresh the shared plugin catalogue from a root organization.
+     * @param array $arguments Positional arguments supplied by the CLI.
+     * @param array $options Command and output options supplied by the CLI.
+     * @return int CLI exit code.
+     * @throws Exception If the operation is not allowed or fails.
+     */
     public static function pluginStoreRefresh(array $arguments, array $options): int
     {
+        PluginInstaller::requireInstallationAccess();
+
         PluginStore::refresh();
         self::requirePluginStore();
 
@@ -9376,8 +9385,17 @@ final class CoreTasks
         return 0;
     }
 
+    /**
+     * Synchronize shared plugin page stubs from a root organization.
+     * @param array $arguments Positional arguments supplied by the CLI.
+     * @param array $options Command and output options supplied by the CLI.
+     * @return int CLI exit code.
+     * @throws Exception If the operation is not allowed or fails.
+     */
     public static function pluginSyncPages(array $arguments, array $options): int
     {
+        PluginInstaller::requireInstallationAccess();
+
         if (!PluginPages::isAllowed()) {
             CliApplication::writeSuccess(
                 'Plugin pages are served from below plugins/; nothing to synchronise. '

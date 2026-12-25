@@ -118,6 +118,9 @@ class PluginsPresenter extends PagePresenter
         $this->smarty->assign('list', $this->getGroups());
         $this->smarty->assign('failures', PluginLoader::getFailures());
         $this->smarty->assign('crashedPlugins', self::getCrashNotices());
+        $rootOrganization = PluginInstaller::canManageInstallation() ? null : PluginInstaller::getRootOrganization();
+        $this->smarty->assign('pluginAdministrationNotice', $rootOrganization === null ? ''
+            : $gL10n->get('SYS_PLUGINS_MANAGED_BY_ORGANIZATION', array($rootOrganization->getValue('org_longname'))));
         $this->smarty->assign('l10n', $gL10n);
 
         try {
@@ -132,8 +135,8 @@ class PluginsPresenter extends PagePresenter
      * per crashed plugin, with the plugins that are kept out because they require it, and the
      * address that tries it again. Template: sys-template-parts/plugins.crashed.tpl.
      *
-     * The plugin administration and the overview show it. Nobody but an administrator can do
-     * anything about a crash, so everybody else gets nothing.
+     * The plugin administration and the overview show the notices to administrators. Only
+     * administrators of a root organization can retry the failed plugins.
      * @return array<int,array{message: string, dependants: string, location: string, time: string, retryUrl: string, csrfToken: string}>
      * @throws Exception
      */
@@ -145,6 +148,7 @@ class PluginsPresenter extends PagePresenter
             return array();
         }
 
+        $canRetry = PluginInstaller::canManageInstallation();
         $crashes = PluginCrashGuard::getActive();
         if ($crashes === array()) {
             return array();
@@ -173,11 +177,11 @@ class PluginsPresenter extends PagePresenter
                 'location' => SecurityUtils::encodeHTML($crash['file'] . ($crash['line'] > 0 ? ':' . $crash['line'] : '')),
                 'time' => $time === false ? SecurityUtils::encodeHTML($crash['time'])
                     : $time->format($gSettingsManager->getString('system_date') . ' ' . $gSettingsManager->getString('system_time')),
-                'retryUrl' => SecurityUtils::encodeUrl(
+                'retryUrl' => $canRetry ? SecurityUtils::encodeUrl(
                     ADMIDIO_URL . FOLDER_MODULES . '/plugins.php',
                     array('mode' => 'retry', 'plugin' => $id)
-                ),
-                'csrfToken' => $gCurrentSession->getCsrfToken()
+                ) : '',
+                'csrfToken' => $canRetry ? $gCurrentSession->getCsrfToken() : ''
             );
         }
 

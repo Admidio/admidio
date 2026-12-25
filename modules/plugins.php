@@ -61,7 +61,7 @@ try {
         throw new Exception('SYS_NO_RIGHTS');
     }
 
-    if (in_array($getMode, array('add', 'upload_form', 'upload', 'upload_check', 'store_install', 'update', 'remove'), true)) {
+    if (in_array($getMode, array('add', 'upload_form', 'upload', 'upload_check', 'store_install', 'store_refresh', 'update', 'remove', 'retry'), true)) {
         PluginInstaller::requireInstallationAccess();
     }
 
