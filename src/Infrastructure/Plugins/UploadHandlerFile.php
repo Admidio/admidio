@@ -47,24 +47,16 @@ class UploadHandlerFile extends UploadHandler
      */
     protected function handle_file_upload($uploaded_file, $name, $size, $type, $error, $index = null, $content_range = null): stdClass
     {
-        global $gSettingsManager, $gDb, $gLogger, $gDisableFileUpload;
+        global $gSettingsManager, $gDb, $gLogger;
 
+        $writtenFile = null;
         try {
             $file = parent::handle_file_upload($uploaded_file, $name, $size, $type, $error, $index, $content_range);
             if (isset($file->error)) {
                 throw new Exception($file->error);
             }
 
-            if ($gDisableFileUpload) {
-                throw new Exception('File upload disabled in global config file!');
-            }
-
-            // check filename and throw exception if something is wrong
-            StringUtils::strIsValidFileName($name, false);
-
-            if (!FileSystemUtils::allowedFileExtension($name)) {
-                throw new Exception('SYS_FILE_EXTENSION_INVALID');
-            }
+            $writtenFile = $this->get_upload_path($file->name);
 
             // check filesize against module settings (check total size if content-range is used)
             $totalSize = ($content_range && isset($content_range[3])) ? (int)$content_range[3] : $file->size;
@@ -96,11 +88,9 @@ class UploadHandlerFile extends UploadHandler
                 $newFile->sendNotification();
             }
         } catch (Exception $e) {
-            try {
-                FileSystemUtils::deleteFileIfExists($this->options['upload_dir'] . $file->name);
-            } catch (\RuntimeException $exception) {
-                $gLogger->error('Could not delete file!', array('filePath' => $this->options['upload_dir'] . $file->name));
-                // TODO
+            // Use the exact path used by the upload handler, before any filename changes.
+            if ($writtenFile !== null && is_file($writtenFile) && !unlink($writtenFile)) {
+                $gLogger->error('Could not delete file!', array('filePath' => $writtenFile));
             }
             // remove XSS from filename before the name will be shown in the error message
             $file->name = SecurityUtils::encodeHTML(StringUtils::strStripTags($file->name));
@@ -115,22 +105,24 @@ class UploadHandlerFile extends UploadHandler
     }
 
     /**
-     * Override the default method to handle specific form data that will be set when creating the Javascript
-     * file upload object. Here we validate the CSRF token that will be set. If the check failed an error will
-     * be set and the file upload will be canceled.
-     * @param string $file
-     * @param int $index
+     * Validate the form and filenames before the upload handler writes the file.
      */
-    protected function handle_form_data($file, $index)
+    protected function handle_form_data($file, $index, $name)
     {
-        // ADM Start
+        global $gDisableFileUpload;
+
         try {
-            // check the CSRF token of the form against the session token
-            SecurityUtils::validateCsrfToken($_REQUEST['adm_csrf_token']);
+            SecurityUtils::validateCsrfToken($_REQUEST['adm_csrf_token'] ?? '');
+            if ($gDisableFileUpload) {
+                throw new Exception('File upload disabled in global config file!');
+            }
+            StringUtils::strIsValidFileName($name, false);
+            StringUtils::strIsValidFileName($file->name, false);
+            if (!FileSystemUtils::allowedFileExtension($name) || !FileSystemUtils::allowedFileExtension($file->name)) {
+                throw new Exception('SYS_FILE_EXTENSION_INVALID');
+            }
         } catch (Exception $exception) {
             $file->error = $exception->getMessage();
-            // => EXIT
         }
-        // ADM End
     }
 }

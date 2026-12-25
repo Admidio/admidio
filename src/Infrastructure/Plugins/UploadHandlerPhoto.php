@@ -50,28 +50,24 @@ class UploadHandlerPhoto extends UploadHandler
      */
     protected function handle_file_upload($uploaded_file, $name, $size, $type, $error, $index = null, $content_range = null): stdClass
     {
-        global $photoAlbum, $gSettingsManager, $gL10n, $gLogger, $gDisableFileUpload;
+        global $photoAlbum, $gSettingsManager, $gL10n, $gLogger;
 
+        $writtenFile = null;
         try {
             $file = parent::handle_file_upload($uploaded_file, $name, $size, $type, $error, $index, $content_range);
             if (isset($file->error)) {
                 throw new Exception($file->error);
             }
 
-            if ($gDisableFileUpload) {
-                throw new Exception('File upload disabled in global config file!');
-            }
+            $writtenFile = $this->get_upload_path($file->name);
 
             // If a chunked upload is still in progress, return without processing the photo yet
             if ($content_range && empty($file->url)) {
                 return $file;
             }
 
-            $fileLocation = ADMIDIO_PATH . FOLDER_DATA . '/photos/upload/' . $file->name;
+            $fileLocation = $writtenFile;
             $albumFolder = ADMIDIO_PATH . FOLDER_DATA . '/photos/' . $photoAlbum->getValue('pho_begin', 'Y-m-d') . '_' . (int)$photoAlbum->getValue('pho_id');
-
-            // check filename and throw exception if something is wrong
-            StringUtils::strIsValidFileName($file->name, false);
 
             // replace invalid characters in filename
             $file->name = FileSystemUtils::removeInvalidCharsInFilename($file->name);
@@ -161,11 +157,8 @@ class UploadHandlerPhoto extends UploadHandler
                 throw new Exception('SYS_PHOTO_PROCESSING_ERROR');
             }
         } catch (Exception $e) {
-            try {
-                FileSystemUtils::deleteFileIfExists($this->options['upload_dir'] . $file->name);
-            } catch (RuntimeException $exception) {
-                $gLogger->error('Could not delete file!', array('filePath' => $this->options['upload_dir'] . $file->name));
-                // TODO
+            if ($writtenFile !== null && is_file($writtenFile) && !unlink($writtenFile)) {
+                $gLogger->error('Could not delete file!', array('filePath' => $writtenFile));
             }
             // remove XSS from filename before the name will be shown in the error message
             $file->name = SecurityUtils::encodeHTML(StringUtils::strStripTags($file->name));
@@ -180,22 +173,20 @@ class UploadHandlerPhoto extends UploadHandler
     }
 
     /**
-     * Override the default method to handle specific form data that will be set when creating the Javascript
-     * file upload object. Here we validate the CSRF token that will be set. If the check failed an error will
-     * be set and the file upload will be canceled.
-     * @param string $file
-     * @param int $index
+     * Validate the form and filename before the upload handler writes the file.
      */
-    protected function handle_form_data($file, $index)
+    protected function handle_form_data($file, $index, $name)
     {
-        // ADM Start
+        global $gDisableFileUpload;
+
         try {
-            // check the CSRF token of the form against the session token
-            SecurityUtils::validateCsrfToken($_REQUEST['adm_csrf_token']);
+            SecurityUtils::validateCsrfToken($_REQUEST['adm_csrf_token'] ?? '');
+            if ($gDisableFileUpload) {
+                throw new Exception('File upload disabled in global config file!');
+            }
+            StringUtils::strIsValidFileName($file->name, false);
         } catch (Exception $exception) {
             $file->error = $exception->getMessage();
-            // => EXIT
         }
-        // ADM End
     }
 }
