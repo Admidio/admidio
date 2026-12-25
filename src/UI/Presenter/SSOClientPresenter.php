@@ -43,70 +43,65 @@ class SSOClientPresenter extends PagePresenter
         parent::__construct($objectUUID);
     }
 
-    protected function createSSOEditFormJS(array $available, array $config = [], $type = "fieldsmap") {
+    /**
+     * Build the JavaScript for editing SSO field or role mappings.
+     * @param array $available Selectable entries, each with an ID, label and category.
+     * @param array $config Saved field mappings or a list of role-mapping pairs.
+     * @param string $type Prefix identifying the field or role mapping table.
+     * @return array{js: string, jsInit: string}
+     */
+    protected function createSSOEditFormJS(array $available, array $config = [], string $type = 'fieldsmap'): array
+    {
         global $gL10n;
 
-        $jsInit = '';
+        $encodeJs = static fn($value): string => json_encode(
+            $value,
+            JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR
+        );
         $js = '$("#' . $type . '_tbody").sortable();';
-
-        $jsInit .= '
-            function createArray_' . $type . '() {
-                var entries = new Array(); ';
-
-        // create an array for all columns with the necessary data
-        foreach ($available as $key => $value) {
-            $jsInit .= '
-                    entries[' . $key . '] 			= new Object();
-                    entries[' . $key . ']["id"]   	= "' . $available[$key][0] . '";
-                    entries[' . $key . ']["data"]   	= "' . $available[$key][1] . '";
-                    entries[' . $key . ']["cat_name"] = "' . $available[$key][2] . '";
-                    ';
-        }
-        $jsInit .= '
-            return entries;
-        }
-        ';
-
-        $jsInit .= '
-            var arr_' . $type . ' = createArray_' . $type . '();
+        $jsInit = '
+            var arr_' . $type . ' = ' . $encodeJs($available) . ';
             var fieldNumberIntern_' . $type . '  = 0;
 
             // Function adds a new row for assigning columns to the list
             function addColumn_' . $type . '(ssoField = "", admidioField = "")
             {
-                var category = "";
                 var table = document.getElementById("' . $type . '_tbody");
                 var newTableRow = table.insertRow(-1);
-                newTableRow.setAttribute("id", "row" + (fieldNumberIntern_' . $type . '))
+                newTableRow.id = "row" + fieldNumberIntern_' . $type . ';
 
                 // New column for selecting the field
-                var newCellAdmidio = newTableRow.insertCell(-1);
-                htmlAdmidioValues = "<select class=\"form-control admidio-field-select\"  size=\"1\" id=\"' . $type . '_admidio" + fieldNumberIntern_' . $type . ' + "\" class=\"List_' . $type . '\" name=\"' . $type . '_Admidio[]\">";
-                for(var counter = 0; counter < arr_' . $type . '.length; counter++) {
-                    if(category !=  arr_' . $type . '[counter]["cat_name"]) {
-                        if(category.length > 0) {
-                            htmlAdmidioValues += "</optgroup>";
+                var select = document.createElement("select");
+                select.className = "form-control admidio-field-select";
+                select.size = 1;
+                select.id = "' . $type . '_admidio" + fieldNumberIntern_' . $type . ';
+                select.name = "' . $type . '_Admidio[]";
+                var category = "";
+                var optionParent = select;
+                for (const [id, label, categoryName] of arr_' . $type . ') {
+                    if (category !== categoryName) {
+                        category = categoryName;
+                        optionParent = select;
+                        if (category !== "") {
+                            optionParent = document.createElement("optgroup");
+                            optionParent.label = category;
+                            select.append(optionParent);
                         }
-                        htmlAdmidioValues += "<optgroup label=\"" +  arr_' . $type . '[counter]["cat_name"] + "\">";
-                        category =  arr_' . $type . '[counter]["cat_name"];
                     }
-
-                    var selected = "";
-                    if( arr_' . $type . '[counter]["id"] == admidioField){
-                        selected = " selected=\"selected\" ";
-                    }
-                     htmlAdmidioValues += "<option value=\"" +  arr_' . $type . '[counter]["id"] + "\" " + selected + ">" +  arr_' . $type . '[counter]["data"] + "</option>";
+                    optionParent.append(new Option(label, id, false, String(id) === admidioField));
                 }
-                if(category.length > 0) {
-                    htmlAdmidioValues += "</optgroup>";
-                }
-                htmlAdmidioValues += "</select>";
-                newCellAdmidio.innerHTML = htmlAdmidioValues;
+                newTableRow.insertCell(-1).append(select);
 
-                // New column for selecting the mapped name
-                var newCellSAML = newTableRow.insertCell(-1);
-                htmlMappedName = "<input type=\"text\" class=\"form-control sso-field-input\" id=\"' . $type . '_sso" + fieldNumberIntern_' . $type . ' + "\" name=\"' . $type . '_sso[]\" value=\"" + ssoField + "\" size=\"30\" maxlength=\"250\">";
-                newCellSAML.innerHTML = htmlMappedName;
+                // New column for entering the mapped name
+                var input = document.createElement("input");
+                input.type = "text";
+                input.className = "form-control sso-field-input";
+                input.id = "' . $type . '_sso" + fieldNumberIntern_' . $type . ';
+                input.name = "' . $type . '_sso[]";
+                input.value = ssoField;
+                input.size = 30;
+                input.maxLength = 250;
+                newTableRow.insertCell(-1).append(input);
 
                 var newCellButtons = newTableRow.insertCell(-1);
                 newCellButtons.classList.add("text-nowrap", "align-middle", "px-0");
@@ -123,13 +118,12 @@ class SSOClientPresenter extends PagePresenter
         // Add a row for each configured field / role. The field mapping is passed in as an array
         // keyed by the SSO field name, the role mapping as a list of [SSO role, Admidio role] pairs,
         // because the same SSO role name may be assigned to several Admidio roles.
-        $js .= '';
         foreach ($config as $ssoField => $admidioField) {
             if (is_array($admidioField)) {
                 list($ssoField, $admidioField) = $admidioField;
             }
             $js .= '
-            addColumn_' . $type . '(' . json_encode((string) $ssoField) . ', ' . json_encode((string) $admidioField) . ');';
+            addColumn_' . $type . '(' . $encodeJs((string)$ssoField) . ', ' . $encodeJs((string)$admidioField) . ');';
         }
 
         return array('js' => $js, 'jsInit' => $jsInit);
@@ -374,8 +368,8 @@ class SSOClientPresenter extends PagePresenter
         foreach ($gProfileFields->getProfileFields() as $field) {
             if ($field->getValue('usf_hidden') == 0) {
                 $fieldId = $field->getValue('usf_name_intern');
-                $fieldValue = addslashes($field->getValue('usf_name')) . ' - ' . strtolower($fieldId);
-                $fieldCat = $gL10n->translateIfTranslationStrId($field->getValue('cat_name'));
+                $fieldValue = html_entity_decode($field->getValue('usf_name'), ENT_QUOTES | ENT_HTML5, 'UTF-8') . ' - ' . strtolower($fieldId);
+                $fieldCat = html_entity_decode($field->getValue('cat_name'), ENT_QUOTES | ENT_HTML5, 'UTF-8');
                 $userFields[] =  [$fieldId, $fieldValue, $fieldCat];
             }
         }
@@ -830,8 +824,8 @@ class SSOClientPresenter extends PagePresenter
         foreach ($gProfileFields->getProfileFields() as $field) {
             if ($field->getValue('usf_hidden') == 0) {
                 $fieldId = $field->getValue('usf_name_intern');
-                $fieldValue = addslashes($field->getValue('usf_name')) . ' - ' . strtolower($fieldId);
-                $fieldCat = $gL10n->translateIfTranslationStrId($field->getValue('cat_name'));
+                $fieldValue = html_entity_decode($field->getValue('usf_name'), ENT_QUOTES | ENT_HTML5, 'UTF-8') . ' - ' . strtolower($fieldId);
+                $fieldCat = html_entity_decode($field->getValue('cat_name'), ENT_QUOTES | ENT_HTML5, 'UTF-8');
                 $userFields[] =  [$fieldId, $fieldValue, $fieldCat];
             }
         }
