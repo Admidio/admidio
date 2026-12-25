@@ -27,7 +27,9 @@ try {
     // Initialize and check the parameters
     $getMsgUUID = admFuncVariableIsValid($_GET, 'msg_uuid', 'uuid');
     $getUsrUUID = admFuncVariableIsValid($_GET, 'user_uuid', 'uuid');
-    $getMsgType = admFuncVariableIsValid($_GET, 'msg_type', 'string');
+    $getMsgType = strtoupper(admFuncVariableIsValid($_GET, 'msg_type', 'string')) === Message::MESSAGE_TYPE_PM
+        ? Message::MESSAGE_TYPE_PM
+        : Message::MESSAGE_TYPE_EMAIL;
 
     $postUserUuidList = '';
     $postListUuid = '';
@@ -39,6 +41,10 @@ try {
 
     // check form field input and sanitize it from malicious content
     $messagesSendForm = $gCurrentSession->getFormObject($_POST['adm_csrf_token']);
+    $expectedFormId = $getMsgType === Message::MESSAGE_TYPE_PM ? 'adm_pm_send_form' : 'adm_email_send_form';
+    if ($messagesSendForm->getAttributes()['id'] !== $expectedFormId) {
+        throw new Exception('SYS_INVALID_PAGE_VIEW');
+    }
     $formValues = $messagesSendForm->validate($_POST);
 
     $recipients = array_values(
