@@ -8,6 +8,7 @@ use Admidio\Infrastructure\Utils\SecurityUtils;
 use Admidio\Menu\ValueObject\MenuNode;
 use Admidio\Preferences\Service\PreferencesService;
 use Admidio\UI\Component\PageExtensions;
+use Admidio\UI\Theme\CompiledTemplates;
 use Admidio\UI\Theme\ThemeSmarty;
 use Admidio\UI\Theme\ThemeTemplateGuard;
 use Smarty\Smarty;
@@ -493,7 +494,7 @@ class PagePresenter
             }
 
             $smartyObject->setCacheDir(ADMIDIO_PATH . FOLDER_DATA . '/templates/cache/');
-            $smartyObject->setCompileDir(ADMIDIO_PATH . FOLDER_DATA . '/templates/compile/');
+            $smartyObject->setCompileDir(ADMIDIO_PATH . FOLDER_DATA . CompiledTemplates::DIRECTORY);
             $smartyObject->registerPlugin('function', 'array_key_exists', 'Admidio\Infrastructure\Plugins\Smarty::arrayKeyExists');
             $smartyObject->registerPlugin('function', 'string_contains', 'Admidio\Infrastructure\Plugins\Smarty::stringContains');
             $smartyObject->registerPlugin('function', 'is_translation_string_id', 'Admidio\Infrastructure\Plugins\Smarty::isTranslationStringID');

@@ -12,6 +12,7 @@
 
 use Admidio\Components\Entity\Component;
 use Admidio\Infrastructure\Database;
+use Admidio\Infrastructure\InstallationIdentifier;
 use Admidio\Infrastructure\Language;
 use Admidio\Infrastructure\Utils\FileSystemUtils;
 use Admidio\Infrastructure\Utils\PhpIniUtils;
@@ -187,6 +188,7 @@ function getInstalledDbVersion(): string
 }
 
 /**
+ * Import the demo database, update its dates and initialize its installation identity.
  * @throws RuntimeException|\Admidio\Infrastructure\Exception
  */
 function doInstallation()
@@ -208,6 +210,8 @@ function doInstallation()
 
     // in postgresql all sequences must get a new start value because our inserts have given ids
     resetPostgresSequences();
+
+    InstallationIdentifier::ensure($gDb);
 
     // activate foreign key checks, so a database is consistent
     toggleForeignKeyChecks(true);
