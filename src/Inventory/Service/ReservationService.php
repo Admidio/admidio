@@ -383,7 +383,7 @@ class ReservationService
     }
 
     /**
-     * Synchronize an event's visible reservation requests and retain hidden ones unchanged.
+     * Synchronize an event's selected reservations and keep existing hidden items on its period.
      *
      * The event form uses the same approval workflow as the inventory request form: with
      * manual approval, the reservations remain requested until an inventory administrator
@@ -434,14 +434,14 @@ class ReservationService
         );
         while ($existingReservation = $statement->fetch()) {
             $itemId = (int) $existingReservation['ivr_ini_id'];
-            if (InventoryAccessService::canViewCategory((int) $existingReservation['ini_cat_id'])) {
-                $existingReservations[$itemId] = (int) $existingReservation['ivr_id'];
-            } else {
-                $hiddenItemIds[] = $itemId;
+            $existingReservations[$itemId] = (int) $existingReservation['ivr_id'];
+            if (!InventoryAccessService::canViewCategory((int) $existingReservation['ini_cat_id'])) {
+                $hiddenItemIds[$itemId] = true;
             }
         }
-        // A stale selection can still contain an existing item the editor can no longer see.
-        $itemIds = array_diff($itemIds, $hiddenItemIds);
+        // The form omits hidden items. Keep their reservations attached when the event moves.
+        $itemIds = array_unique(array_merge($itemIds, array_keys($hiddenItemIds)));
+        sort($itemIds, SORT_NUMERIC);
 
         // Updating an existing event's periods must remain possible without request rights,
         // but adding items (including previously rejected/cancelled requests) requires them.
@@ -456,19 +456,21 @@ class ReservationService
         }
         foreach ($itemIds as $itemId) {
             $item = $this->getItemInCurrentOrganization($itemId);
-            if (!InventoryAccessService::canViewCategory((int) $item->getValue('ini_cat_id'))) {
+            $isHidden = isset($hiddenItemIds[$itemId]);
+            if (!$isHidden && !InventoryAccessService::canViewCategory((int) $item->getValue('ini_cat_id'))) {
                 throw new Exception('SYS_NO_RIGHTS');
             }
-            if ($item->isRetired()) {
-                throw new Exception('SYS_ITEM_NOT_AVAILABLE_FOR_PERIOD', [$item->readableName()]);
-            }
-            if (!$this->isAvailableForEvent($itemId, $begin, $end, $eventId)) {
+            if ($item->isRetired() || !$this->isAvailableForEvent($itemId, $begin, $end, $eventId)) {
+                if ($isHidden) {
+                    throw new Exception('SYS_ITEM_NOT_AVAILABLE');
+                }
                 throw new Exception('SYS_ITEM_NOT_AVAILABLE_FOR_PERIOD', [$item->readableName()]);
             }
         }
 
         foreach ($itemIds as $itemId) {
             $requiresApproval = $requireApproval;
+            $requesterId = $gValidLogin ? (int) $gCurrentUser->getValue('usr_id') : null;
             if (isset($existingReservations[$itemId])) {
                 $reservation = new Reservation($this->database, $existingReservations[$itemId]);
                 $this->refreshReservation($reservation);
@@ -484,6 +486,10 @@ class ReservationService
 
                 // Approval belongs to the original period. Retain it as cancelled history and
                 // request a new decision, even when new reservations are normally auto-approved.
+                // Keep notifications for a hidden item addressed to its original requester.
+                if (isset($hiddenItemIds[$itemId])) {
+                    $requesterId = $reservation->getValue('ivr_usr_id', 'database');
+                }
                 $this->transition($reservation, Reservation::STATUS_CANCELLED);
                 $requiresApproval = true;
             }
@@ -491,7 +497,7 @@ class ReservationService
             $reservation = new Reservation($this->database);
             $reservation->setValue('ivr_ini_id', $itemId);
             $reservation->setValue('ivr_dat_id', $eventId);
-            $reservation->setValue('ivr_usr_id', $gValidLogin ? (int) $gCurrentUser->getValue('usr_id') : null);
+            $reservation->setValue('ivr_usr_id', $requesterId);
             $reservation->setValue('ivr_begin', $begin->format('Y-m-d H:i:s'));
             $reservation->setValue('ivr_end', $end->format('Y-m-d H:i:s'));
             $reservation->setValue('ivr_status', $isAutomatic && !$requiresApproval ? Reservation::STATUS_APPROVED : Reservation::STATUS_REQUESTED);

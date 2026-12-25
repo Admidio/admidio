@@ -128,10 +128,15 @@ final class InventoryCategoryVisibilityTest extends AdministratorTestCase
         });
     }
 
-    /** Verify that the form hides restricted reservations and saving its selection leaves them intact. */
-    public function testEventEditPreservesReservationsOutsideTheEditorsCategoryRoles(): void
+    /**
+     * Verify that hidden reservations follow the event period without appearing in the form.
+     *
+     * @dataProvider eventReservationRequestPermissions
+     * @param bool $canRequest Whether the editor is allowed to request new reservations.
+     */
+    public function testEventEditPreservesReservationsOutsideTheEditorsCategoryRoles(bool $canRequest): void
     {
-        global $gCurrentOrgId;
+        global $gCurrentOrgId, $gSettingsManager;
 
         [$publicUuid, $privateUuid, , $receiverId] = $this->createInventoryFixture();
         $db = $this->getDatabase();
@@ -148,18 +153,25 @@ final class InventoryCategoryVisibilityTest extends AdministratorTestCase
         $privateId = $items->getItemId();
         $start = new DateTimeImmutable('2030-08-20 10:00:00');
         $end = new DateTimeImmutable('2030-08-20 12:00:00');
+        $gSettingsManager->set('inventory_reservation_approval', 'automatic');
         $service = new ReservationService($db);
         $service->syncEventReservations($eventId, [$publicId, $privateId], $start, $end);
 
         $readReservations = fn (): array => $db->queryPrepared(
-            'SELECT ivr_id, ivr_begin, ivr_end, ivr_status FROM ' . TBL_INVENTORY_RESERVATIONS . '
-              WHERE ivr_dat_id = ? ORDER BY ivr_ini_id',
+            'SELECT ivr_ini_id, ivr_usr_id, ivr_begin, ivr_end, ivr_status FROM ' . TBL_INVENTORY_RESERVATIONS . '
+              WHERE ivr_dat_id = ? ORDER BY ivr_ini_id, ivr_id',
             [$eventId],
         )->fetchAll();
         $before = $readReservations();
         $editor = $this->loadUserInOrganization($receiverId, $gCurrentOrgId);
-        $this->withCurrentUser($editor, $gCurrentOrgId, true, function () use ($db, $event, $eventUuid, $publicId): void {
-            global $gCurrentSession, $gNavigation;
+        $this->withCurrentUser($editor, $gCurrentOrgId, true, function () use ($db, $event, $eventUuid, $publicId, $canRequest): void {
+            global $gCurrentSession, $gNavigation, $gSettingsManager;
+
+            if (!$canRequest) {
+                $gSettingsManager->set('inventory_reservation_requesters', 'roles');
+                $gSettingsManager->set('inventory_reservation_requester_roles', '');
+            }
+            $this->assertSame($canRequest, InventoryAccessService::canRequestReservation());
 
             $previousSession = $gCurrentSession;
             $previousNavigation = $gNavigation ?? null;
@@ -169,31 +181,101 @@ final class InventoryCategoryVisibilityTest extends AdministratorTestCase
                 $presenter = new EventFormPresenter();
                 $presenter->createEditForm($eventUuid);
                 $smarty = $presenter->getSmartyTemplate();
-                $this->assertSame([['id' => $publicId, 'name' => 'Shared equipment']], $smarty->getTemplateVars('eventInventoryReservationItems'));
-                $this->assertSame([['itemId' => $publicId]], $smarty->getTemplateVars('eventInventoryReservationRows'));
-                $status = $presenter->getReservationStatusData($eventUuid, 'this', 1, 0, 25, 'Restricted equipment', -1, 'desc');
-                $this->assertSame(1, $status['recordsTotal']);
-                $this->assertSame(0, $status['recordsFiltered']);
-                $this->assertSame([], $status['data']);
+                if ($canRequest) {
+                    $this->assertSame([['id' => $publicId, 'name' => 'Shared equipment']], $smarty->getTemplateVars('eventInventoryReservationItems'));
+                    $this->assertSame([['itemId' => $publicId]], $smarty->getTemplateVars('eventInventoryReservationRows'));
+                    $status = $presenter->getReservationStatusData($eventUuid, 'this', 1, 0, 25, 'Restricted equipment', -1, 'desc');
+                    $this->assertSame(1, $status['recordsTotal']);
+                    $this->assertSame(0, $status['recordsFiltered']);
+                    $this->assertSame([], $status['data']);
+                } else {
+                    $this->assertEmpty($smarty->getTemplateVars('eventInventoryReservationsEnabled'));
+                }
             } finally {
                 $gCurrentSession = $previousSession;
                 $gNavigation = $previousNavigation;
             }
-            (new EventSaveService($db))->saveData($eventUuid, [
+            $formValues = [
                 'dat_headline' => 'Updated event with inventory reservations',
                 'dat_location' => '', 'dat_all_day' => '0',
                 'event_from' => '2030-08-21', 'event_from_time' => '10:00',
                 'event_to' => '2030-08-21', 'event_to_time' => '12:00',
                 'cat_uuid' => $event->getValue('cat_uuid'), 'dat_max_members' => 0,
                 'event_participation_possible' => 0, 'event_deadline' => '', 'event_deadline_time' => '',
-                'event_inventory_items' => [''],
-            ]);
+            ];
+            if ($canRequest) {
+                $formValues['event_inventory_items'] = [$publicId];
+            }
+            (new EventSaveService($db))->saveData($eventUuid, $formValues);
         });
 
         $after = $readReservations();
-        $this->assertCount(2, $after);
-        $this->assertSame(Reservation::STATUS_CANCELLED, $after[0]['ivr_status']);
-        $this->assertSame($before[1], $after[1]);
+        $this->assertCount(4, $after);
+        foreach ($before as $index => $original) {
+            $this->assertSame(Reservation::STATUS_APPROVED, $original['ivr_status']);
+            $original['ivr_status'] = Reservation::STATUS_CANCELLED;
+            $this->assertSame($original, $after[$index * 2]);
+
+            $replacement = $after[$index * 2 + 1];
+            $this->assertSame($original['ivr_ini_id'], $replacement['ivr_ini_id']);
+            $this->assertSame(Reservation::STATUS_REQUESTED, $replacement['ivr_status']);
+            $this->assertSame('2030-08-21 10:00:00', $replacement['ivr_begin']);
+            $this->assertSame('2030-08-21 12:00:00', $replacement['ivr_end']);
+        }
+        $this->assertSame($before[1]['ivr_usr_id'], $after[3]['ivr_usr_id']);
+    }
+
+    /**
+     * Provide editor permissions for saving an event with existing reservations.
+     *
+     * @return array<string, array{bool}> Whether new requests are permitted in each case.
+     */
+    public static function eventReservationRequestPermissions(): array
+    {
+        return [
+            'with request permission' => [true],
+            'without request permission' => [false],
+        ];
+    }
+
+    /** Verify that a conflict prevents the move without revealing the hidden item's name. */
+    public function testMovingAHiddenReservationReportsAnUnnamedConflict(): void
+    {
+        global $gCurrentOrgId, $gSettingsManager;
+
+        [, $privateUuid, , $receiverId] = $this->createInventoryFixture();
+        $db = $this->getDatabase();
+        $items = new ItemsData($db, $gCurrentOrgId);
+        $items->readItemData($privateUuid);
+        $itemId = $items->getItemId();
+        $eventId = (int) $this->createReservationEvent()->getValue('dat_id');
+        $start = new DateTimeImmutable('2030-08-20 10:00:00');
+        $end = new DateTimeImmutable('2030-08-20 12:00:00');
+        $newStart = $start->modify('+1 day');
+        $newEnd = $end->modify('+1 day');
+        $gSettingsManager->set('inventory_reservation_approval', 'automatic');
+        $service = new ReservationService($db);
+        $service->syncEventReservations($eventId, [$itemId], $start, $end);
+        $service->request($itemId, $newStart, $newEnd);
+
+        $editor = $this->loadUserInOrganization($receiverId, $gCurrentOrgId);
+        $this->withCurrentUser($editor, $gCurrentOrgId, true, function () use ($service, $eventId, $newStart, $newEnd): void {
+            try {
+                $service->syncEventReservations($eventId, [], $newStart, $newEnd);
+                $this->fail('A conflicting reservation for a hidden item must prevent the move.');
+            } catch (Exception $exception) {
+                $this->assertSame('SYS_ITEM_NOT_AVAILABLE', $exception->getTranslationId());
+                $this->assertStringNotContainsString('Restricted equipment', $exception->getMessage());
+            }
+        });
+
+        $reservation = $db->queryPrepared(
+            'SELECT ivr_begin, ivr_end, ivr_status FROM ' . TBL_INVENTORY_RESERVATIONS . ' WHERE ivr_dat_id = ?',
+            [$eventId],
+        )->fetch();
+        $this->assertSame($start->format('Y-m-d H:i:s'), $reservation['ivr_begin']);
+        $this->assertSame($end->format('Y-m-d H:i:s'), $reservation['ivr_end']);
+        $this->assertSame(Reservation::STATUS_APPROVED, $reservation['ivr_status']);
     }
 
     /** Create an event and enable manual reservation requests for signed-in members. */
