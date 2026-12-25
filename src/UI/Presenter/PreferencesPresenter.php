@@ -3339,21 +3339,21 @@ class PreferencesPresenter extends PagePresenter
             array('helpTextId' => 'ORG_UPDATE_CHECK_DESC')
         );
 
-        // The directory and the password of the backups belong to the whole installation: the other
-        // organizations see those of the first organization.
+        // Backup settings are stored in the first organization and edited from its top-level organization.
         $editable = Backups::areSettingsEditable();
         $readOnly = array();
         if (!$editable) {
-            $firstOrganization = new Organization($gDb, Backups::getFirstOrganizationId());
+            $editorOrganization = new Organization($gDb, Backups::getSettingsEditorOrganizationId());
             $readOnly = array(
                 'property' => FormPresenter::FIELD_DISABLED,
-                'helpTextId' => array('ORG_BACKUP_SETTINGS_FIRST_ORGANIZATION', array($firstOrganization->getValue('org_longname')))
+                'helpTextId' => array('ORG_BACKUP_SETTINGS_FIRST_ORGANIZATION', array($editorOrganization->getValue('org_longname')))
             );
         }
         $formUpdateBackup->addInput(
             'system_backup_path',
             $gL10n->get('ORG_BACKUP_PATH'),
-            $editable ? $formValues['system_backup_path'] : Backups::getDirectory(),
+            $editable ? (new Organization($gDb, Backups::getFirstOrganizationId()))->getSettingsManager()->getString('system_backup_path')
+                : Backups::getDirectory(),
             self::preferenceInputOptions('system_backup_path', array_merge(array(
                 'placeholder' => ADMIDIO_PATH . FOLDER_DATA . '/backups',
                 'helpTextId' => 'ORG_BACKUP_PATH_DESC'

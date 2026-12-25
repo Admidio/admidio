@@ -67,11 +67,14 @@ try {
         require_once $rootPath . U\admidioPath($rootPath, 'system/common.php');
 
         if (!$gValidLogin || $gCurrentOrganization->isChildOrganization() || !$gCurrentUser->isAdministrator()) {
+            $switchOrganization = $gValidLogin && $gCurrentOrganization->isChildOrganization();
+            $message = $switchOrganization ? 'SYS_CORE_UPDATE_SWITCH_ORGANIZATION' : 'SYS_CORE_UPDATE_ADMIDIO_LOGIN';
             coreUpdatePage(
                 $texts,
                 null,
-                coreUpdateAlert('info', U\h(U\text($texts, 'SYS_CORE_UPDATE_ADMIDIO_LOGIN'))),
-                coreUpdateLink(U\loginPageUrl($config), 'bi-box-arrow-in-right', U\text($texts, 'SYS_CORE_UPDATE_LOGIN'))
+                coreUpdateAlert('info', U\h(U\text($texts, $message))),
+                $switchOrganization ? coreUpdateOpenAdmidio($config, $texts)
+                    : coreUpdateLink(U\loginPageUrl($config), 'bi-box-arrow-in-right', U\text($texts, 'SYS_CORE_UPDATE_LOGIN'))
             );
             exit;
         }

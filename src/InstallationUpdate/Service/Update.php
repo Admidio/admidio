@@ -33,19 +33,18 @@ class Update
      */
     public function checkLogin(): void
     {
-        global $gDb, $gLoginForUpdate, $gProfileFields, $gCurrentUser, $gCurrentOrganization;
+        global $gDb, $gLoginForUpdate, $gProfileFields, $gCurrentUser;
 
         if (isset($gLoginForUpdate) && !$gLoginForUpdate) {
             return;
         }
 
-        if ($gCurrentOrganization->isChildOrganization()) {
-            throw new Exception('SYS_NO_RIGHTS');
-        }
-
         // get username and password
         $loginName = admFuncVariableIsValid($_POST, 'adm_login_name', 'string', array('requireValue' => true, 'directOutput' => true));
-        $password  = $_POST['adm_password']; // password could contain special chars, so no conversation should be done
+        $password = $_POST['adm_password'] ?? ''; // Preserve special characters in passwords.
+        if (!is_string($password)) {
+            throw new Exception('SYS_LOGIN_USERNAME_PASSWORD_INCORRECT');
+        }
         $totpCode = admFuncVariableIsValid($_POST, 'adm_totp_code', 'string', array('directOutput' => true));
 
         // Search for username
@@ -66,7 +65,7 @@ class Update
             // Don't update the current session with user id and don't do a rehash of the password.
             // In former versions, the password field was too small for the current hashes,
             // and the update of this field will be done after this check.
-            $gCurrentUser->checkLogin($password, false, false, false, true, $totpCode);
+            $gCurrentUser->checkLoginForUpdate($password, $totpCode);
         }
     }
 

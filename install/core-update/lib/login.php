@@ -8,8 +8,8 @@
  * the hash formats Admidio uses (an MD5 hash of a very old version is refused with the hint to log
  * in to Admidio once), the code of the authenticator app when two-factor authentication is set up
  * (RFC 6238: SHA-1, 6 digits, 30 seconds, one step tolerance), that Admidio has not locked the
- * account, and an active membership in a role with administrator rights in any organization. The
- * code is asked for if one of these organizations uses two-factor authentication.
+ * account, and an active administrator membership in an organization without a parent. The
+ * code is asked for if any organization where the user is an administrator uses two-factor authentication.
  *
  * Every failure says the same thing; every attempt is written to login.log; after
  * MAX_LOGIN_FAILURES failures within LOGIN_WINDOW seconds no login is accepted for LOGIN_BLOCK
