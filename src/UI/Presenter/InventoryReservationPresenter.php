@@ -56,7 +56,6 @@ class InventoryReservationPresenter extends PagePresenter
             $queryParameters[] = $gCurrentUserId;
         }
 
-        $categoryVisibility = InventoryAccessService::getCategoryVisibilityCondition();
         $statement = $gDb->queryPrepared(
             'SELECT ivr_uuid, ivr_ini_id, ivr_usr_id, ivr_guest_name, ivr_guest_email, ivr_timestamp_create, ivr_begin, ivr_end, ivr_status, ivr_comment,
                     dat_uuid, dat_headline, ' . TBL_INVENTORY_ITEM_DATA . '.ind_value AS item_name
@@ -66,9 +65,9 @@ class InventoryReservationPresenter extends PagePresenter
          INNER JOIN ' . TBL_INVENTORY_FIELDS . ' ON inf_id = ind_inf_id AND inf_name_intern = \'ITEMNAME\'
           LEFT JOIN ' . TBL_EVENTS . ' ON dat_id = ivr_dat_id
                     ' . $keeperJoin . '
-              WHERE ini_org_id = ?' . $requesterCondition . $keeperCondition . $categoryVisibility['sql'] . '
+              WHERE ini_org_id = ?' . $requesterCondition . $keeperCondition . '
            ORDER BY ivr_timestamp_create DESC',
-            array_merge($queryParameters, $categoryVisibility['params']),
+            $queryParameters,
         );
 
         $statusLabels = [

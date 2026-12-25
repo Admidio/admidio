@@ -92,9 +92,6 @@ try {
         // append status parameter corresponding to the placeholder in $sqlWhereStatus
         $baseParams[] = $filterStatus;
     }
-    $categoryVisibility = InventoryAccessService::getCategoryVisibilityCondition('i.ini_cat_id');
-    $baseWhere .= $categoryVisibility['sql'];
-    $baseParams = array_merge($baseParams, $categoryVisibility['params']);
 
     // apply filters (category, keeper, last receiver)
     if ($filterCategory !== '') {

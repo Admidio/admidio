@@ -6,7 +6,6 @@ use Admidio\Inventory\Entity\SelectOptions;
 use Admidio\Inventory\ValueObjects\ItemsData;
 use Admidio\Organizations\Entity\Organization;
 use Admidio\ProfileFields\ValueObjects\ProfileFields;
-use Admidio\Roles\Entity\RolesRights;
 use Admidio\Session\Entity\Session;
 use Admidio\Tests\Support\AdmidioTestFixture;
 use Admidio\UI\Presenter\InventoryPresenter;
@@ -121,15 +120,6 @@ foreach (['Camera' => '10', 'Camera spare' => '2', 'Tripod' => '20'] as $name =>
     }
     $items->saveItemData();
 }
-if ($request['restrictAudioCategory'] ?? false) {
-    (new RolesRights($gDb, 'category_view', $category['cat_id']))->saveRoles([$role['rol_id']]);
-}
-if ($request['restrictAllCategories'] ?? false) {
-    $categoryIds = $gCurrentUser->getAllVisibleCategories('IVT');
-    foreach ($categoryIds as $categoryId) {
-        (new RolesRights($gDb, 'category_view', $categoryId))->saveRoles([$role['rol_id']]);
-    }
-}
 if ($request['invalidNumber'] ?? false) {
     $field = new ItemField($gDb, $quantityFieldId);
     $field->setValue('inf_type', 'NUMBER');
@@ -142,8 +132,7 @@ $_GET = [
     'length' => $request['length'] ?? 10,
     'search' => ['value' => $request['search'] ?? ''],
     'items_filter_status' => 0,
-    'items_filter_category' => ($request['filterAudioCategory'] ?? false) ? $audioCategoryUuid
-        : (($request['filterCategory'] ?? false) ? $categoryUuid : ''),
+    'items_filter_category' => ($request['filterCategory'] ?? false) ? $categoryUuid : '',
     'items_filter_keeper' => ($request['filterKeeper'] ?? false) ? $gCurrentUserId : 0,
     'items_filter_last_receiver' => $request['filterReceiver'] ?? '',
 ];

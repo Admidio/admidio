@@ -589,10 +589,7 @@ class InventoryPresenter extends PagePresenter
 
         // Do not expose names in filter options to guests when anonymization is enabled.
         if ($gValidLogin || !$gSettingsManager->getBool('inventory_anonymize_user_names_for_guests')) {
-            $categoryVisibility = InventoryAccessService::getCategoryVisibilityCondition('i.ini_cat_id');
-            $itemFilterParams = array_merge([$gCurrentOrgId, $gCurrentOrgId], $categoryVisibility['params']);
-
-            // Read keepers of visible items.
+            // read all keeper
             $sql = 'SELECT DISTINCT ind_value,
             CASE
                 WHEN ind_value = \'-1\' THEN \'n/a\'
@@ -601,17 +598,15 @@ class InventoryPresenter extends PagePresenter
             FROM ' . TBL_INVENTORY_ITEM_DATA . '
             INNER JOIN ' . TBL_INVENTORY_FIELDS . '
                 ON inf_id = ind_inf_id
-            INNER JOIN ' . TBL_INVENTORY_ITEMS . ' AS i
-                ON i.ini_id = ind_ini_id
             LEFT JOIN ' . TBL_USER_DATA . ' as last_name
                 ON CONCAT(last_name.usd_usr_id, \'\') = ind_value
                 AND last_name.usd_usf_id = ' . $gProfileFields->getProperty('LAST_NAME', 'usf_id') . '
             LEFT JOIN ' . TBL_USER_DATA . ' as first_name
                 ON CONCAT(first_name.usd_usr_id, \'\') = ind_value
                 AND first_name.usd_usf_id = ' . $gProfileFields->getProperty('FIRST_NAME', 'usf_id') . '
-            WHERE (inf_org_id = ? OR inf_org_id IS NULL)
-            AND (i.ini_org_id = ? OR i.ini_org_id IS NULL)
-            AND inf_name_intern = \'KEEPER\'' . $categoryVisibility['sql'] . '
+            WHERE (inf_org_id  = ' . $gCurrentOrgId . '
+                OR inf_org_id IS NULL)
+            AND inf_name_intern = \'KEEPER\'
             ORDER BY keeper_name;';
 
             // filter keeper
@@ -619,14 +614,14 @@ class InventoryPresenter extends PagePresenter
                 'items_filter_keeper',
                 $gL10n->get('SYS_INVENTORY_KEEPER'),
                 $gDb,
-                ['query' => $sql, 'params' => $itemFilterParams],
+                $sql,
                 [
                     'defaultValue' => $this->getFilterKeeper,
                     'showContextDependentFirstEntry' => true,
                 ],
             );
 
-            // Read last receivers of visible items.
+            // get all last receivers
             $sql = 'SELECT DISTINCT borrowData.inb_last_receiver,
             CASE
                 WHEN borrowData.inb_last_receiver = \'-1\'
@@ -637,18 +632,16 @@ class InventoryPresenter extends PagePresenter
                     borrowData.inb_last_receiver
             END AS receiver_name
             FROM ' . TBL_INVENTORY_ITEM_BORROW_DATA . ' AS borrowData
-            INNER JOIN ' . TBL_INVENTORY_ITEMS . ' AS i
-                ON i.ini_id = borrowData.inb_ini_id
             INNER JOIN ' . TBL_INVENTORY_FIELDS . ' AS fields
                 ON fields.inf_name_intern = \'LAST_RECEIVER\'
-            AND (fields.inf_org_id = ? OR fields.inf_org_id IS NULL)
+            AND (fields.inf_org_id = ' . $gCurrentOrgId . ' OR fields.inf_org_id IS NULL)
             LEFT JOIN ' . TBL_USER_DATA . ' AS last_name
                 ON CONCAT(last_name.usd_usr_id, \'\') = borrowData.inb_last_receiver
             AND last_name.usd_usf_id = ' . $gProfileFields->getProperty('LAST_NAME', 'usf_id') . '
             LEFT JOIN ' . TBL_USER_DATA . ' AS first_name
                 ON CONCAT(first_name.usd_usr_id, \'\') = borrowData.inb_last_receiver
             AND first_name.usd_usf_id = ' . $gProfileFields->getProperty('FIRST_NAME', 'usf_id') . '
-            WHERE (i.ini_org_id = ? OR i.ini_org_id IS NULL)' . $categoryVisibility['sql'] . '
+            WHERE fields.inf_name_intern = \'LAST_RECEIVER\'
             ORDER BY receiver_name;';
 
             // filter last receiver
@@ -656,7 +649,7 @@ class InventoryPresenter extends PagePresenter
                 'items_filter_last_receiver',
                 $gL10n->get('SYS_INVENTORY_LAST_RECEIVER'),
                 $gDb,
-                ['query' => $sql, 'params' => $itemFilterParams],
+                $sql,
                 [
                     'defaultValue' => $this->getFilterLastReceiver,
                     'showContextDependentFirstEntry' => true,
@@ -1037,7 +1030,7 @@ class InventoryPresenter extends PagePresenter
     {
         global $gCurrentUser, $gCurrentUserId, $gL10n, $gDb, $gCurrentOrganization, $gProfileFields, $gCurrentSession, $gSettingsManager;
 
-        // The paginated HTML list only needs field definitions. Load visible items for exports
+        // The paginated HTML list only needs field definitions. Load all items for exports
         // and print views here. Their search must also match formatted field values, which
         // cannot be excluded by a search over raw database values before formatting.
         $this->itemsData->readItems();
