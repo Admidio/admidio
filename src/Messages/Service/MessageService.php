@@ -73,11 +73,10 @@ class MessageService
         if ($messageUuid !== '') {
             $message->readDataByUuid($messageUuid);
             // Only private-message conversations may be continued. Email history is immutable.
-            if ($message->isNewRecord()
+            if ($messageType !== Message::MESSAGE_TYPE_PM || $message->isNewRecord()
                 || $message->getValue('msg_type') !== Message::MESSAGE_TYPE_PM) {
                 throw new Exception('SYS_INVALID_PAGE_VIEW');
             }
-            $messageType = (string)$message->getValue('msg_type');
         } else {
             $message->setValue('msg_type', $messageType);
             $message->setValue('msg_usr_id_sender', $gCurrentUserId);
