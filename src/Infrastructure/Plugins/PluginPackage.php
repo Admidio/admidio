@@ -4,6 +4,7 @@ namespace Admidio\Infrastructure\Plugins;
 
 use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\Utils\FileSystemUtils;
+use Admidio\UI\Theme\CompiledTemplates;
 use ZipArchive;
 
 /**
@@ -84,6 +85,7 @@ final class PluginPackage
      *
      * The plugin is only put on disk. Nothing is written to the database and the plugin is not
      * enabled: it becomes available, and enabling it is the separate decision that prepares it.
+     * The shared Smarty compile directory is cleared once the plugin files are in place.
      * @param string $archivePath Absolute path of the ZIP archive.
      * @param bool $replace Whether an existing plugin of the same ID may be overwritten. The caller
      *                      asks the administrator; this class only obeys.
@@ -109,6 +111,7 @@ final class PluginPackage
         }
 
         PluginRegistry::reset();
+        CompiledTemplates::clear($id);
 
         return $id;
     }
