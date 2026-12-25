@@ -478,11 +478,7 @@ class Folder extends Entity
             throw new Exception('SYS_FOLDER_NOT_FOUND', array($folderUuid));
         }
 
-        if (self::isViewable($this->db, array(
-            'fol_id' => $this->getValue('fol_id'),
-            'fol_public' => $this->getValue('fol_public'),
-            'fol_locked' => $this->getValue('fol_locked')
-        ), $this->folderViewRolesObject)) {
+        if ($this->canViewFolder()) {
             return true;
         }
 
@@ -681,25 +677,49 @@ class Folder extends Entity
     }
 
     /**
-     * Move this folder to the folder that is set with the parameter $destFolderUUID. The method
-     * will check if the user has the right to upload files to that folder, that the destination is neither this
-     * folder nor one of its subfolders and not the current parent folder and that no folder with the same name
-     * exists there, and then move the folder within the file system and the database structure. Otherwise, an
-     * Exception is thrown. The role rights for viewing and uploading will then be adopted recursively from the
-     * destination folder.
+     * Check whether the current user can open this folder using its loaded settings and view roles.
+     * @throws Exception
+     */
+    private function canViewFolder(): bool
+    {
+        return self::isViewable($this->db, array(
+            'fol_id' => $this->getValue('fol_id'),
+            'fol_public' => $this->getValue('fol_public'),
+            'fol_locked' => $this->getValue('fol_locked')
+        ), $this->folderViewRolesObject);
+    }
+
+    /**
+     * Verify view and upload permissions on every folder before changing or deleting any part of the tree.
+     * @throws Exception
+     */
+    public function assertCanModifySubtree(): void
+    {
+        if (!$this->canViewFolder() || !$this->hasUploadRight()) {
+            throw new Exception('SYS_NO_RIGHTS');
+        }
+
+        $subfolders = $this->getSubfolderStatement((int)$this->getValue('fol_id'));
+        while (($folderId = $subfolders->fetchColumn()) !== false) {
+            $subfolder = new Folder($this->db, (int)$folderId);
+            $subfolder->assertCanModifySubtree();
+        }
+    }
+
+    /**
+     * Move this folder after checking permissions on the source tree and the upload right on the destination.
+     * The destination must be outside the source tree, differ from its current parent, and have no folder
+     * with the same name. The destination's view and upload roles are applied recursively after the move.
      * @param string $destFolderUUID UUID of the destination folder to which this folder is to be moved.
      * @return void
      * @throws Exception
      * @throws \RuntimeException
      * @throws \UnexpectedValueException
-     * @throws Exception
      */
     public function moveToFolder(string $destFolderUUID): void
     {
         $folder = new Folder($this->db);
-        $folder->readDataByUuid($destFolderUUID);
-
-        if (!$folder->hasUploadRight()) {
+        if (!$folder->readDataByUuid($destFolderUUID) || !$folder->hasUploadRight()) {
             throw new Exception('SYS_NO_RIGHTS');
         }
 
@@ -721,6 +741,7 @@ class Folder extends Entity
             throw new Exception('SYS_FOLDER_EXISTS', array($this->getValue('fol_name')));
         }
 
+        $this->assertCanModifySubtree();
         FileSystemUtils::moveDirectory($this->getFullFolderPath(), $folder->getFullFolderPath() . '/' . $this->getValue('fol_name'));
 
         $this->db->startTransaction();
