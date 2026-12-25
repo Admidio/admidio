@@ -983,7 +983,7 @@ class Organization extends Entity
     }
 
     /**
-     * Save the organization, validating and serializing writes to its parent relationship.
+     * Save the organization, validating new records and changes to the parent relationship.
      * @param bool $updateFingerPrint Whether to update the creator or editor metadata.
      * @return bool Whether the organization was inserted or updated.
      * @throws \Throwable
@@ -992,7 +992,7 @@ class Organization extends Entity
     {
         $parentColumn = $this->columnsInfos['org_org_id_parent'];
         $parentValue = $this->getValue('org_org_id_parent');
-        if ($this->isNewRecord() ? $parentValue === null || $parentValue === '' : !$parentColumn['changed']) {
+        if (!$this->isNewRecord() && !$parentColumn['changed']) {
             return parent::save($updateFingerPrint);
         }
 
@@ -1023,9 +1023,18 @@ class Organization extends Entity
         }
 
         try {
-            $parents = $this->readLockedHierarchy();
-            $organizationId = (int)$this->getValue('org_id');
             $existing = !$this->isNewRecord();
+            if (!$existing && $parentId === 0 && $this->db->getEngine() === Database::PDO_ENGINE_PGSQL) {
+                // A row lock cannot serialize the first insert into an empty PostgreSQL table.
+                $this->db->queryPrepared('LOCK TABLE ' . TBL_ORGANIZATIONS . ' IN SHARE ROW EXCLUSIVE MODE');
+            }
+
+            $parents = $this->readLockedHierarchy();
+            if (!$existing && $parentId === 0 && $parents !== array()) {
+                throw new Exception('SYS_FIELD_EMPTY', array('SYS_PARENT_ORGANIZATION'));
+            }
+
+            $organizationId = (int)$this->getValue('org_id');
             if ($existing && !array_key_exists($organizationId, $parents)) {
                 throw new Exception('SYS_NO_RIGHTS');
             }

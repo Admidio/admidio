@@ -22,7 +22,7 @@ class OrganizationServiceTest extends AdministratorTestCase
     use PermissionContext;
 
     /**
-     * Show the parent selection for organizations with an assigned parent and disable it if they have children.
+     * Keep the current parent and authorized destinations available, and disable moves for parents.
      */
     public function testChildOrganizationFormRequiresItsParent(): void
     {
@@ -30,14 +30,17 @@ class OrganizationServiceTest extends AdministratorTestCase
         $rootId = (int)$GLOBALS['gCurrentOrgId'];
         $parent = $fixture->createAndSaveOrganization('Nested Parent', 'nested', $rootId);
         $otherParent = $fixture->createAndSaveOrganization('Other Nested Parent', 'other', $rootId);
+        $unauthorized = $fixture->createAndSaveOrganization('Unauthorized Parent', 'denied', $rootId);
         $child = $fixture->createAndSaveOrganization('Child Organization', 'child', $parent['org_id']);
+        $role = $fixture->createAndSaveRoleWithRights('Administrator', $otherParent['org_id'], array('rol_administrator' => 1));
+        $fixture->assignUserToRole((int)$GLOBALS['gCurrentUserId'], $role['rol_id']);
         $organization = new Organization($this->getDatabase(), $child['org_id']);
         $organization->getSettingsManager()->setMulti(PreferenceDefinitions::defaults(), false);
 
         $previousSession = $GLOBALS['gCurrentSession'];
         $GLOBALS['gCurrentSession'] = new Session($this->getDatabase(), COOKIE_PREFIX);
         try {
-            $this->withCurrentUser($GLOBALS['gCurrentUser'], $child['org_id'], true, function () use ($rootId, $parent, $otherParent, $child): void {
+            $this->withCurrentUser($GLOBALS['gCurrentUser'], $child['org_id'], true, function () use ($rootId, $parent, $otherParent, $unauthorized, $child): void {
                 $presenter = new OrganizationPresenter();
                 $presenter->createEditForm();
 
@@ -49,6 +52,7 @@ class OrganizationServiceTest extends AdministratorTestCase
                 $this->assertContains((string)$rootId, $optionIds);
                 $this->assertContains((string)$parent['org_id'], $optionIds);
                 $this->assertContains((string)$otherParent['org_id'], $optionIds);
+                $this->assertNotContains((string)$unauthorized['org_id'], $optionIds);
                 $this->assertNotContains((string)$child['org_id'], $optionIds);
                 $this->assertNotContains('', $optionIds);
             });
@@ -70,6 +74,68 @@ class OrganizationServiceTest extends AdministratorTestCase
         } finally {
             $GLOBALS['gCurrentSession'] = $previousSession;
         }
+    }
+
+    /**
+     * A legacy root without children can keep its root status or choose an authorized parent.
+     */
+    public function testLegacyLeafRootCanChooseAnAuthorizedParent(): void
+    {
+        $db = $this->getDatabase();
+        $fixture = new AdmidioTestFixture($db);
+        $targetId = (int)$GLOBALS['gCurrentOrgId'];
+        $legacyId = $fixture->createAndSaveOrganization('Legacy Root', 'legacy')['org_id'];
+        $otherId = $fixture->createAndSaveOrganization('Other Root', 'other')['org_id'];
+        $role = $fixture->createAndSaveRoleWithRights('Administrator', $legacyId, array('rol_administrator' => 1));
+        $fixture->assignUserToRole((int)$GLOBALS['gCurrentUserId'], $role['rol_id']);
+        (new Organization($db, $legacyId))->getSettingsManager()->setMulti(PreferenceDefinitions::defaults(), false);
+
+        $previousSession = $GLOBALS['gCurrentSession'];
+        $GLOBALS['gCurrentSession'] = new Session($db, COOKIE_PREFIX);
+        try {
+            $this->withCurrentUser($GLOBALS['gCurrentUser'], $legacyId, true, function () use ($db, $legacyId, $targetId, $otherId): void {
+                foreach (array('' => null, $targetId => $targetId) as $selection => $expectedParentId) {
+                    $presenter = new OrganizationPresenter();
+                    $presenter->createEditForm();
+                    $elements = $presenter->getSmartyTemplate()->getTemplateVars('elements');
+                    $field = $elements['org_org_id_parent'];
+                    $this->assertSame(FormPresenter::FIELD_DEFAULT, $field['property']);
+                    $this->assertSame('', $field['defaultValue']);
+                    $this->assertSame(array('', (string)$targetId), array_map('strval', array_column($field['values'], 'id')));
+
+                    (new OrganizationService())->save(array(
+                        'adm_csrf_token' => $elements['adm_csrf_token']['value'],
+                        'org_longname' => 'Legacy Root',
+                        'org_homepage' => 'https://www.example.local',
+                        'org_email_administrator' => 'admin@example.local',
+                        'org_org_id_parent' => (string)$selection
+                    ));
+                    $this->assertSame($expectedParentId, (new Organization($db, $legacyId))->getValue('org_org_id_parent'));
+                }
+                $this->assertFalse((new Organization($db, $otherId))->isChildOrganization());
+            });
+        } finally {
+            $GLOBALS['gCurrentSession'] = $previousSession;
+        }
+    }
+
+    /**
+     * Creating another root after installation is rejected before the row is inserted.
+     */
+    public function testNewOrganizationRequiresParentWhenAnOrganizationExists(): void
+    {
+        $organization = new Organization($this->getDatabase());
+        $organization->setValue('org_shortname', 'newroot');
+        $organization->setValue('org_longname', 'New Root');
+
+        try {
+            $organization->save();
+            $this->fail('A second root organization was saved.');
+        } catch (Exception $exception) {
+            $this->assertSame('SYS_FIELD_EMPTY', $exception->getTranslationId());
+        }
+
+        $this->assertTrue((new Organization($this->getDatabase(), 'newroot'))->isNewRecord());
     }
 
     /**
