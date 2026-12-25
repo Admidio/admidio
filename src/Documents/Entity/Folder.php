@@ -414,7 +414,7 @@ class Folder extends Entity
      */
     public function getFolderForDownload(string $folderUuid): bool
     {
-        global $gCurrentUser, $gCurrentOrgId, $gValidLogin;
+        global $gCurrentOrgId, $gValidLogin;
 
         if ($folderUuid !== '') {
             // get folder of the parameter
@@ -435,19 +435,7 @@ class Folder extends Entity
             throw new Exception('SYS_FOLDER_NOT_FOUND', array($folderUuid));
         }
 
-        // If the current user has download-admin-rights => allow
-        if ($gCurrentUser->isAdministratorDocumentsFiles()) {
-            return true;
-        }
-
-        // If the folder is public (and the file is not locked) => allow
-        if ($this->getValue('fol_public') && !$this->getValue('fol_locked')) {
-            return true;
-        }
-
-        // check if the user has a membership in a role that is assigned to the current folder
-        if ($this->folderViewRolesObject->hasRight($gCurrentUser->getRoleMemberships())
-            && !$this->getValue('fol_locked')) {
+        if ($this->canViewFolder()) {
             return true;
         }
 
@@ -645,44 +633,68 @@ class Folder extends Entity
         return $this->folderViewRolesObject->hasRight($gCurrentUser->getRoleMemberships()) || $gCurrentUser->isAdministratorDocumentsFiles();
     }
 
+    private function canViewFolder(): bool
+    {
+        global $gCurrentUser;
+
+        return $gCurrentUser->isAdministratorDocumentsFiles()
+            || (!$this->getValue('fol_locked') && ($this->getValue('fol_public') || $this->hasViewRight()));
+    }
+
     /**
-     * Move this folder to the folder that is set with the parameter $destFolderUUID. The method
-     * will check if the user has the right to upload files to that folder and then move the folder
-     * within the file system and the database structure. The role rights for viewing and uploading will then be
-     * adopted recursively from the destination folder.
+     * Verify permissions on every folder before changing or deleting any part of the tree.
+     * @throws Exception
+     */
+    public function assertCanModifySubtree(): void
+    {
+        if (!$this->canViewFolder() || !$this->hasUploadRight()) {
+            throw new Exception('SYS_NO_RIGHTS');
+        }
+
+        $subfolders = $this->getSubfolderStatement((int)$this->getValue('fol_id'));
+        while (($folderId = $subfolders->fetchColumn()) !== false) {
+            $subfolder = new Folder($this->db, (int)$folderId);
+            $subfolder->assertCanModifySubtree();
+        }
+    }
+
+    /**
+     * Move this folder after checking permissions on the source tree and upload rights on the destination.
+     * The destination's view and upload roles are applied recursively.
      * @param string $destFolderUUID UUID of the destination folder to which this folder is to be moved.
      * @return void
      * @throws Exception
      * @throws \RuntimeException
      * @throws \UnexpectedValueException
-     * @throws Exception
      */
     public function moveToFolder(string $destFolderUUID): void
     {
         $folder = new Folder($this->db);
-        $folder->readDataByUuid($destFolderUUID);
 
-        if ($folder->hasUploadRight()) {
-            FileSystemUtils::moveDirectory($this->getFullFolderPath(), $folder->getFullFolderPath() . '/' . $this->getValue('fol_name'));
-
-            $this->db->startTransaction();
-            // save the new parent folder
-            $this->setValue('fol_fol_id_parent', $folder->getValue('fol_id'));
-            $this->setValue('fol_path', $folder->getValue('fol_path') . '/' . $folder->getValue('fol_name'));
-            $this->setValue('fol_public', $folder->getValue('fol_public'));
-            $this->setValue('fol_locked', $folder->getValue('fol_locked'));
-            $this->save();
-
-            // set the new path to all subfolders
-            $this->rename($this->getValue('fol_name'), $folder->getValue('fol_path') . '/' . $folder->getValue('fol_name'));
-
-            // adopt the role rights of the new parent folder
-            $this->removeRolesOnFolder('folder_view', $this->getViewRolesIds());
-            $this->removeRolesOnFolder('folder_upload', $this->getUploadRolesIds());
-            $this->addRolesOnFolder('folder_view', $folder->getViewRolesIds());
-            $this->addRolesOnFolder('folder_upload', $folder->getUploadRolesIds());
-            $this->db->endTransaction();
+        if (!$folder->readDataByUuid($destFolderUUID) || !$folder->hasUploadRight()) {
+            throw new Exception('SYS_NO_RIGHTS');
         }
+
+        $this->assertCanModifySubtree();
+        FileSystemUtils::moveDirectory($this->getFullFolderPath(), $folder->getFullFolderPath() . '/' . $this->getValue('fol_name'));
+
+        $this->db->startTransaction();
+        // save the new parent folder
+        $this->setValue('fol_fol_id_parent', $folder->getValue('fol_id'));
+        $this->setValue('fol_path', $folder->getValue('fol_path') . '/' . $folder->getValue('fol_name'));
+        $this->setValue('fol_public', $folder->getValue('fol_public'));
+        $this->setValue('fol_locked', $folder->getValue('fol_locked'));
+        $this->save();
+
+        // set the new path to all subfolders
+        $this->rename($this->getValue('fol_name'), $folder->getValue('fol_path') . '/' . $folder->getValue('fol_name'));
+
+        // adopt the role rights of the new parent folder
+        $this->removeRolesOnFolder('folder_view', $this->getViewRolesIds());
+        $this->removeRolesOnFolder('folder_upload', $this->getUploadRolesIds());
+        $this->addRolesOnFolder('folder_view', $folder->getViewRolesIds());
+        $this->addRolesOnFolder('folder_upload', $folder->getUploadRolesIds());
+        $this->db->endTransaction();
     }
 
     /**

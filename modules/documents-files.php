@@ -165,6 +165,7 @@ try {
                 $folder = new Folder($gDb);
                 $folder->getFolderForDownload($getFolderUUID);
 
+                $folder->assertCanModifySubtree();
                 $folder->delete();
                 echo json_encode(array('status' => 'success'));
             }
@@ -220,11 +221,7 @@ try {
                 $folder = new Folder($gDb);
                 $folder->readDataByUuid($getFolderUUID);
 
-                // Moving a folder adopts the role rights of the destination folder for the moved folder
-                // and all its subfolders. Therefore, the user must also have the upload right on the
-                // folder that currently contains the moved folder. Otherwise, a user with upload rights
-                // only on the moved folder could move it and grant their roles access to subfolders that
-                // are restricted to other roles.
+                // Moving a folder also changes the contents of its current parent.
                 $parentFolderId = (int)$folder->getValue('fol_fol_id_parent');
                 if ($parentFolderId > 0) {
                     $parentFolder = new Folder($gDb, $parentFolderId);
