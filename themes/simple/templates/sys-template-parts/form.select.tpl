@@ -17,7 +17,7 @@
         {foreach $data.values as $optionvar}
             {if {array_key_exists key="group" array=$optionvar} && $optionvar["group"] neq $group}
                 {if $group neq ""}</optgroup>{/if}
-                <optgroup label="{$optionvar["group"]}">
+                <optgroup label="{$optionvar["group"]|escape:'html':'UTF-8':false}">
                 {assign "group" "{$optionvar["group"]}"}
             {/if}
             <option value="{$optionvar["id"]}" {if $data.defaultValue eq $optionvar["id"]}selected="selected"{/if}
