@@ -793,6 +793,8 @@ class ChangelogService {
             'dat_country' =>               array('name' => 'SYS_COUNTRY', 'type' => 'COUNTRY'),
             'dat_deadline' =>              'SYS_DEADLINE',
             'dat_max_members' =>           'SYS_MAX_PARTICIPANTS',
+            'dat_reminder_days' =>         'SYS_EVENT_REMINDER_DAYS',
+            'dat_reminder_sent' =>         'SYS_EVENT_REMINDER_SENT',
             'dat_allow_comments' =>        array('name' => 'SYS_ALLOW_USER_COMMENTS', 'type' => 'BOOL'),
             'dat_comment_privacy' =>       array('name' => 'SYS_COMMENT_PRIVACY', 'type' => 'BOOL'),
             'dat_additional_guests' =>     array('name' => 'SYS_ALLOW_ADDITIONAL_GUESTS', 'type' => 'BOOL'),
