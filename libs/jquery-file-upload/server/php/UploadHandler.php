@@ -1143,7 +1143,10 @@ class UploadHandler
         $file->size = $this->fix_integer_overflow((int)$size);
         $file->type = $type;
         if ($this->validate($uploaded_file, $file, $error, $index, $content_range)) {
-            $this->handle_form_data($file, $index);
+            $this->handle_form_data($file, $index, $name);
+            if (isset($file->error)) {
+                return $file;
+            }
             $upload_dir = $this->get_upload_path();
             if (!is_dir($upload_dir)) {
                 mkdir($upload_dir, $this->options['mkdir_mode'], true);
@@ -1232,7 +1235,7 @@ class UploadHandler
         return @$_SERVER[$id];
     }
 
-    protected function handle_form_data($file, $index) {
+    protected function handle_form_data($file, $index, $name) {
         // Handle form data, e.g. $_POST['description'][$index]
     }
 
