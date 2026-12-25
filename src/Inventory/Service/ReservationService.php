@@ -383,13 +383,16 @@ class ReservationService
     }
 
     /**
-     * Replace the reservation requests owned by one event.
+     * Synchronize an event's visible reservation requests and retain hidden ones unchanged.
      *
      * The event form uses the same approval workflow as the inventory request form: with
      * manual approval, the reservations remain requested until an inventory administrator
      * approves them. Call this inside the event save transaction.
      *
-     * @param array<int,mixed> $itemIds
+     * @param int $eventId Event whose reservations are synchronized.
+     * @param array<int,mixed> $itemIds Selected inventory item IDs.
+     * @param DateTimeInterface $begin Start of the event reservation period.
+     * @param DateTimeInterface $end Exclusive end of the event reservation period.
      * @param bool $requireApproval Require a decision for new occurrences of a rescheduled series.
      */
     public function syncEventReservations(int $eventId, array $itemIds, DateTimeInterface $begin, DateTimeInterface $end, bool $requireApproval = false): void
@@ -405,10 +408,6 @@ class ReservationService
         $itemIds = array_values(array_unique(array_filter(array_map('intval', $itemIds), static function (int $itemId): bool {
             return $itemId > 0;
         })));
-        // Empty selections still cancel existing reservations, but need no reservation period.
-        if ($itemIds !== []) {
-            $this->assertValidPeriod($begin, $end);
-        }
         sort($itemIds, SORT_NUMERIC);
         $isAutomatic = $gSettingsManager->getString('inventory_reservation_approval') === 'automatic';
 
@@ -425,28 +424,24 @@ class ReservationService
             $this->lockItemForReservation($itemId);
         }
 
-        foreach ($itemIds as $itemId) {
-            $item = $this->getItemInCurrentOrganization($itemId);
-            if ($item->isRetired()) {
-                throw new Exception('SYS_ITEM_NOT_AVAILABLE_FOR_PERIOD', [$item->readableName()]);
-            }
-            if (!$this->isAvailableForEvent($itemId, $begin, $end, $eventId)) {
-                throw new Exception('SYS_ITEM_NOT_AVAILABLE_FOR_PERIOD', [$item->readableName()]);
-            }
-        }
-
         $existingReservations = [];
+        $hiddenItemIds = [];
         $statement = $this->database->queryPrepared(
-            'SELECT ivr_id, ivr_ini_id, ivr_status FROM ' . TBL_INVENTORY_RESERVATIONS . '
+            'SELECT ivr_id, ivr_ini_id, ini_cat_id FROM ' . TBL_INVENTORY_RESERVATIONS . '
+         INNER JOIN ' . TBL_INVENTORY_ITEMS . ' ON ini_id = ivr_ini_id
               WHERE ivr_dat_id = ? AND ivr_status IN (?, ?, ?) FOR UPDATE',
             [$eventId, Reservation::STATUS_REQUESTED, Reservation::STATUS_APPROVED, Reservation::STATUS_BORROWED],
         );
         while ($existingReservation = $statement->fetch()) {
-            $existingReservations[(int) $existingReservation['ivr_ini_id']] = [
-                'id' => (int) $existingReservation['ivr_id'],
-                'status' => (string) $existingReservation['ivr_status'],
-            ];
+            $itemId = (int) $existingReservation['ivr_ini_id'];
+            if (InventoryAccessService::canViewCategory((int) $existingReservation['ini_cat_id'])) {
+                $existingReservations[$itemId] = (int) $existingReservation['ivr_id'];
+            } else {
+                $hiddenItemIds[] = $itemId;
+            }
         }
+        // A stale selection can still contain an existing item the editor can no longer see.
+        $itemIds = array_diff($itemIds, $hiddenItemIds);
 
         // Updating an existing event's periods must remain possible without request rights,
         // but adding items (including previously rejected/cancelled requests) requires them.
@@ -456,10 +451,26 @@ class ReservationService
             throw new Exception('SYS_NO_RIGHTS');
         }
 
+        if ($itemIds !== []) {
+            $this->assertValidPeriod($begin, $end);
+        }
+        foreach ($itemIds as $itemId) {
+            $item = $this->getItemInCurrentOrganization($itemId);
+            if (!InventoryAccessService::canViewCategory((int) $item->getValue('ini_cat_id'))) {
+                throw new Exception('SYS_NO_RIGHTS');
+            }
+            if ($item->isRetired()) {
+                throw new Exception('SYS_ITEM_NOT_AVAILABLE_FOR_PERIOD', [$item->readableName()]);
+            }
+            if (!$this->isAvailableForEvent($itemId, $begin, $end, $eventId)) {
+                throw new Exception('SYS_ITEM_NOT_AVAILABLE_FOR_PERIOD', [$item->readableName()]);
+            }
+        }
+
         foreach ($itemIds as $itemId) {
             $requiresApproval = $requireApproval;
             if (isset($existingReservations[$itemId])) {
-                $reservation = new Reservation($this->database, $existingReservations[$itemId]['id']);
+                $reservation = new Reservation($this->database, $existingReservations[$itemId]);
                 $this->refreshReservation($reservation);
                 unset($existingReservations[$itemId]);
                 $periodChanged = $reservation->getValue('ivr_begin', 'database') !== $begin->format('Y-m-d H:i:s')
@@ -488,8 +499,8 @@ class ReservationService
             (new ReservationNotificationService($this->database))->notifyCreated($reservation);
         }
 
-        foreach ($existingReservations as $existingReservation) {
-            $reservation = new Reservation($this->database, $existingReservation['id']);
+        foreach ($existingReservations as $reservationId) {
+            $reservation = new Reservation($this->database, $reservationId);
             $this->refreshReservation($reservation);
             if (in_array($reservation->getValue('ivr_status'), [Reservation::STATUS_REQUESTED, Reservation::STATUS_APPROVED], true)) {
                 $this->transition($reservation, Reservation::STATUS_CANCELLED);
