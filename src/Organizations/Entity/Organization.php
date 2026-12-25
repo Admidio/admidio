@@ -1007,7 +1007,7 @@ class Organization extends Entity
     }
 
     /**
-     * Validate the proposed parent against the locked hierarchy and save the organization.
+     * Save the validated parent relationship and clear member sharing when a root becomes a child.
      * @param int $parentId ID of the proposed parent organization, or zero when no parent is assigned.
      * @param bool $updateFingerPrint Whether to update the creator or editor metadata.
      * @return bool Whether the organization was inserted or updated.
@@ -1060,6 +1060,18 @@ class Organization extends Entity
                 }
                 $visited[$parentId] = true;
                 $parentId = $parents[$parentId];
+            }
+
+            if ($parentChanged && $parents[$organizationId] === 0) {
+                // Refresh the persisted value so a stale object still records and saves the change.
+                $sharingColumn = 'org_suborg_use_same_members';
+                $this->dbColumns[$sharingColumn] = (bool)$this->db->queryPrepared(
+                    'SELECT org_suborg_use_same_members FROM ' . TBL_ORGANIZATIONS . ' WHERE org_id = ? FOR UPDATE',
+                    array($organizationId)
+                )->fetchColumn();
+                $this->columnsInfos[$sharingColumn]['changed'] = false;
+                $this->columnsInfos[$sharingColumn]['previousValue'] = null;
+                $this->setValue($sharingColumn, false);
             }
 
             $saved = parent::save($updateFingerPrint);

@@ -308,6 +308,40 @@ class OrganizationServiceTest extends AdministratorTestCase
     }
 
     /**
+     * Attaching a former root clears its member-sharing setting before it can gain children again.
+     */
+    public function testAttachingFormerRootDisablesMemberSharing(): void
+    {
+        $db = $this->getDatabase();
+        $fixture = new AdmidioTestFixture($db);
+        $rootId = (int)$GLOBALS['gCurrentOrgId'];
+        $formerRootId = $fixture->createAndSaveOrganization('Legacy Root', 'legacy')['org_id'];
+        $childId = $fixture->createAndSaveOrganization('Child Organization', 'child', $formerRootId)['org_id'];
+        $role = $fixture->createAndSaveRoleWithRights('Administrator', $formerRootId, array('rol_administrator' => 1));
+        $fixture->assignUserToRole((int)$GLOBALS['gCurrentUserId'], $role['rol_id']);
+
+        $cachedFormerRoot = new Organization($db, $formerRootId);
+        $formerRoot = new Organization($db, $formerRootId);
+        $this->assertTrue($formerRoot->setValue('org_suborg_use_same_members', true));
+        $this->assertTrue($formerRoot->save());
+
+        $child = new Organization($db, $childId);
+        $this->assertSame(array($formerRootId, $childId), $child->getSharedUsersOrganizationIds());
+        $child->setValue('org_org_id_parent', $rootId);
+        $this->assertTrue($child->save());
+
+        $cachedFormerRoot->setValue('org_org_id_parent', $rootId);
+        $this->assertTrue($cachedFormerRoot->save());
+        $stored = new Organization($db, $formerRootId);
+        $this->assertFalse((bool)$stored->getValue('org_suborg_use_same_members'));
+
+        $child->setValue('org_org_id_parent', $formerRootId);
+        $this->assertTrue($child->save());
+        $this->assertSame(array($formerRootId), $stored->getSharedUsersOrganizationIds());
+        $this->assertSame(array($childId), $child->getSharedUsersOrganizationIds());
+    }
+
+    /**
      * Reject deleting a parent before removing either the organization or its child's relationship.
      */
     public function testDeletingParentCannotLeaveChildrenWithoutParent(): void
