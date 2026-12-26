@@ -711,6 +711,7 @@
   <string name="SYS_DEFAULT_REPORT_DESC">Choose the report shown by default when opening the category report for this organization.</string>
   <string name="SYS_DEFAULT_VALUE">Default value</string>
   <string name="SYS_DEFAULT_VALUE_DESC">Set the default value for this profile field when a new user is created. Enter the value as you would in the profile itself.\n\nFor checkbox fields, enter 1 for selected or 0 for unselected.</string>
+  <string name="SYS_DEFAULT_VALUE_INVALID_REGEX">The default value does not match the regular expression for this profile field. Check the default value and the regular expression.</string>
   <string name="SYS_DEFAULT_VALUE_SELECT_OPTIONS_DESC">Select the default value for this profile field when a new user is created. Choose the value as you would in the profile itself.</string>
   <string name="SYS_DEFAULT_VAR">Default #VAR1#</string>
   <string name="SYS_DEFAULT_VIEW">Default view</string>

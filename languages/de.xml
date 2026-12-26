@@ -710,6 +710,7 @@
   <string name="SYS_DEFAULT_REPORT_DESC">Wähle den Report, der beim Aufruf des Kategorienreports für diese Organisation angezeigt wird.</string>
   <string name="SYS_DEFAULT_VALUE">Standardwert</string>
   <string name="SYS_DEFAULT_VALUE_DESC">Du kannst einen Standardwert für dieses Profilfeld hinterlegen. Dieser Wert wird bei einem neuen Mitglied in dem Profilfeld direkt vorbelegt. Trage dazu den Wert in das Feld ein, den du auch im Profil selber bei dem Feld hinterlegen würdest.\n\nBei dem Datentyp Checkbox kannst du 1 für aktiviert und 0 für deaktiviert hinterlegen.</string>
+  <string name="SYS_DEFAULT_VALUE_INVALID_REGEX">Der Standardwert entspricht nicht dem regulären Ausdruck für dieses Profilfeld. Prüfe den Standardwert und den regulären Ausdruck.</string>
   <string name="SYS_DEFAULT_VALUE_SELECT_OPTIONS_DESC">Du kannst einen Standardwert für dieses Profilfeld festlegen. Dieser Wert wird bei neuen Profilen direkt im Feld voreingestellt. Wähle dazu den Wert aus, den du auch im Profil selbst auswählen würdest.</string>
   <string name="SYS_DEFAULT_VAR">Standard-#VAR1#</string>
   <string name="SYS_DEFAULT_VIEW">Standard-Darstellung</string>

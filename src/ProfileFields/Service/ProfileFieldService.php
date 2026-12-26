@@ -69,7 +69,7 @@ class ProfileFieldService
     }
 
     /**
-     * Save already validated profile field data.
+     * Save already validated profile field data after checking the configured default value against its regular expression.
      *
      * @param array $formValues Validated profile field values.
      * @throws Exception
@@ -117,6 +117,12 @@ class ProfileFieldService
                     return $item;
                 }, $value);
             }
+        }
+
+        $defaultValue = $this->profileFieldRessource->getValue('usf_default_value');
+        $pattern = $this->profileFieldRessource->getRegularExpressionPattern();
+        if ($defaultValue !== '' && $pattern !== null && @preg_match($pattern, $defaultValue) !== 1) {
+            throw new Exception('SYS_DEFAULT_VALUE_INVALID_REGEX');
         }
 
         $this->profileFieldRessource->save();
