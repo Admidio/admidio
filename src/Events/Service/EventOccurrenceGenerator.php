@@ -25,6 +25,19 @@ class EventOccurrenceGenerator
     private const MAX_OCCURRENCES_SAFETY_LIMIT = 10000;
 
     /**
+     * Generates concrete occurrences of a recurrence rule.
+     * @param DateTimeImmutable $begin Begin of the series, in the time zone of the event dates.
+     * @param DateTimeImmutable $end End of the series, in the time zone of the event dates.
+     * @param EventRecurrenceRule $rule The recurrence rule of the series.
+     * @param DateTimeZone|string|null $timezone Time zone the date times are generated in, when
+     *     given; otherwise the time zone of the begin is kept.
+     * @param bool $allDay Whether the occurrences are all-day events.
+     * @param bool $skipMissingDates Whether occurrences that would fall on a date that does not
+     *     exist are skipped instead of clamped to the last existing day of the month, like
+     *     RFC 5545 clients expand rules: a monthly series on the 31st, with or without an
+     *     explicit BYMONTHDAY, generates no occurrence for February and a yearly series on
+     *     February 29 generates none for common years. The database materialization keeps
+     *     clamping, so the occurrences shown by Admidio stay unchanged.
      * @return array<int,EventOccurrence>
      */
     public function generate(
@@ -32,7 +45,8 @@ class EventOccurrenceGenerator
         DateTimeImmutable $end,
         EventRecurrenceRule $rule,
         DateTimeZone|string|null $timezone = null,
-        bool $allDay = false
+        bool $allDay = false,
+        bool $skipMissingDates = false
     ): array {
         if ($end <= $begin) {
             throw new InvalidArgumentException('The event occurrence end must be after the begin.');
@@ -49,8 +63,8 @@ class EventOccurrenceGenerator
         return match ($rule->getFrequency()) {
             EventRecurrenceRule::FREQUENCY_DAILY => $this->generateDaily($begin, $duration, $rule, $allDay),
             EventRecurrenceRule::FREQUENCY_WEEKLY => $this->generateWeekly($begin, $duration, $rule, $allDay),
-            EventRecurrenceRule::FREQUENCY_MONTHLY => $this->generateMonthly($begin, $duration, $rule, $allDay),
-            EventRecurrenceRule::FREQUENCY_YEARLY => $this->generateYearly($begin, $duration, $rule, $allDay),
+            EventRecurrenceRule::FREQUENCY_MONTHLY => $this->generateMonthly($begin, $duration, $rule, $allDay, $skipMissingDates),
+            EventRecurrenceRule::FREQUENCY_YEARLY => $this->generateYearly($begin, $duration, $rule, $allDay, $skipMissingDates),
         };
     }
 
@@ -109,7 +123,7 @@ class EventOccurrenceGenerator
     /**
      * @return array<int,EventOccurrence>
      */
-    private function generateMonthly(DateTimeImmutable $begin, DateInterval $duration, EventRecurrenceRule $rule, bool $allDay): array
+    private function generateMonthly(DateTimeImmutable $begin, DateInterval $duration, EventRecurrenceRule $rule, bool $allDay, bool $skipMissingDates): array
     {
         $occurrences = array();
         $monthOffset = 0;
@@ -118,7 +132,9 @@ class EventOccurrenceGenerator
         do {
             $candidate = $this->createMonthCandidate($begin, $monthOffset, $monthDay);
 
-            if ($candidate >= $begin && $this->canContinue($occurrences, $candidate, $begin, $rule)) {
+            if ((!$skipMissingDates || $this->monthHasDay($begin, $monthOffset, $monthDay))
+                && $candidate >= $begin && $this->canContinue($occurrences, $candidate, $begin, $rule)
+            ) {
                 $this->appendOccurrence($occurrences, $candidate, $duration, $allDay);
             }
 
@@ -131,7 +147,7 @@ class EventOccurrenceGenerator
     /**
      * @return array<int,EventOccurrence>
      */
-    private function generateYearly(DateTimeImmutable $begin, DateInterval $duration, EventRecurrenceRule $rule, bool $allDay): array
+    private function generateYearly(DateTimeImmutable $begin, DateInterval $duration, EventRecurrenceRule $rule, bool $allDay, bool $skipMissingDates): array
     {
         $occurrences = array();
         $yearOffset = 0;
@@ -139,7 +155,9 @@ class EventOccurrenceGenerator
         do {
             $candidate = $this->createYearCandidate($begin, $yearOffset);
 
-            if ($candidate >= $begin && $this->canContinue($occurrences, $candidate, $begin, $rule)) {
+            if ((!$skipMissingDates || $this->yearHasDay($begin, $yearOffset))
+                && $candidate >= $begin && $this->canContinue($occurrences, $candidate, $begin, $rule)
+            ) {
                 $this->appendOccurrence($occurrences, $candidate, $duration, $allDay);
             }
 
@@ -235,6 +253,30 @@ class EventOccurrenceGenerator
     private function getLastDayOfMonth(int $year, int $month, DateTimeZone $timezone): int
     {
         return (int)(new DateTimeImmutable(sprintf('%04d-%02d-01', $year, $month), $timezone))->format('t');
+    }
+
+    /**
+     * Checks whether the day of the series exists in the month that the given month offset
+     * points to, e.g. the 31st does not exist in February or April.
+     */
+    private function monthHasDay(DateTimeImmutable $source, int $monthOffset, int $monthDay): bool
+    {
+        $sourceMonth = ((int)$source->format('Y') * 12) + ((int)$source->format('n')) - 1 + $monthOffset;
+        $year = intdiv($sourceMonth, 12);
+        $month = ($sourceMonth % 12) + 1;
+
+        return $monthDay <= $this->getLastDayOfMonth($year, $month, $source->getTimezone());
+    }
+
+    /**
+     * Checks whether the day of the series exists in the year that the given year offset points
+     * to, e.g. February 29 exists only in leap years.
+     */
+    private function yearHasDay(DateTimeImmutable $source, int $yearOffset): bool
+    {
+        $year = (int)$source->format('Y') + $yearOffset;
+
+        return (int)$source->format('j') <= $this->getLastDayOfMonth($year, (int)$source->format('n'), $source->getTimezone());
     }
 
     private function createDateWithSourceTime(DateTimeImmutable $source, int $year, int $month, int $day): DateTimeImmutable
