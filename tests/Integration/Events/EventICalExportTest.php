@@ -674,6 +674,45 @@ class EventICalExportTest extends AdministratorTestCase
     }
 
     /**
+     * Test that an open-ended all-day recurrence is exported without an UNTIL bound
+     *
+     * All-day occurrences are exported as date values without a time zone, so the recurrence
+     * needs no time zone coverage and its rule must stay open-ended: a UNTIL in the UTC date
+     * time form would not have the same value type as the DATE value of DTSTART, which RFC
+     * 5545 section 3.8.5.3 requires.
+     *
+     * @testdox Open-ended all-day recurrences are exported without an UNTIL bound
+     */
+    public function testOpenEndedAllDayRecurrenceIsExportedWithoutUntil(): void
+    {
+        $masterId = $this->createEvent(
+            'All-Day Recurring Event',
+            '2030-06-01 00:00:00',
+            '2030-06-01 23:59:59',
+            array('dat_all_day' => true)
+        );
+
+        $recurrence = (new EventRecurrenceRepository($this->getDatabase()))->save(
+            $masterId,
+            new EventRecurrenceRule(EventRecurrenceRule::FREQUENCY_DAILY)
+        );
+        $recurrenceId = (int) $recurrence->getValue('evr_id');
+
+        // connect the master event with the recurrence rule like the save workflow does
+        $master = new Event($this->getDatabase(), $masterId);
+        $master->setValue('dat_evr_id', $recurrenceId);
+        $master->setValue('dat_recurrence_status', 'master');
+        $master->save();
+
+        $ics = $this->buildEventExport((string) $master->getValue('dat_uuid'));
+
+        // the all-day master event is exported as a date value with an open-ended rule
+        $this->assertStringContainsString('DTSTART;VALUE=DATE:20300601', $ics);
+        $this->assertStringContainsString('RRULE:FREQ=DAILY;INTERVAL=1', $ics);
+        $this->assertStringNotContainsString('UNTIL=', $ics);
+    }
+
+    /**
      * Test that the time zone alias GMT is exported like UTC
      *
      * GMT has no transition history and behaves exactly like UTC, so the export must use the UTC

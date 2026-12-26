@@ -348,15 +348,19 @@ final class EventICalExportService
      * the series are skipped instead of clamped. Open-ended rules are expanded with the same
      * limits as the database materialization; occurrences beyond this period would be resolved
      * by calendar clients with the last observance of the definition, so the exported RRULE of
-     * these recurrences is bounded with UNTIL at the last covered occurrence.
+     * these recurrences is bounded with UNTIL at the last covered occurrence. All-day
+     * recurrences are skipped: their occurrences are exported as date values without a time
+     * zone, so the definition needs no coverage for them and their rule must stay open-ended,
+     * because a UNTIL in the date time form would not have the same value type as the DATE
+     * value of DTSTART (RFC 5545 section 3.8.5.3).
      * @param array<int,array{masterRecord: array<string,mixed>, rule: EventRecurrenceRule, rrule: string}> $exportedRecurrences
      *     The recurrences whose rule is exported as RRULE property of the master event, keyed by
      *     the spl object hash of the master event.
      * @param string $iCalMinDateTime Earliest date time of the calendar, passed by reference.
      * @param string $iCalMaxDateTime Latest date time of the calendar, passed by reference.
      * @return array<int,string> The UTC instant of the last covered occurrence of each
-     *     open-ended recurrence, keyed by the spl object hash of the master event; the exported
-     *     RRULE of these recurrences is bounded with this instant as UNTIL.
+     *     open-ended timed recurrence, keyed by the spl object hash of the master event; the
+     *     exported RRULE of these recurrences is bounded with this instant as UNTIL.
      * @throws DateMalformedStringException
      */
     private function updateDateRangeWithRecurrenceOccurrences(array $exportedRecurrences, string &$iCalMinDateTime, string &$iCalMaxDateTime): array
@@ -369,6 +373,15 @@ final class EventICalExportService
         $occurrenceGenerator = new EventOccurrenceGenerator();
         foreach ($exportedRecurrences as $masterEventHash => $recurrence) {
             $masterRecord = $recurrence['masterRecord'];
+
+            // All-day occurrences are exported as date values without a time zone, so they never
+            // refer to the time zone definition: the definition needs no coverage for them and
+            // their rule must stay open-ended, because a UNTIL in the date time form would not
+            // have the same value type as the DATE value of DTSTART (RFC 5545 section 3.8.5.3).
+            if ((bool)($masterRecord['dat_all_day'] ?? false)) {
+                continue;
+            }
+
             $begin = new DateTimeImmutable((string)$masterRecord['dat_begin'], $this->timeZone);
             $end = new DateTimeImmutable((string)$masterRecord['dat_end'], $this->timeZone);
 
