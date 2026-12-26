@@ -42,13 +42,14 @@ class AdmidioTestFixture
     }
 
     /**
-     * Create and save an organization to database
+     * Create an organization, reproducing a legacy independent root when no parent is specified.
      *
      * @param string $name Organization name
      * @param string $shortName Organization short name
+     * @param int|null $parentId ID of the parent for a child organization, or null for a legacy root fixture.
      * @return array Organization data with org_id
      */
-    public function createAndSaveOrganization(string $name, string $shortName = ''): array
+    public function createAndSaveOrganization(string $name, string $shortName = '', ?int $parentId = null): array
     {
         if (empty($shortName)) {
             $shortName = strtolower(str_replace(' ', '', $name));
@@ -62,6 +63,10 @@ class AdmidioTestFixture
         // them back gets something meaningful.
         $org->setValue('org_homepage', 'https://www.example.local');
         $org->setValue('org_email_administrator', 'admin@example.local');
+        $insertionParentId = $parentId ?? (int)$this->gDb->queryPrepared(
+            'SELECT org_id FROM ' . TBL_ORGANIZATIONS . ' ORDER BY org_id LIMIT 1'
+        )->fetchColumn();
+        $org->setValue('org_org_id_parent', $insertionParentId ?: null);
         $org->save();
 
         // org_shortname is varchar(10) with a unique index, and the collation is case insensitive,
@@ -71,6 +76,14 @@ class AdmidioTestFixture
             throw new \RuntimeException(
                 'Organization "' . $name . '" (' . $shortName . ') was not saved. The short name must be at most '
                 . '10 characters and unique, note that the installed test organization already uses "TEST".'
+            );
+        }
+
+        if ($parentId === null && $insertionParentId > 0) {
+            // Legacy test data may contain multiple roots, which the entity no longer creates.
+            $this->gDb->queryPrepared(
+                'UPDATE ' . TBL_ORGANIZATIONS . ' SET org_org_id_parent = NULL WHERE org_id = ?',
+                array($org->getValue('org_id'))
             );
         }
 
