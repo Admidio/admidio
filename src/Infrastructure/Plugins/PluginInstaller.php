@@ -9,6 +9,7 @@ use Admidio\Infrastructure\Database;
 use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\Utils\FileSystemUtils;
 use Admidio\Menu\Entity\MenuEntry;
+use Admidio\Organizations\Entity\Organization;
 use Admidio\Preferences\Service\PreferencesService;
 use Admidio\UI\Theme\CompiledTemplates;
 use RuntimeException;
@@ -41,6 +42,54 @@ final class PluginInstaller
      */
     private function __construct()
     {
+    }
+
+    /**
+     * Check whether the current organization may manage plugins for the entire installation.
+     * Callers must also check the actor's administration rights.
+     * @return bool Whether the current organization has no parent.
+     */
+    public static function canManageInstallation(): bool
+    {
+        global $gCurrentOrganization;
+
+        return isset($gCurrentOrganization) && !$gCurrentOrganization->isChildOrganization();
+    }
+
+    /**
+     * Find the root of the current organization hierarchy for plugin administration notices.
+     * @return Organization|null The root, if the organization hierarchy can be resolved.
+     */
+    public static function getRootOrganization(): ?Organization
+    {
+        global $gCurrentOrganization, $gDb;
+
+        $organization = $gCurrentOrganization ?? null;
+        $visited = array();
+        while ($organization instanceof Organization && $organization->getValue('org_id') > 0) {
+            $parentId = (int)$organization->getValue('org_org_id_parent');
+            if ($parentId === 0) {
+                return $organization;
+            }
+            if (isset($visited[$parentId]) || !isset($gDb)) {
+                break;
+            }
+            $visited[$parentId] = true;
+            $organization = new Organization($gDb, $parentId);
+        }
+
+        return null;
+    }
+
+    /**
+     * Require a root organization for an installation-wide plugin operation.
+     * @throws Exception If the current organization may only manage its own plugin settings.
+     */
+    public static function requireInstallationAccess(): void
+    {
+        if (!self::canManageInstallation()) {
+            throw new Exception('SYS_NO_RIGHTS');
+        }
     }
 
     /**
@@ -434,10 +483,9 @@ final class PluginInstaller
     /**
      * Enable a plugin for the current organization, preparing it first if that has not happened yet.
      *
-     * Whether a plugin has a component record and preference rows is not a state an administrator
-     * has any reason to think about: to them a plugin on disk is available and one they switched on
-     * is enabled. So the first organization that enables a plugin is what installs it, and every
-     * organization after that only flips its own preference.
+     * The first activation creates the component record and preferences for the entire installation
+     * and requires a root organization. Once installed, activation only changes the current
+     * organization's preference.
      *
      * A plugin that was not enabled in the current organization before gets the action
      * **plugin_enabled**, see announceStateChange(), for what it has to prepare per organization.
@@ -452,6 +500,7 @@ final class PluginInstaller
         $wasEnabled = PluginRegistry::isEnabled($plugin->id);
 
         if (!PluginRegistry::isInstalled($plugin->id)) {
+            self::requireInstallationAccess();
             self::install($plugin);
 
             /*

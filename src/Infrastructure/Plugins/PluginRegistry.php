@@ -590,8 +590,9 @@ final class PluginRegistry
      *
      * A page of a plugin is a file that a browser can request directly, so the state of the plugin
      * has to be checked when the page runs, not only when the menu is built.
-     * @param string $id
-     * @return Plugin
+     * If an update is pending, only root organization administrators get a link to run it.
+     * @param string $id ID of the plugin whose page or settings were requested.
+     * @return Plugin The enabled plugin.
      * @throws Exception
      */
     public static function requireEnabled(string $id): Plugin
@@ -605,13 +606,23 @@ final class PluginRegistry
 
         if (self::isUpdatePending($plugin)) {
             if (isset($gCurrentUser) && $gCurrentUser->isAdministrator()) {
-                $pluginManagerUrl = SecurityUtils::encodeUrl(
-                    ADMIDIO_URL . FOLDER_MODULES . '/plugins.php'
-                );
-                throw new Exception(
-                    'SYS_PLUGIN_UPDATE_REQUIRED',
-                    array(SecurityUtils::encodeHTML($plugin->name), '<a href="' . $pluginManagerUrl . '">', '</a>')
-                );
+                if (PluginInstaller::canManageInstallation()) {
+                    $pluginManagerUrl = SecurityUtils::encodeUrl(
+                        ADMIDIO_URL . FOLDER_MODULES . '/plugins.php'
+                    );
+                    throw new Exception(
+                        'SYS_PLUGIN_UPDATE_REQUIRED',
+                        array(SecurityUtils::encodeHTML($plugin->name), '<a href="' . $pluginManagerUrl . '">', '</a>')
+                    );
+                }
+
+                $rootOrganization = PluginInstaller::getRootOrganization();
+                if ($rootOrganization !== null) {
+                    throw new Exception('SYS_PLUGIN_UPDATE_REQUIRED_CONTACT_ORGANIZATION', array(
+                        SecurityUtils::encodeHTML($plugin->name),
+                        $rootOrganization->getValue('org_longname')
+                    ));
+                }
             }
 
             throw new Exception('SYS_PLUGIN_UPDATE_REQUIRED_NO_ACCESS', array(SecurityUtils::encodeHTML($plugin->name)));

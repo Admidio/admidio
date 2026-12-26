@@ -7,6 +7,8 @@ use Admidio\Infrastructure\Backups;
 use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\InstallationSettings;
 use Admidio\Infrastructure\Htaccess;
+use Admidio\Infrastructure\Plugins\PluginInstaller;
+use Admidio\Infrastructure\Plugins\PluginPages;
 use Admidio\Infrastructure\Utils\FileSystemUtils;
 use Admidio\Infrastructure\Utils\SecurityUtils;
 use Admidio\Infrastructure\Utils\StringUtils;
@@ -492,6 +494,15 @@ class PreferencesService
 
         foreach ($formValues as $key => $value) {
             if (in_array($key, array('save', 'adm_csrf_token'), true)) {
+                continue;
+            }
+
+            if ($key === PluginPages::SETTING) {
+                if ($panel !== 'common') {
+                    throw new Exception('SYS_INVALID_PAGE_VIEW');
+                }
+                PluginInstaller::requireInstallationAccess();
+                (new InstallationSettings($gDb))->set($key, $value ? '1' : '0');
                 continue;
             }
 

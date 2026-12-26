@@ -160,5 +160,25 @@
            AND preview.prf_name = 'events_preview_characters' AND preview.prf_value = '0'
     </step>
     <step id="560">DELETE FROM %PREFIX%_preferences WHERE prf_name = 'events_clamp_text_lines' AND prf_org_id IS NOT NULL</step>
+    <!-- The oldest root supplies the installation-wide value. Scoped values from children are ignored. -->
+    <step id="570">INSERT INTO %PREFIX%_preferences (prf_org_id, prf_name, prf_value)
+        SELECT NULL, 'plugin_module_pages', COALESCE((
+            SELECT CASE WHEN prf_value = '1' THEN '1' ELSE '0' END
+            FROM %PREFIX%_preferences
+            WHERE prf_name = 'plugin_module_pages' AND prf_org_id = (
+                SELECT MIN(org_id) FROM %PREFIX%_organizations WHERE org_org_id_parent IS NULL
+            )
+            ORDER BY prf_id DESC LIMIT 1
+        ), '0')
+        WHERE NOT EXISTS (SELECT 1 FROM %PREFIX%_preferences
+            WHERE prf_org_id IS NULL AND prf_name = 'plugin_module_pages')</step>
+    <!-- Force one reconciliation even when the new setting is off and legacy stubs are present. -->
+    <step id="580">INSERT INTO %PREFIX%_preferences (prf_org_id, prf_name, prf_value)
+        SELECT NULL, 'plugin_module_pages_format', '0'
+        WHERE NOT EXISTS (SELECT 1 FROM %PREFIX%_preferences
+            WHERE prf_org_id IS NULL AND prf_name = 'plugin_module_pages_format')</step>
+    <step id="590">DELETE FROM %PREFIX%_preferences
+        WHERE prf_org_id IS NOT NULL AND prf_name IN
+            ('plugin_module_pages', 'plugin_module_pages_applied', 'plugin_module_pages_format')</step>
     <step>stop</step>
 </update>

@@ -55,7 +55,7 @@ class PluginsPresenter extends PagePresenter
     );
 
     /**
-     * Create the list of all plugins with the operations that each of them allows.
+     * Create the list of all plugins with the operations available to the current organization.
      * @return void
      * @throws Exception
      */
@@ -67,20 +67,22 @@ class PluginsPresenter extends PagePresenter
         $this->setHeadline($gL10n->get('SYS_PLUGIN_MANAGER'));
         $this->setContentFullWidth();
 
-        // Adding a plugin is a different question from managing the ones that are here: from the
-        // plugin directory, or from a file the administrator already has. Each has a page of its own.
-        $this->addPageFunctionsMenuItem(
-            'plugin_add',
-            $gL10n->get('SYS_PLUGIN_ADD_FROM_DIRECTORY'),
-            SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/plugins.php', array('mode' => 'add')),
-            'bi-box-seam'
-        );
-        $this->addPageFunctionsMenuItem(
-            'plugin_upload',
-            $gL10n->get('SYS_PLUGIN_UPLOAD_FILE'),
-            SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/plugins.php', array('mode' => 'upload_form')),
-            'bi-upload'
-        );
+        if (PluginInstaller::canManageInstallation()) {
+            // Adding a plugin is a different question from managing the ones that are here: from the
+            // plugin directory, or from a file the administrator already has. Each has a page of its own.
+            $this->addPageFunctionsMenuItem(
+                'plugin_add',
+                $gL10n->get('SYS_PLUGIN_ADD_FROM_DIRECTORY'),
+                SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/plugins.php', array('mode' => 'add')),
+                'bi-box-seam'
+            );
+            $this->addPageFunctionsMenuItem(
+                'plugin_upload',
+                $gL10n->get('SYS_PLUGIN_UPLOAD_FILE'),
+                SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/plugins.php', array('mode' => 'upload_form')),
+                'bi-upload'
+            );
+        }
 
         $this->addJavascript('
             $(document).on("click", ".admidio-open-close-caret", function() {
@@ -116,6 +118,9 @@ class PluginsPresenter extends PagePresenter
         $this->smarty->assign('list', $this->getGroups());
         $this->smarty->assign('failures', PluginLoader::getFailures());
         $this->smarty->assign('crashedPlugins', self::getCrashNotices());
+        $rootOrganization = PluginInstaller::canManageInstallation() ? null : PluginInstaller::getRootOrganization();
+        $this->smarty->assign('pluginAdministrationNotice', $rootOrganization === null ? ''
+            : $gL10n->get('SYS_PLUGINS_MANAGED_BY_ORGANIZATION', array($rootOrganization->getValue('org_longname'))));
         $this->smarty->assign('l10n', $gL10n);
 
         try {
@@ -130,8 +135,8 @@ class PluginsPresenter extends PagePresenter
      * per crashed plugin, with the plugins that are kept out because they require it, and the
      * address that tries it again. Template: sys-template-parts/plugins.crashed.tpl.
      *
-     * The plugin administration and the overview show it. Nobody but an administrator can do
-     * anything about a crash, so everybody else gets nothing.
+     * The plugin administration and the overview show the notices to administrators. Only
+     * administrators of a root organization can retry the failed plugins.
      * @return array<int,array{message: string, dependants: string, location: string, time: string, retryUrl: string, csrfToken: string}>
      * @throws Exception
      */
@@ -143,6 +148,7 @@ class PluginsPresenter extends PagePresenter
             return array();
         }
 
+        $canRetry = PluginInstaller::canManageInstallation();
         $crashes = PluginCrashGuard::getActive();
         if ($crashes === array()) {
             return array();
@@ -171,11 +177,11 @@ class PluginsPresenter extends PagePresenter
                 'location' => SecurityUtils::encodeHTML($crash['file'] . ($crash['line'] > 0 ? ':' . $crash['line'] : '')),
                 'time' => $time === false ? SecurityUtils::encodeHTML($crash['time'])
                     : $time->format($gSettingsManager->getString('system_date') . ' ' . $gSettingsManager->getString('system_time')),
-                'retryUrl' => SecurityUtils::encodeUrl(
+                'retryUrl' => $canRetry ? SecurityUtils::encodeUrl(
                     ADMIDIO_URL . FOLDER_MODULES . '/plugins.php',
                     array('mode' => 'retry', 'plugin' => $id)
-                ),
-                'csrfToken' => $gCurrentSession->getCsrfToken()
+                ) : '',
+                'csrfToken' => $canRetry ? $gCurrentSession->getCsrfToken() : ''
             );
         }
 
@@ -887,7 +893,8 @@ class PluginsPresenter extends PagePresenter
     }
 
     /**
-     * The switch of the state column, which shows whether the plugin is enabled and flips it.
+     * The switch of the state column, which shows and changes the plugin's activation state.
+     * The switch is only available to a root organization while the plugin is awaiting installation.
      *
      * It shows the state the plugin is in, not the operation a click performs, so that the column
      * can be read at a glance like a row of switches.
@@ -906,12 +913,8 @@ class PluginsPresenter extends PagePresenter
     {
         global $gL10n;
 
-        /*
-         * An orphan has no files left to load and a broken plugin cannot be loaded, so neither has
-         * a switch. Everything else has one, whether or not it has been prepared in the database:
-         * switching on a plugin that is only on disk is what prepares it.
-         */
-        if ($plugin === null || !$plugin->isValid()) {
+        if ($plugin === null || !$plugin->isValid()
+            || (!PluginInstaller::canManageInstallation() && !PluginRegistry::isInstalled($id))) {
             return null;
         }
 
@@ -1126,7 +1129,7 @@ class PluginsPresenter extends PagePresenter
     }
 
     /**
-     * The operations a plugin allows in its current state.
+     * The operations available for a plugin in its current state and organization.
      * @param string $id ID of the plugin.
      * @param Plugin|null $plugin The plugin, or **null** for an orphan whose files are gone.
      * @param string $state One of the PluginRegistry STATE_* constants.
@@ -1154,29 +1157,32 @@ class PluginsPresenter extends PagePresenter
             );
         }
 
-        /*
-         * There are two reasons a plugin can need updating - its files are newer than its
-         * database, or the store offers newer files - and an administrator should not have to
-         * know which. One action covers both, and the route does whatever is actually needed.
-         * The update is pinned, so that the list shows it next to the settings instead of hiding
-         * it in the menu.
-         */
-        $release = PluginRegistry::isInstalled($id) ? PluginStore::getNewerRelease($id) : null;
-        if ($state === PluginRegistry::STATE_UPDATE || $release !== null) {
-            $action = $this->action($id, 'update', 'bi bi-arrow-clockwise', 'SYS_PLUGIN_UPDATE', 'SYS_WANT_UPDATE_PLUGIN');
-            if ($release !== null ? PluginStore::getReleaseStatus($release) !== 'stable' : ($plugin?->prerelease ?? '') !== '') {
-                $action = $this->withPrereleaseWarning($action, 'SYS_PLUGIN_UPDATE');
+        $canManageInstallation = PluginInstaller::canManageInstallation();
+        if ($canManageInstallation) {
+            /*
+             * There are two reasons a plugin can need updating - its files are newer than its
+             * database, or the store offers newer files - and an administrator should not have to
+             * know which. One action covers both, and the route does whatever is actually needed.
+             * The update is pinned, so that the list shows it next to the settings instead of hiding
+             * it in the menu.
+             */
+            $release = PluginRegistry::isInstalled($id) ? PluginStore::getNewerRelease($id) : null;
+            if ($state === PluginRegistry::STATE_UPDATE || $release !== null) {
+                $action = $this->action($id, 'update', 'bi bi-arrow-clockwise', 'SYS_PLUGIN_UPDATE', 'SYS_WANT_UPDATE_PLUGIN');
+                if ($release !== null ? PluginStore::getReleaseStatus($release) !== 'stable' : ($plugin?->prerelease ?? '') !== '') {
+                    $action = $this->withPrereleaseWarning($action, 'SYS_PLUGIN_UPDATE');
+                }
+                $action['pinned'] = true;
+                $actions[] = $action;
+            } elseif ($plugin?->errorCode === Plugin::ERROR_NO_MANIFEST && ($entry = PluginStore::getEntry($id)) !== null) {
+                // The version for the plugin system replaces the old folder and is installed at once.
+                $action = $this->action($id, 'store_install', 'bi bi-arrow-clockwise', 'SYS_PLUGIN_LEGACY_UPDATE', 'SYS_WANT_UPDATE_LEGACY_PLUGIN');
+                if (PluginStore::getReleaseStatus($entry['release']) !== 'stable') {
+                    $action = $this->withPrereleaseWarning($action, 'SYS_PLUGIN_UPDATE');
+                }
+                $action['pinned'] = true;
+                $actions[] = $action;
             }
-            $action['pinned'] = true;
-            $actions[] = $action;
-        } elseif ($plugin?->errorCode === Plugin::ERROR_NO_MANIFEST && ($entry = PluginStore::getEntry($id)) !== null) {
-            // The version for the plugin system replaces the old folder and is installed at once.
-            $action = $this->action($id, 'store_install', 'bi bi-arrow-clockwise', 'SYS_PLUGIN_LEGACY_UPDATE', 'SYS_WANT_UPDATE_LEGACY_PLUGIN');
-            if (PluginStore::getReleaseStatus($entry['release']) !== 'stable') {
-                $action = $this->withPrereleaseWarning($action, 'SYS_PLUGIN_UPDATE');
-            }
-            $action['pinned'] = true;
-            $actions[] = $action;
         }
 
         /*
@@ -1211,7 +1217,7 @@ class PluginsPresenter extends PagePresenter
                 'icon' => 'bi bi-shield-lock',
                 'tooltip' => $gL10n->get('SYS_PLUGIN_BUILT_IN')
             );
-        } else {
+        } elseif ($canManageInstallation) {
             /*
              * Removing reaches every organization, so the question names the ones that are still
              * using the plugin - including those this administrator does not administrate.
