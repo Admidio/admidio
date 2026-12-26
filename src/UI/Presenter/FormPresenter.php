@@ -2432,8 +2432,8 @@ class FormPresenter
      * the $_POST variable as parameter $fieldValues. An exception is thrown if a required
      * form field doesn't have a value in the $fieldValues array. CAPTCHA fields require a valid
      * string response even when required-field styling is disabled. Emails and URLs must have a
-     * valid format. The method will return an array with all form input with sanitized html
-     * from editor fields and html free content of all other fields.
+     * valid format. The method returns sanitized HTML from editor fields, unchanged passwords,
+     * and HTML-free content from other fields.
      * @param array $fieldValues Array with field name as key and field value as array value.
      * @param bool $editSelection Set to **true** if a selection of objects should be edited.
      * @return array Returns an array with all valid fields and their values of this form
@@ -2516,6 +2516,15 @@ class FormPresenter
             }
 
             if (isset($fieldValues[$element['id']])) {
+                if ($element['type'] === 'password') {
+                    $password = $fieldValues[$element['id']];
+                    if (!is_string($password)) {
+                        throw new Exception('SYS_FIELD_INVALID_INPUT', array($element['label']));
+                    }
+                    $validFieldValues[$element['id']] = $password;
+                    continue;
+                }
+
                 if ($isCaptcha) {
                     $captchaValue = $fieldValues[$element['id']];
                     if (!is_string($captchaValue)) {

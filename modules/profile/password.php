@@ -46,18 +46,18 @@ try {
     }
 
     if ($getMode === 'change') {
-        // check form field input and sanitized it from malicious content
+        // Validate the submitted form fields.
         $profilePasswordEditForm = $gCurrentSession->getFormObject($_POST['adm_csrf_token']);
         $formValues = $profilePasswordEditForm->validate($_POST);
 
         if ($gCurrentUser->isAdministrator() && $gCurrentUserId !== $userId) {
             $oldPassword = '';
         } else {
-            $oldPassword = $_POST['old_password'];
+            $oldPassword = $formValues['old_password'];
         }
 
-        $newPassword = $_POST['new_password'];
-        $newPasswordConfirm = $_POST['new_password_confirm'];
+        $newPassword = $formValues['new_password'];
+        $newPasswordConfirm = $formValues['new_password_confirm'];
 
         // Handle form input
 
