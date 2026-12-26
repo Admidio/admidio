@@ -318,11 +318,18 @@ class ReservationService
         });
     }
 
-    /** Cancel an event's open requests and approvals, retaining history and physical loans. */
-    public function cancelEventReservations(int $eventId): void
+    /**
+     * Cancel an event's open requests and approvals, retaining history and physical loans.
+     *
+     * @param int $eventId Event whose reservations are cancelled.
+     * @param bool $collectHiddenReservations Whether to collect hidden items for a replacement series occurrence.
+     * @return array<int, int|null> Hidden item IDs mapped to the original requester IDs.
+     */
+    public function cancelEventReservations(int $eventId, bool $collectHiddenReservations = false): array
     {
         $this->assertEventInCurrentOrganization($eventId);
-        $this->withinReservationTransaction(function () use ($eventId): void {
+        $hiddenRequesters = $this->withinReservationTransaction(function () use ($eventId, $collectHiddenReservations): array {
+            $hiddenRequesters = [];
             $reservations = $this->database->queryPrepared(
                 'SELECT ivr_id, ivr_ini_id FROM ' . TBL_INVENTORY_RESERVATIONS . '
                  WHERE ivr_dat_id = ? AND ivr_status IN (?, ?) ORDER BY ivr_ini_id, ivr_id',
@@ -334,11 +341,23 @@ class ReservationService
                 $reservation->setArray(['ivr_id' => (int) $row['ivr_id']]);
                 $this->refreshReservation($reservation);
                 if (in_array($reservation->getValue('ivr_status'), [Reservation::STATUS_REQUESTED, Reservation::STATUS_APPROVED], true)) {
+                    if ($collectHiddenReservations) {
+                        $itemId = (int) $row['ivr_ini_id'];
+                        $item = $this->getItemInCurrentOrganization($itemId);
+                        if (!InventoryAccessService::canViewCategory((int) $item->getValue('ini_cat_id'))) {
+                            $requesterId = $reservation->getValue('ivr_usr_id', 'database');
+                            $hiddenRequesters[$itemId] = $requesterId === null ? null : (int) $requesterId;
+                        }
+                    }
                     $this->transition($reservation, Reservation::STATUS_CANCELLED);
                 }
             }
+
+            return $hiddenRequesters;
         });
         $this->refreshMenuBadge();
+
+        return $hiddenRequesters;
     }
 
     /** Allow the signed-in requester to withdraw an open or approved reservation. */
@@ -394,8 +413,9 @@ class ReservationService
      * @param DateTimeInterface $begin Start of the event reservation period.
      * @param DateTimeInterface $end Exclusive end of the event reservation period.
      * @param bool $requireApproval Require a decision for new occurrences of a rescheduled series.
+     * @param array<int, int|null> $hiddenRequesters Hidden reservations collected from the replaced occurrence by cancelEventReservations().
      */
-    public function syncEventReservations(int $eventId, array $itemIds, DateTimeInterface $begin, DateTimeInterface $end, bool $requireApproval = false): void
+    public function syncEventReservations(int $eventId, array $itemIds, DateTimeInterface $begin, DateTimeInterface $end, bool $requireApproval = false, array $hiddenRequesters = []): void
     {
         global $gCurrentUser, $gSettingsManager, $gValidLogin;
 
@@ -410,6 +430,8 @@ class ReservationService
         })));
         sort($itemIds, SORT_NUMERIC);
         $isAutomatic = $gSettingsManager->getString('inventory_reservation_approval') === 'automatic';
+        $periodBegin = $begin->format('Y-m-d H:i:s');
+        $periodEnd = $end->format('Y-m-d H:i:s');
 
         // Include removed items in the same lock order. Their status may change to borrowed
         // while an event edit waits, and an old snapshot must not cancel that physical loan.
@@ -418,7 +440,7 @@ class ReservationService
              WHERE ivr_dat_id = ? AND ivr_status IN (?, ?, ?)',
             [$eventId, Reservation::STATUS_REQUESTED, Reservation::STATUS_APPROVED, Reservation::STATUS_BORROWED],
         )->fetchAll(\PDO::FETCH_COLUMN);
-        $lockedItemIds = array_unique(array_merge($itemIds, array_map('intval', $existingItemIds)));
+        $lockedItemIds = array_unique(array_merge($itemIds, array_map('intval', $existingItemIds), array_keys($hiddenRequesters)));
         sort($lockedItemIds, SORT_NUMERIC);
         foreach ($lockedItemIds as $itemId) {
             $this->lockItemForReservation($itemId);
@@ -426,8 +448,9 @@ class ReservationService
 
         $existingReservations = [];
         $hiddenItemIds = [];
+        $unchangedHiddenItemIds = [];
         $statement = $this->database->queryPrepared(
-            'SELECT ivr_id, ivr_ini_id, ini_cat_id FROM ' . TBL_INVENTORY_RESERVATIONS . '
+            'SELECT ivr_id, ivr_ini_id, ivr_begin, ivr_end, ini_cat_id FROM ' . TBL_INVENTORY_RESERVATIONS . '
          INNER JOIN ' . TBL_INVENTORY_ITEMS . ' ON ini_id = ivr_ini_id
               WHERE ivr_dat_id = ? AND ivr_status IN (?, ?, ?) FOR UPDATE',
             [$eventId, Reservation::STATUS_REQUESTED, Reservation::STATUS_APPROVED, Reservation::STATUS_BORROWED],
@@ -437,12 +460,11 @@ class ReservationService
             $existingReservations[$itemId] = (int) $existingReservation['ivr_id'];
             if (!InventoryAccessService::canViewCategory((int) $existingReservation['ini_cat_id'])) {
                 $hiddenItemIds[$itemId] = true;
+                if ($existingReservation['ivr_begin'] === $periodBegin && $existingReservation['ivr_end'] === $periodEnd) {
+                    $unchangedHiddenItemIds[$itemId] = true;
+                }
             }
         }
-        // The form omits hidden items. Keep their reservations attached when the event moves.
-        $itemIds = array_unique(array_merge($itemIds, array_keys($hiddenItemIds)));
-        sort($itemIds, SORT_NUMERIC);
-
         // Updating an existing event's periods must remain possible without request rights,
         // but adding items (including previously rejected/cancelled requests) requires them.
         if (count(array_diff($itemIds, array_keys($existingReservations))) > 0
@@ -451,12 +473,19 @@ class ReservationService
             throw new Exception('SYS_NO_RIGHTS');
         }
 
+        // The form omits hidden items. Keep their reservations attached when the event moves.
+        $itemIds = array_unique(array_merge($itemIds, array_keys($hiddenItemIds), array_keys($hiddenRequesters)));
+        sort($itemIds, SORT_NUMERIC);
         if ($itemIds !== []) {
             $this->assertValidPeriod($begin, $end);
         }
-        foreach ($itemIds as $itemId) {
+        foreach ($itemIds as $index => $itemId) {
             $item = $this->getItemInCurrentOrganization($itemId);
-            $isHidden = isset($hiddenItemIds[$itemId]);
+            if (isset($unchangedHiddenItemIds[$itemId])) {
+                unset($itemIds[$index], $existingReservations[$itemId]);
+                continue;
+            }
+            $isHidden = isset($hiddenItemIds[$itemId]) || array_key_exists($itemId, $hiddenRequesters);
             if (!$isHidden && !InventoryAccessService::canViewCategory((int) $item->getValue('ini_cat_id'))) {
                 throw new Exception('SYS_NO_RIGHTS');
             }
@@ -475,11 +504,11 @@ class ReservationService
                 $reservation = new Reservation($this->database, $existingReservations[$itemId]);
                 $this->refreshReservation($reservation);
                 unset($existingReservations[$itemId]);
-                $periodChanged = $reservation->getValue('ivr_begin', 'database') !== $begin->format('Y-m-d H:i:s')
-                    || $reservation->getValue('ivr_end', 'database') !== $end->format('Y-m-d H:i:s');
+                $periodChanged = $reservation->getValue('ivr_begin', 'database') !== $periodBegin
+                    || $reservation->getValue('ivr_end', 'database') !== $periodEnd;
                 if ($reservation->getValue('ivr_status') !== Reservation::STATUS_APPROVED || !$periodChanged) {
-                    $reservation->setValue('ivr_begin', $begin->format('Y-m-d H:i:s'));
-                    $reservation->setValue('ivr_end', $end->format('Y-m-d H:i:s'));
+                    $reservation->setValue('ivr_begin', $periodBegin);
+                    $reservation->setValue('ivr_end', $periodEnd);
                     $reservation->save();
                     continue;
                 }
@@ -493,13 +522,17 @@ class ReservationService
                 $this->transition($reservation, Reservation::STATUS_CANCELLED);
                 $requiresApproval = true;
             }
+            if (array_key_exists($itemId, $hiddenRequesters)) {
+                $requesterId = $hiddenRequesters[$itemId];
+                $requiresApproval = true;
+            }
 
             $reservation = new Reservation($this->database);
             $reservation->setValue('ivr_ini_id', $itemId);
             $reservation->setValue('ivr_dat_id', $eventId);
             $reservation->setValue('ivr_usr_id', $requesterId);
-            $reservation->setValue('ivr_begin', $begin->format('Y-m-d H:i:s'));
-            $reservation->setValue('ivr_end', $end->format('Y-m-d H:i:s'));
+            $reservation->setValue('ivr_begin', $periodBegin);
+            $reservation->setValue('ivr_end', $periodEnd);
             $reservation->setValue('ivr_status', $isAutomatic && !$requiresApproval ? Reservation::STATUS_APPROVED : Reservation::STATUS_REQUESTED);
             $reservation->save();
             (new ReservationNotificationService($this->database))->notifyCreated($reservation);

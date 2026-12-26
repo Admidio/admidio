@@ -816,6 +816,7 @@ class EventSaveService
     /**
      * Update a complete recurrence with the submitted master data.
      * Future modified and cancelled instances are preserved and stale generated instances are cancelled.
+     * Hidden reservations of a replaced occurrence follow the master event's calendar-day shift.
      * @param Event $editedEvent Occurrence from which the series is edited.
      * @param array<string,mixed> $formValues Validated event form values.
      * @param EventRecurrenceRule $recurrenceRule Updated recurrence rule.
@@ -871,6 +872,9 @@ class EventSaveService
 
         $seriesPeriodChanged = $masterEvent->getValue('dat_begin', 'database') !== $recurrenceBeginDateTime->format('Y-m-d H:i:s')
             || $masterEvent->getValue('dat_end', 'database') !== $recurrenceEndDateTime->format('Y-m-d H:i:s');
+        $previousMasterDay = new DateTimeImmutable(substr($masterEvent->getValue('dat_begin', 'database'), 0, 10));
+        $newMasterDay = new DateTimeImmutable($recurrenceBeginDateTime->format('Y-m-d'));
+        $seriesDayShift = $previousMasterDay->diff($newMasterDay);
         $reservationService = new ReservationService($gDb);
         // Release obsolete occurrences before checking the new periods: a moved series may
         // otherwise conflict with its own previous reservations. Keep borrowed items intact.
@@ -879,22 +883,29 @@ class EventSaveService
         foreach ($occurrences as $occurrence) {
             if ($occurrence->getBegin() >= $seriesUpdateBegin
                 && $occurrence->getBegin() != $recurrenceBeginDateTime) {
-                $generatedDays[] = $occurrence->getBegin()->format('Y-m-d');
+                $generatedDays[$occurrence->getBegin()->format('Y-m-d')] = true;
             }
         }
         $staleParams = [$recurrenceId, $seriesUpdateFrom, 'generated'];
         $staleCondition = '';
         if ($generatedDays !== []) {
             $staleCondition = ' AND DATE(dat_recurrence_original_begin) NOT IN (' . Database::getQmForValues($generatedDays) . ')';
-            $staleParams = array_merge($staleParams, $generatedDays);
+            $staleParams = array_merge($staleParams, array_keys($generatedDays));
         }
         $staleEvents = $gDb->queryPrepared(
-            'SELECT dat_id FROM ' . TBL_EVENTS . '
+            'SELECT dat_id, dat_recurrence_original_begin FROM ' . TBL_EVENTS . '
              WHERE dat_evr_id = ? AND dat_begin >= ? AND dat_recurrence_status = ?' . $staleCondition,
             $staleParams,
         )->fetchAll();
+        $hiddenRequestersByDay = [];
         foreach ($staleEvents as $staleEvent) {
-            $reservationService->cancelEventReservations((int) $staleEvent['dat_id']);
+            $originalDay = new DateTimeImmutable(substr($staleEvent['dat_recurrence_original_begin'], 0, 10));
+            $replacementDay = $originalDay->add($seriesDayShift)->format('Y-m-d');
+            $hasReplacement = isset($generatedDays[$replacementDay]) && !isset($manualStatuses[$replacementDay]);
+            $hiddenRequesters = $reservationService->cancelEventReservations((int) $staleEvent['dat_id'], $hasReplacement);
+            if ($hasReplacement) {
+                $hiddenRequestersByDay[$replacementDay] = $hiddenRequesters;
+            }
             $gDb->queryPrepared(
                 'UPDATE ' . TBL_EVENTS . '
                  SET dat_recurrence_status = ?, dat_recurrence_scope = ?, dat_usr_id_change = ?, dat_timestamp_change = ?
@@ -938,13 +949,16 @@ class EventSaveService
                 continue;
             }
 
-            if (isset($manualStatuses[substr($originalBegin, 0, 10)])) {
+            $occurrenceDay = substr($originalBegin, 0, 10);
+            if (isset($manualStatuses[$occurrenceDay])) {
                 continue;
             }
 
             $generatedEvent = $this->readFutureGeneratedOccurrence($recurrenceId, $originalBegin, $seriesUpdateFrom);
+            $hiddenRequesters = [];
             if ($generatedEvent === null) {
                 $generatedEvent = new Event($gDb);
+                $hiddenRequesters = $hiddenRequestersByDay[$occurrenceDay] ?? [];
             }
 
             $this->setGeneratedEventValues($generatedEvent, $formValues, $occurrence, $recurrenceId, $deadlineOffsetSeconds);
@@ -962,6 +976,7 @@ class EventSaveService
                 $occurrence->getBegin(),
                 $occurrence->getEnd(),
                 $seriesPeriodChanged || $staleEvents !== [],
+                $hiddenRequesters,
             );
         }
 

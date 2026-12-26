@@ -238,6 +238,141 @@ final class InventoryCategoryVisibilityTest extends AdministratorTestCase
         ];
     }
 
+    /** Verify that an unchanged hidden request with a conflict does not block a title edit. */
+    public function testEventTitleEditKeepsConflictingHiddenRequest(): void
+    {
+        global $gCurrentOrgId, $gSettingsManager;
+
+        [, $privateUuid, , $receiverId] = $this->createInventoryFixture();
+        $db = $this->getDatabase();
+        $fixture = new AdmidioTestFixture($db);
+        $editorRole = $fixture->createAndSaveRoleWithRights('Equipment event editors', $gCurrentOrgId, ['rol_events' => 1]);
+        $fixture->assignUserToRole($receiverId, $editorRole['rol_id']);
+        $event = $this->createReservationEvent();
+        $eventId = (int) $event->getValue('dat_id');
+        $items = new ItemsData($db, $gCurrentOrgId);
+        $items->readItemData($privateUuid);
+        $itemId = $items->getItemId();
+        $start = new DateTimeImmutable('2030-08-20 10:00:00');
+        $end = new DateTimeImmutable('2030-08-20 12:00:00');
+        $service = new ReservationService($db);
+        $service->syncEventReservations($eventId, [$itemId], $start, $end);
+        $gSettingsManager->set('inventory_reservation_approval', 'automatic');
+        $service->request($itemId, $start, $end);
+
+        $readReservations = fn (): array => $db->queryPrepared(
+            'SELECT * FROM ' . TBL_INVENTORY_RESERVATIONS . ' WHERE ivr_dat_id = ? ORDER BY ivr_id',
+            [$eventId],
+        )->fetchAll();
+        $before = $readReservations();
+        $editor = $this->loadUserInOrganization($receiverId, $gCurrentOrgId);
+        $saved = $this->withCurrentUser($editor, $gCurrentOrgId, true, fn () => (new EventSaveService($db))->saveData(
+            (string) $event->getValue('dat_uuid'),
+            [
+                'dat_headline' => 'Updated event title',
+                'dat_location' => '', 'dat_all_day' => '0',
+                'event_from' => '2030-08-20', 'event_from_time' => '10:00',
+                'event_to' => '2030-08-20', 'event_to_time' => '12:00',
+                'cat_uuid' => $event->getValue('cat_uuid'), 'dat_max_members' => 0,
+                'event_participation_possible' => 0, 'event_deadline' => '', 'event_deadline_time' => '',
+                'event_inventory_items' => [],
+            ],
+        ));
+
+        $this->assertSame('Updated event title', $saved->getValue('dat_headline'));
+        $this->assertSame(Reservation::STATUS_REQUESTED, $before[0]['ivr_status']);
+        $this->assertSame($before, $readReservations());
+    }
+
+    /**
+     * Verify that a moved series carries hidden requests only to the corresponding replacement dates.
+     *
+     * @dataProvider eventReservationRequestPermissions
+     * @param bool $canRequest Whether the series editor may select visible items.
+     */
+    public function testMovingSeriesPreservesHiddenReservationsOfReplacedOccurrences(bool $canRequest): void
+    {
+        global $gCurrentOrgId, $gSettingsManager;
+
+        [$publicUuid, $privateUuid, , $receiverId] = $this->createInventoryFixture();
+        $db = $this->getDatabase();
+        $fixture = new AdmidioTestFixture($db);
+        $editorRole = $fixture->createAndSaveRoleWithRights('Equipment event editors', $gCurrentOrgId, ['rol_events' => 1]);
+        $fixture->assignUserToRole($receiverId, $editorRole['rol_id']);
+        $calendar = $fixture->createAndSaveCategory('Equipment series', 'EVT', $gCurrentOrgId);
+        $items = new ItemsData($db, $gCurrentOrgId);
+        $items->readItemData($publicUuid);
+        $publicId = $items->getItemId();
+        $items->readItemData($privateUuid);
+        $privateId = $items->getItemId();
+        $gSettingsManager->set('inventory_reservations_enabled', '1');
+        $gSettingsManager->set('inventory_reservations_events_enabled', '1');
+        $gSettingsManager->set('inventory_reservation_requesters', 'members');
+        $gSettingsManager->set('inventory_reservation_approval', 'automatic');
+        $values = [
+            'dat_headline' => 'Equipment series',
+            'dat_location' => '', 'dat_all_day' => '0',
+            'event_from' => '2030-08-20', 'event_from_time' => '10:00',
+            'event_to' => '2030-08-20', 'event_to_time' => '12:00',
+            'cat_uuid' => $calendar['cat_uuid'], 'dat_max_members' => 0,
+            'event_participation_possible' => 0, 'event_deadline' => '', 'event_deadline_time' => '',
+            'event_inventory_items' => [$publicId, $privateId],
+            'event_recurrence_frequency' => 'weekly', 'event_recurrence_interval' => 1,
+            'event_recurrence_weekdays' => ['TU'],
+            'event_recurrence_end_type' => 'count', 'event_recurrence_count' => 3,
+        ];
+        $service = new EventSaveService($db);
+        $event = $service->saveData('', $values);
+        $thirdEventId = (int) $db->queryPrepared(
+            'SELECT dat_id FROM ' . TBL_EVENTS . ' WHERE dat_evr_id = ? AND dat_begin = ?',
+            [$event->getValue('dat_evr_id'), '2030-09-03 10:00:00'],
+        )->fetchColumn();
+        (new ReservationService($db))->syncEventReservations(
+            $thirdEventId, [$publicId], new DateTimeImmutable('2030-09-03 10:00:00'), new DateTimeImmutable('2030-09-03 12:00:00'),
+        );
+
+        $readHiddenReservations = fn (string $status): array => $db->queryPrepared(
+            'SELECT ivr_usr_id, ivr_begin, ivr_end, dat_begin, dat_end FROM ' . TBL_INVENTORY_RESERVATIONS . '
+             INNER JOIN ' . TBL_EVENTS . ' ON dat_id = ivr_dat_id
+              WHERE ivr_ini_id = ? AND ivr_status = ? ORDER BY ivr_begin',
+            [$privateId, $status],
+        )->fetchAll();
+        $before = $readHiddenReservations(Reservation::STATUS_APPROVED);
+        $this->assertCount(2, $before);
+        $editor = $this->loadUserInOrganization($receiverId, $gCurrentOrgId);
+        $this->withCurrentUser($editor, $gCurrentOrgId, true, function () use ($service, $event, $values, $publicId, $canRequest): void {
+            global $gSettingsManager, $gTimezone;
+
+            $values['event_from'] = $values['event_to'] = '2030-08-21';
+            $values['event_recurrence_weekdays'] = ['WE'];
+            $values['event_inventory_items'] = [$publicId];
+            if (!$canRequest) {
+                $gSettingsManager->set('inventory_reservation_requesters', 'roles');
+                $gSettingsManager->set('inventory_reservation_requester_roles', '');
+                unset($values['event_inventory_items']);
+            }
+            $this->assertSame($canRequest, InventoryAccessService::canRequestReservation());
+            $previousTimezone = $gTimezone;
+            try {
+                $gTimezone = 'UTC';
+                $service->saveData((string) $event->getValue('dat_uuid'), $values, '', false, 'series');
+            } finally {
+                $gTimezone = $previousTimezone;
+            }
+        });
+
+        $this->assertSame([], $readHiddenReservations(Reservation::STATUS_APPROVED));
+        $after = $readHiddenReservations(Reservation::STATUS_REQUESTED);
+        $this->assertCount(2, $after);
+        foreach (['2030-08-21', '2030-08-28'] as $index => $date) {
+            $this->assertEquals([
+                'ivr_usr_id' => $before[$index]['ivr_usr_id'],
+                'ivr_begin' => $date . ' 10:00:00', 'ivr_end' => $date . ' 12:00:00',
+                'dat_begin' => $date . ' 10:00:00', 'dat_end' => $date . ' 12:00:00',
+            ], $after[$index]);
+        }
+    }
+
     /** Verify that a conflict prevents the move without revealing the hidden item's name. */
     public function testMovingAHiddenReservationReportsAnUnnamedConflict(): void
     {
