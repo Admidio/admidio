@@ -161,7 +161,7 @@ class EventFormPresenter extends PagePresenter
     }
 
     /**
-     * Return the server-side data for the event inventory reservation status table.
+     * Return reservation status rows for items in categories visible to the event editor.
      * @param string $eventUuid UUID of the event whose reservations should be listed.
      * @param string $recurrenceScope Determines whether to include the whole recurring series or only the specified event.
      * @param int $draw DataTables draw counter returned with the response.
@@ -219,7 +219,9 @@ class EventFormPresenter extends PagePresenter
         }
 
         $eventIds = array_values(array_unique($eventIds));
-        $params = $eventIds;
+        $categoryVisibility = InventoryAccessService::getCategoryVisibilityCondition();
+        $params = array_merge($eventIds, $categoryVisibility['params']);
+        $totalParams = $params;
         $whereSearch = '';
         if ($search !== '') {
             $searchOperator = DB_TYPE === Database::PDO_ENGINE_PGSQL ? 'ILIKE' : 'LIKE';
@@ -230,15 +232,16 @@ class EventFormPresenter extends PagePresenter
 
         $sqlFrom = ' FROM ' . TBL_INVENTORY_RESERVATIONS . '
              INNER JOIN ' . TBL_EVENTS . ' ON dat_id = ivr_dat_id
+             INNER JOIN ' . TBL_INVENTORY_ITEMS . ' ON ini_id = ivr_ini_id
              INNER JOIN ' . TBL_INVENTORY_ITEM_DATA . ' ON ind_ini_id = ivr_ini_id
              INNER JOIN ' . TBL_INVENTORY_FIELDS . ' ON inf_id = ind_inf_id AND inf_name_intern = \'ITEMNAME\'
-            WHERE ivr_dat_id IN (' . Database::getQmForValues($eventIds) . ')' . $whereSearch;
+            WHERE ivr_dat_id IN (' . Database::getQmForValues($eventIds) . ')' . $categoryVisibility['sql'] . $whereSearch;
 
         $jsonArray = [
             'draw' => $draw,
             'recordsTotal' => (int) $gDb->queryPrepared(
                 'SELECT COUNT(*)' . str_replace($whereSearch, '', $sqlFrom),
-                $eventIds,
+                $totalParams,
             )->fetchColumn(),
             'recordsFiltered' => (int) $gDb->queryPrepared('SELECT COUNT(*)' . $sqlFrom, $params)->fetchColumn(),
             'data' => [],
@@ -322,6 +325,10 @@ class EventFormPresenter extends PagePresenter
 
     /**
      * Create the form to create, edit or copy an event.
+     *
+     * @param string $getEventUuid UUID of the event to edit or copy, or empty for a new event.
+     * @param bool $getCopy Whether to create a copy of the source event.
+     * @param string $getRecurrenceScope Whether the edit applies to the occurrence or series.
      * @throws Exception
      */
     public function createEditForm(string $getEventUuid = '', bool $getCopy = false, string $getRecurrenceScope = 'this'): void
@@ -664,11 +671,17 @@ class EventFormPresenter extends PagePresenter
         if ($gSettingsManager->getBool('inventory_reservations_enabled')
             && $gSettingsManager->getBool('inventory_reservations_events_enabled')
             && InventoryAccessService::canRequestReservation()) {
+            $categoryVisibility = InventoryAccessService::getCategoryVisibilityCondition();
             $selectedItems = [];
             if ((int) $event->getValue('dat_id') > 0) {
                 $eventReservations = $gDb->queryPrepared(
-                    'SELECT ivr_ini_id FROM ' . TBL_INVENTORY_RESERVATIONS . ' WHERE ivr_dat_id = ? AND ivr_status IN (?, ?, ?)',
-                    [(int) $event->getValue('dat_id'), Reservation::STATUS_REQUESTED, Reservation::STATUS_APPROVED, Reservation::STATUS_BORROWED],
+                    'SELECT ivr_ini_id FROM ' . TBL_INVENTORY_RESERVATIONS . '
+                 INNER JOIN ' . TBL_INVENTORY_ITEMS . ' ON ini_id = ivr_ini_id
+                      WHERE ivr_dat_id = ? AND ivr_status IN (?, ?, ?)' . $categoryVisibility['sql'],
+                    array_merge(
+                        [(int) $event->getValue('dat_id'), Reservation::STATUS_REQUESTED, Reservation::STATUS_APPROVED, Reservation::STATUS_BORROWED],
+                        $categoryVisibility['params'],
+                    ),
                 );
                 while ($eventReservation = $eventReservations->fetch()) {
                     $selectedItems[] = (int) $eventReservation['ivr_ini_id'];
@@ -680,9 +693,9 @@ class EventFormPresenter extends PagePresenter
              INNER JOIN ' . TBL_INVENTORY_ITEM_DATA . ' ON ind_ini_id = ini_id
              INNER JOIN ' . TBL_INVENTORY_FIELDS . ' ON inf_id = ind_inf_id AND inf_name_intern = \'ITEMNAME\'
              INNER JOIN ' . TBL_INVENTORY_FIELD_OPTIONS . ' ON ifo_id = ini_status
-                  WHERE ini_org_id = ? AND ifo_value <> ?
+                  WHERE ini_org_id = ? AND ifo_value <> ?' . $categoryVisibility['sql'] . '
                ORDER BY ind_value',
-                [$gCurrentOrgId, 'SYS_INVENTORY_FILTER_RETIRED_ITEMS'],
+                array_merge([$gCurrentOrgId, 'SYS_INVENTORY_FILTER_RETIRED_ITEMS'], $categoryVisibility['params']),
             )->fetchAll(\PDO::FETCH_KEY_PAIR);
             // Register the dynamic field with the form validator. The select itself is rendered in the reservation table.
             $form->addSelectBox(

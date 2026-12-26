@@ -37,7 +37,11 @@ use Ramsey\Uuid\Uuid;
  */
 class InventoryItemPresenter extends PagePresenter
 {
-    /** Display a reservation request form for a selected inventory item or an administrator-selected item. */
+    /**
+     * Display a reservation request form for a visible inventory item.
+     *
+     * @param string $itemUUID UUID of the selected item, or empty to offer a selection.
+     */
     public function createReservationRequestForm(string $itemUUID = ''): void
     {
         global $gCurrentSession, $gCurrentOrgId, $gDb, $gL10n, $gSettingsManager, $gValidLogin;
@@ -52,6 +56,9 @@ class InventoryItemPresenter extends PagePresenter
             if (!$item->readDataByUuid($itemUUID) || $item->isRetired()) {
                 throw new Exception('SYS_INVALID_PAGE_VIEW');
             }
+            if (!InventoryAccessService::canViewCategory((int) $item->getValue('ini_cat_id'))) {
+                throw new Exception('SYS_NO_RIGHTS');
+            }
             $formUrlParameters['item_uuid'] = $itemUUID;
         }
 
@@ -64,15 +71,16 @@ class InventoryItemPresenter extends PagePresenter
         if ($itemUUID !== '') {
             $form->addInput('item_name', $gL10n->get('SYS_INVENTORY_ITEMNAME'), $item->readableName(), ['property' => FormPresenter::FIELD_DISABLED]);
         } else {
+            $categoryVisibility = InventoryAccessService::getCategoryVisibilityCondition();
             $availableItems = $gDb->queryPrepared(
                 'SELECT ini_uuid, ind_value
                    FROM ' . TBL_INVENTORY_ITEMS . '
              INNER JOIN ' . TBL_INVENTORY_ITEM_DATA . ' ON ind_ini_id = ini_id
              INNER JOIN ' . TBL_INVENTORY_FIELDS . ' ON inf_id = ind_inf_id AND inf_name_intern = \'ITEMNAME\'
              INNER JOIN ' . TBL_INVENTORY_FIELD_OPTIONS . ' ON ifo_id = ini_status
-                  WHERE ini_org_id = ? AND ifo_value <> ?
+                  WHERE ini_org_id = ? AND ifo_value <> ?' . $categoryVisibility['sql'] . '
                ORDER BY ind_value',
-                [$gCurrentOrgId, 'SYS_INVENTORY_FILTER_RETIRED_ITEMS'],
+                array_merge([$gCurrentOrgId, 'SYS_INVENTORY_FILTER_RETIRED_ITEMS'], $categoryVisibility['params']),
             )->fetchAll(\PDO::FETCH_KEY_PAIR);
             $form->addSelectBox('reservation_item_uuid', $gL10n->get('SYS_INVENTORY_ITEMNAME'), $availableItems, ['property' => FormPresenter::FIELD_REQUIRED]);
         }
