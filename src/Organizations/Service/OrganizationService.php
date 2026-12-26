@@ -92,27 +92,34 @@ class OrganizationService
     }
 
     /**
-     * Save the data of an organization's editing form.
+     * Save the organization's editing form and publish the saved object after commit.
      * @param array $formValues An array with all the form values that are stored in the global POST param
      * @throws Exception
      */
     public function save(array $formValues)
     {
-        global $gCurrentSession, $gCurrentOrganization;
+        global $gDb, $gCurrentSession, $gCurrentOrgId;
 
         // check form field input and sanitized it from malicious content
         $organizationEditForm = $gCurrentSession->getFormObject($formValues['adm_csrf_token']);
         $validatedFormValues = $organizationEditForm->validate($formValues);
 
-        // write form values in category object
+        $organization = new Organization($gDb, $gCurrentOrgId);
+        if ($organization->isNewRecord()) {
+            throw new Exception('SYS_NO_RIGHTS');
+        }
+
         foreach ($validatedFormValues as $key => $value) {
             if (str_starts_with($key, 'org_') && $key !== 'org_shortname') {
-                $gCurrentOrganization->setValue($key, $value);
+                $organization->setValue($key, $value);
             }
         }
 
-        // write category into database
-        $gCurrentOrganization->save();
-
+        if ($organization->save()) {
+            $gDb->registerAfterCommit(static function () use ($organization): void {
+                $GLOBALS['gCurrentOrganization'] = $organization;
+                $GLOBALS['gSettingsManager'] =& $organization->getSettingsManager();
+            });
+        }
     }
 }

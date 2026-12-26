@@ -1729,16 +1729,17 @@ class User extends Entity
     }
 
     /**
-     * Checks if this user is an admin of the organization that is set in this class.
+     * Checks whether this user has an active administrator membership in a specific organization.
+     * @param int|null $organizationId Organization to check, or null to use this user's organization context.
      * @return bool Return true if user is admin of this organization.
      * @throws Exception
      */
-    private function isAdminOfOrganization(): bool
+    public function isAdminOfOrganization(?int $organizationId = null): bool
     {
         global $installedDbVersion;
 
         // Deprecated: Fallback for updates from v3.0 and v3.1
-        if (version_compare($installedDbVersion, '3.2', '>=')) {
+        if (version_compare($installedDbVersion ?? '3.2', '3.2', '>=')) {
             $administratorColumn = 'rol_administrator';
         } else {
             $administratorColumn = 'rol_webmaster';
@@ -1755,16 +1756,12 @@ class User extends Entity
                  WHERE mem_usr_id = ? -- $this->getValue(\'usr_id\')
                    AND rol_valid  = true
                    AND ' . $validMembership['sql'] . '
-                   AND cat_org_id = ? -- $this->organizationId
+                   AND cat_org_id = ? -- $organizationId
                    AND ' . $administratorColumn . ' = true ';
-        $queryParams = array((int)$this->getValue('usr_id'), ...$validMembership['params'], $this->organizationId);
+        $queryParams = array((int)$this->getValue('usr_id'), ...$validMembership['params'], $organizationId ?? $this->organizationId);
         $pdoStatement = $this->db->queryPrepared($sql, $queryParams);
 
-        if ($pdoStatement->rowCount() > 0) {
-            return true;
-        }
-
-        return false;
+        return $pdoStatement->fetchColumn() !== false;
     }
 
     /**

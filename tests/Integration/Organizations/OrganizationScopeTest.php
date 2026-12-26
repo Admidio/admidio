@@ -99,12 +99,10 @@ class OrganizationScopeTest extends DatabaseTestCase
     {
         $fixture = $this->getFixture();
         $parentData = $fixture->createAndSaveOrganization('Parent Organization', 'parent');
-        $childData = $fixture->createAndSaveOrganization('Child Organization', 'child');
+        $childData = $fixture->createAndSaveOrganization('Child Organization', 'child', $parentData['org_id']);
         $standaloneData = $fixture->createAndSaveOrganization('Standalone Organization', 'single');
 
         $child = new Organization($this->getDatabase(), $childData['org_id']);
-        $child->setValue('org_org_id_parent', $parentData['org_id']);
-        $child->save();
 
         $parent = new Organization($this->getDatabase(), $parentData['org_id']);
         $this->assertTrue($parent->setValue('org_suborg_use_same_members', true));
