@@ -225,13 +225,13 @@ class PreferencesService
      */
     public function checkForUpdateIfDue(): bool
     {
-        global $gSettingsManager, $gValidLogin, $gCurrentUser;
+        global $gSettingsManager, $gValidLogin;
 
         // This runs on every request, also in an installation whose database does not have these
         // preferences yet.
         if (!$gSettingsManager->has('system_update_check') || !$gSettingsManager->getBool('system_update_check')
             || !$gSettingsManager->has('system_update_check_time')
-            || !$gValidLogin || !$gCurrentUser->isAdministrator()) {
+            || !$gValidLogin || !self::canManageUpdateAndBackups()) {
             return false;
         }
 
@@ -361,6 +361,20 @@ class PreferencesService
     }
 
     /**
+     * Check whether the current organization administrator can manage core updates and backups.
+     * @return bool Whether the current user is an administrator in an organization without a parent.
+     * @throws Exception
+     */
+    public static function canManageUpdateAndBackups(): bool
+    {
+        global $gCurrentOrganization, $gCurrentUser;
+
+        return $gCurrentOrganization instanceof Organization
+            && !$gCurrentOrganization->isChildOrganization()
+            && $gCurrentUser?->isAdministrator();
+    }
+
+    /**
      * Save all form data of the panel to the database.
      * @param string $panel Name of the panel for which the data should be saved.
      * @param array $formData All form data of the panel.
@@ -371,8 +385,16 @@ class PreferencesService
     {
         global $gSettingsManager, $gCurrentSession, $gDb, $gCurrentOrgId;
 
+        if ($panel === 'update_backup' && !self::canManageUpdateAndBackups()) {
+            throw new Exception('SYS_NO_RIGHTS');
+        }
+
         // check form field input and sanitized it from malicious content
         $preferencesForm = $gCurrentSession->getFormObject($formData['adm_csrf_token']);
+        if ($preferencesForm->getId() === 'adm_preferences_form_update_backup' && $panel !== 'update_backup') {
+            throw new Exception('SYS_INVALID_PAGE_VIEW');
+        }
+
         $formValues = $preferencesForm->validate($formData);
 
         // Adapt presentation-specific values before canonical preference validation.
@@ -417,8 +439,7 @@ class PreferencesService
 
             case 'update_backup':
                 // The directory and the password of the backups belong to the whole installation
-                // and are only set in the first organization; elsewhere they are shown without
-                // being editable.
+                // and can only be changed by administrators of the organization responsible for them.
                 if (!Backups::areSettingsEditable()) {
                     unset($formValues['system_backup_path'], $formValues['system_update_dump_password'], $formValues['system_update_dump_password_remove']);
                     break;
@@ -828,9 +849,13 @@ class PreferencesService
         }
     }
 
+    /**
+     * Save validated core preferences, including backup settings stored in the first organization.
+     * @param array $normalized Normalized preference names and values to persist.
+     */
     private function persistCorePreferences(array $normalized): void
     {
-        global $gDb, $gL10n, $gSettingsManager;
+        global $gDb, $gL10n, $gSettingsManager, $gCurrentOrgId;
 
         if (count($normalized) === 0) {
             return;
@@ -840,10 +865,19 @@ class PreferencesService
             && $normalized['enable_auto_login'] === '0'
             && $gSettingsManager->getBool('enable_auto_login');
 
+        $backupSettings = array_intersect_key($normalized, array_flip(array('system_backup_path', 'system_update_dump_password')));
+        $firstOrganizationId = $backupSettings === array() ? (int)$gCurrentOrgId : Backups::getFirstOrganizationId();
+        $writeBackupSettingsSeparately = $firstOrganizationId !== (int)$gCurrentOrgId;
+
         $gDb->startTransaction();
         try {
             if ($disableAutoLogin) {
                 $gDb->queryPrepared('DELETE FROM ' . TBL_AUTO_LOGIN);
+            }
+
+            if ($writeBackupSettingsSeparately) {
+                (new SettingsManager($gDb, $firstOrganizationId))->setMulti($backupSettings);
+                $normalized = array_diff_key($normalized, $backupSettings);
             }
 
             $gSettingsManager->setMulti($normalized);

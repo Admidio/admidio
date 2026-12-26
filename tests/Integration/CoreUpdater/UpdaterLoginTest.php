@@ -125,6 +125,25 @@ final class UpdaterLoginTest extends DatabaseTestCase
     }
 
     /**
+     * Refuse the fallback updater login when the administrator only belongs to a child organization.
+     */
+    public function testChildOrganizationAdministratorCannotLogIn(): void
+    {
+        $fixture = new AdmidioTestFixture($this->getDatabase());
+        $orgId = $fixture->createAndSaveOrganization('Updater child', 'UPDCHILD')['org_id'];
+        $userId = $this->createUser('updater_child', true, '9999-12-31', $orgId);
+
+        $this->assertSame($userId, $this->authenticate('updater_child', self::PASSWORD, '', time()));
+
+        $this->getDatabase()->queryPrepared(
+            'UPDATE ' . TBL_ORGANIZATIONS . ' SET org_org_id_parent = ? WHERE org_id = ?',
+            array($GLOBALS['gCurrentOrgId'], $orgId)
+        );
+
+        $this->assertRefused('updater_child', self::PASSWORD, 'administrator of a child organization');
+    }
+
+    /**
      * @testdox A wrong password, an unknown user and an invalid user are refused alike
      */
     public function testWrongCredentials(): void

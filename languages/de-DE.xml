@@ -603,6 +603,7 @@
   <string name="SYS_CORE_UPDATE_STEP_RESTORE">Vorherige Version wiederherstellen</string>
   <string name="SYS_CORE_UPDATE_STEP_REVIEW">Änderungen prüfen</string>
   <string name="SYS_CORE_UPDATE_SUCCESSFUL">Admidio wurde auf Version #VAR1# aktualisiert.</string>
+  <string name="SYS_CORE_UPDATE_SWITCH_ORGANIZATION">Wechseln Sie zu einer übergeordneten Organisation, in der Sie Administratorrechte haben, um das Update zu starten oder fortzusetzen.</string>
   <string name="SYS_CORE_UPDATE_TARGET">Neue Version</string>
   <string name="SYS_CORE_UPDATE_TITLE">Admidio-Update</string>
   <string name="SYS_CORE_UPDATE_UPDATER_MISSING">Das Update-Paket enthält den Updater nicht. Das Update wurde nicht installiert.</string>

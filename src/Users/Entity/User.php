@@ -8,6 +8,7 @@ use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\SystemMail;
 use Admidio\Messages\Entity\Message;
 use Admidio\Organizations\Entity\Organization;
+use Admidio\Preferences\ValueObject\SettingsManager;
 use Admidio\ProfileFields\ValueObjects\ProfileFields;
 use Admidio\Roles\Entity\ListColumns;
 use Admidio\Roles\Entity\ListConfiguration;
@@ -21,6 +22,7 @@ use Admidio\Infrastructure\Utils\DateTimeUtils;
 use Admidio\Changelog\Entity\LogChanges;
 use RobThree\Auth\TwoFactorAuth;
 use RobThree\Auth\Providers\Qr\QRServerProvider;
+use PDO;
 
 /**
  * @brief Class handle role rights, cards and other things of users
@@ -478,6 +480,36 @@ class User extends Entity
         return false;
     }
 
+    /**
+     * Authenticate a top-level organization administrator for a manual database update.
+     * @param string $password Submitted password, with special characters preserved.
+     * @param string|null $totpCode Submitted authenticator code.
+     * @throws Exception If the credentials or administrator membership are invalid.
+     */
+    public function checkLoginForUpdate(string $password, ?string $totpCode): void
+    {
+        $this->checkPassword($password);
+        if (!$this->getValue('usr_valid')) {
+            throw new Exception('SYS_LOGIN_NOT_ACTIVATED');
+        }
+
+        $organizationIds = $this->findAdministratorOrganizationIds(true);
+        if ($organizationIds === array()) {
+            throw new Exception('SYS_NO_RIGHTS');
+        }
+
+        // A disabled preference in one organization must not allow the user to bypass another
+        // qualifying organization's authenticator requirement.
+        foreach ($organizationIds as $organizationId) {
+            $organization = new Organization($this->db, (int)$organizationId);
+            $settings = $organization->getSettingsManager();
+            if ($this->isTotpAuthenticationRequired($settings)) {
+                $this->checkTotp($totpCode, $settings);
+                break;
+            }
+        }
+    }
+
     private function checkPassword(string $password): bool
     {
         if ($this->hasMaxInvalidLogins()) {
@@ -515,31 +547,33 @@ class User extends Entity
 
     /**
      * Check whether the current user must authenticate with a TOTP code.
+     * @param SettingsManager|null $settings Organization settings to check, or null for the current organization.
      * @return bool Returns **true** if TOTP authentication is required.
      */
-    private function isTotpAuthenticationRequired(): bool
+    private function isTotpAuthenticationRequired(?SettingsManager $settings = null): bool
     {
         global $gSettingsManager;
 
-        if ($gSettingsManager->has('two_factor_authentication_enabled') && !$gSettingsManager->getBool('two_factor_authentication_enabled')) {
-            return false;
-        }
+        $settings ??= $gSettingsManager;
 
-        return $this->getValue('usr_tfa_secret') !== '';
+        return (!$settings->has('two_factor_authentication_enabled') || $settings->getBool('two_factor_authentication_enabled'))
+            && $this->getValue('usr_tfa_secret') !== '';
     }
 
     /**
-     * Check the totp code of the current user. If the code is correct the session will be updated
+     * Verify the user's authenticator code when the organization requires it.
      * @param string|null $totpCode The current totp code for the current user.
-     * @return true Return true if totp code was correct
+     * @param SettingsManager|null $settings Organization settings to check, or null for the current organization.
+     * @return bool Whether the code is valid or no code is required.
      * @throws Exception SYS_TFA_TOTP_CODE_MISSING
      * @throws Exception|\RobThree\Auth\TwoFactorAuthException SYS_SECURITY_CODE_INVALID
      */
-    private function checkTotp(string|null $totpCode): bool
+    private function checkTotp(string|null $totpCode, ?SettingsManager $settings = null): bool
     {
         global $gSettingsManager;
 
-        if ($gSettingsManager->has('two_factor_authentication_enabled') && !$gSettingsManager->getBool('two_factor_authentication_enabled')) {
+        $settings ??= $gSettingsManager;
+        if ($settings->has('two_factor_authentication_enabled') && !$settings->getBool('two_factor_authentication_enabled')) {
             return true;
         }
 
@@ -1736,6 +1770,18 @@ class User extends Entity
      */
     public function isAdminOfOrganization(?int $organizationId = null): bool
     {
+        return $this->findAdministratorOrganizationIds(false, $organizationId) !== array();
+    }
+
+    /**
+     * Find active administrator memberships in a specific organization or across all top-level organizations.
+     * @param bool $topLevelOnly Whether to search all top-level organizations.
+     * @param int|null $organizationId Organization to check when not searching all top-level organizations, or null to use the user's organization context.
+     * @return list<int|string> Organization IDs returned by the database driver.
+     * @throws Exception
+     */
+    private function findAdministratorOrganizationIds(bool $topLevelOnly, ?int $organizationId = null): array
+    {
         global $installedDbVersion;
 
         // Deprecated: Fallback for updates from v3.0 and v3.1
@@ -1747,21 +1793,28 @@ class User extends Entity
 
         // Check if user is currently member of a role of an organisation
         $validMembership = Membership::getSqlValidCondition();
-        $sql = 'SELECT mem_usr_id
+        $sql = 'SELECT DISTINCT cat_org_id
                   FROM ' . TBL_MEMBERS . '
             INNER JOIN ' . TBL_ROLES . '
                     ON rol_id = mem_rol_id
             INNER JOIN ' . TBL_CATEGORIES . '
-                    ON cat_id = rol_cat_id
-                 WHERE mem_usr_id = ? -- $this->getValue(\'usr_id\')
-                   AND rol_valid  = true
-                   AND ' . $validMembership['sql'] . '
-                   AND cat_org_id = ? -- $organizationId
-                   AND ' . $administratorColumn . ' = true ';
-        $queryParams = array((int)$this->getValue('usr_id'), ...$validMembership['params'], $organizationId ?? $this->organizationId);
-        $pdoStatement = $this->db->queryPrepared($sql, $queryParams);
+                    ON cat_id = rol_cat_id';
+        $queryParams = array((int)$this->getValue('usr_id'), ...$validMembership['params']);
+        if ($topLevelOnly) {
+            $sql .= ' INNER JOIN ' . TBL_ORGANIZATIONS . ' ON org_id = cat_org_id';
+            $organizationCondition = 'org_org_id_parent IS NULL';
+        } else {
+            $organizationCondition = 'cat_org_id = ?';
+            $queryParams[] = $organizationId ?? $this->organizationId;
+        }
 
-        return $pdoStatement->fetchColumn() !== false;
+        $sql .= ' WHERE mem_usr_id = ?
+                   AND rol_valid = true
+                   AND ' . $validMembership['sql'] . '
+                   AND ' . $organizationCondition . '
+                   AND ' . $administratorColumn . ' = true';
+
+        return $this->db->queryPrepared($sql, $queryParams)->fetchAll(PDO::FETCH_COLUMN);
     }
 
     /**

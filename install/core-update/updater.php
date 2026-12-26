@@ -3,8 +3,8 @@
  * The self-contained Admidio core updater in the browser. index.php loads it: the installed one, or
  * during phase B the unpacked updater of the new release (see entry.php).
  *
- * Only an administrator gets past this file. As long as no file of Admidio has been changed, that
- * is the Admidio login: the updater runs inside the installed Admidio, whatever 5.x release it is.
+ * Only administrators of organizations without a parent can use the updater. Until the updater
+ * changes files, authentication uses the installed Admidio release.
  * From the maintenance mode on Admidio cannot be used, so the browser that started the
  * installation carries the updater cookie, and the updater's own login is the fallback for another
  * device or a lost cookie. Every request that changes something is a POST with the CSRF token of
@@ -66,12 +66,15 @@ try {
         include $rootPath . '/adm_my_files/config.php';
         require_once $rootPath . U\admidioPath($rootPath, 'system/common.php');
 
-        if (!$gValidLogin || !$gCurrentUser->isAdministrator()) {
+        if (!$gValidLogin || $gCurrentOrganization->isChildOrganization() || !$gCurrentUser->isAdministrator()) {
+            $switchOrganization = $gValidLogin && $gCurrentOrganization->isChildOrganization();
+            $message = $switchOrganization ? 'SYS_CORE_UPDATE_SWITCH_ORGANIZATION' : 'SYS_CORE_UPDATE_ADMIDIO_LOGIN';
             coreUpdatePage(
                 $texts,
                 null,
-                coreUpdateAlert('info', U\h(U\text($texts, 'SYS_CORE_UPDATE_ADMIDIO_LOGIN'))),
-                coreUpdateLink(U\loginPageUrl($config), 'bi-box-arrow-in-right', U\text($texts, 'SYS_CORE_UPDATE_LOGIN'))
+                coreUpdateAlert('info', U\h(U\text($texts, $message))),
+                $switchOrganization ? coreUpdateOpenAdmidio($config, $texts)
+                    : coreUpdateLink(U\loginPageUrl($config), 'bi-box-arrow-in-right', U\text($texts, 'SYS_CORE_UPDATE_LOGIN'))
             );
             exit;
         }
