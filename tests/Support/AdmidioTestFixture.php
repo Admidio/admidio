@@ -56,6 +56,7 @@ class AdmidioTestFixture
         }
 
         $org = new Organization($this->gDb);
+        $org->setValue('org_org_id_parent', $parentId);
         $org->setValue('org_longname', $name);
         $org->setValue('org_shortname', $shortName);
         // org_homepage and org_email_administrator are NOT NULL without a default. Entity::save()
