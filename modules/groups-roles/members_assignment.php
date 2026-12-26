@@ -134,10 +134,6 @@ try {
         }
 
         $javascriptCode .= '
-        $("#menu_item_members_assign_create_user").attr("href", "javascript:void(0);");
-        $("#menu_item_members_assign_create_user").attr("data-href", "' . ADMIDIO_URL . FOLDER_MODULES . '/contacts/contacts_new.php");
-        $("#menu_item_members_assign_create_user").attr("class", "nav-link btn btn-secondary openPopup");
-
         // change mode of users that should be shown
         $("#filter_rol_uuid").change(function() {
             window.location.replace("' . SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/groups-roles/members_assignment.php', array('role_uuid' => $getRoleUuid, 'mem_show_all' => 0)) . '&filter_rol_uuid=" + $("#filter_rol_uuid").val());
@@ -223,7 +219,8 @@ try {
                 'menu_item_members_assign_create_user',
                 $gL10n->get('SYS_CREATE_MEMBER'),
                 ADMIDIO_URL . FOLDER_MODULES . '/contacts/contacts_new.php',
-                'bi-plus-circle-fill'
+                'bi-plus-circle-fill',
+                options: array('popup' => true, 'class' => 'btn-secondary')
             );
         }
 

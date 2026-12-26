@@ -47,10 +47,6 @@ try {
 
     if ($gCurrentUser->isAdministratorUsers() || $gCurrentUser->isAllowedToViewUsers()) {
         $page->addJavascript('
-            $("#menu_item_contacts_create_contact").attr("href", "javascript:void(0);");
-            $("#menu_item_contacts_create_contact").attr("data-href", "' . ADMIDIO_URL . FOLDER_MODULES . '/contacts/contacts_new.php");
-            $("#menu_item_contacts_create_contact").attr("class", "nav-link btn btn-secondary openPopup");
-
             // change mode of users that should be shown
             $("#mem_show_filter").on("change", function() {
                 var form = $("#adm_navbar_filter_form");
@@ -63,7 +59,8 @@ try {
             'menu_item_contacts_create_contact',
             $gL10n->get('SYS_CREATE_CONTACT'),
             ADMIDIO_URL . FOLDER_MODULES . '/contacts/contacts_new.php',
-            'bi-plus-circle-fill'
+            'bi-plus-circle-fill',
+            options: array('popup' => true, 'class' => 'btn-secondary')
         );
 
         ChangelogService::displayHistoryButton($page, 'contacts', 'users,user_data,members');
