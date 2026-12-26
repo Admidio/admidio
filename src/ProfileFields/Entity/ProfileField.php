@@ -160,6 +160,26 @@ class ProfileField extends Entity
     }
 
     /**
+     * Returns the configured regular expression with PCRE delimiters, or null if none is configured.
+     * @throws Exception
+     */
+    public function getRegularExpressionPattern(): ?string
+    {
+        $regex = $this->getValue('usf_regex');
+        if ($regex === '') {
+            return null;
+        }
+
+        foreach (str_split('/+#äüö@§%&=°µ|<>') as $delimiter) {
+            if (!str_contains($regex, $delimiter)) {
+                return $delimiter . $regex . $delimiter;
+            }
+        }
+
+        return '/' . $regex . '/';
+    }
+
+    /**
      * Get the value of a column of the database table.
      * If the value was manipulated before with **setValue** than the manipulated value is returned.
      * @param string $columnName The name of the database column whose value should be read

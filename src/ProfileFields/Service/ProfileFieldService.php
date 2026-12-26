@@ -107,6 +107,12 @@ class ProfileFieldService
             }
         }
 
+        $defaultValue = $this->profileFieldRessource->getValue('usf_default_value');
+        $pattern = $this->profileFieldRessource->getRegularExpressionPattern();
+        if ($defaultValue !== '' && $pattern !== null && @preg_match($pattern, $defaultValue) !== 1) {
+            throw new Exception('SYS_DEFAULT_VALUE_INVALID_REGEX');
+        }
+
         $this->profileFieldRessource->save();
 
         // safe the field options after the new field has been saved

@@ -479,6 +479,7 @@
   <string name="SYS_DEFAULT_LIST_NOT_SET_UP">No default list configuration set defined by the administrator!\n\nContact system administrator for help.</string>
   <string name="SYS_DEFAULT_VALUE">Default value</string>
   <string name="SYS_DEFAULT_VALUE_DESC">You can set a default value for this profile field. This value will be preset directly for a new user in the field. To do this, enter the value in the field that you would also enter in the profile itself.\n\nFor the checkbox data type, you can enter 1 for activated and 0 for deactivated.</string>
+  <string name="SYS_DEFAULT_VALUE_INVALID_REGEX">The default value does not match the regular expression for this profile field. Check the default value and the regular expression.</string>
   <string name="SYS_DEFAULT_VALUE_SELECT_OPTIONS_DESC">You can set a default value for this profile field. This value will be preset directly for a new user in the field. To do this, select the value in the field that you would also select in the profile itself.</string>
   <string name="SYS_DEFAULT_VAR">Standard #VAR1#</string>
   <string name="SYS_DEFAULT_VIEW">Default view</string>
