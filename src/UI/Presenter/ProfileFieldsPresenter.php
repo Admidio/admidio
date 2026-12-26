@@ -189,14 +189,13 @@ class ProfileFieldsPresenter extends PagePresenter
                     $("#ufo_usf_options_table").find("input[name$=\'[value]\']").each(function() {
                         $(this).removeAttr("required");
                     });
-                    // replace the default value selectbox with a normal input field
-                    $("#usf_default_value").replaceWith(function() {
+                    // Keep the text input with the stored value on initial load.
+                    $("#usf_default_value").filter("select").replaceWith(function() {
                         return $("<input>")
                             .attr("type", "text")
                             .attr("id", "usf_default_value")
                             .attr("name", "usf_default_value")
-                            .addClass("form-control focus-ring")
-                            .val("");
+                            .addClass("form-control focus-ring");
                     });
                     // update the displaye help text
                     var helpTextContainer = document.getElementById("usf_default_value_group").getElementsByTagName("div")[0].getElementsByClassName("form-text")[0];
