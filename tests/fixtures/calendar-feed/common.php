@@ -159,6 +159,9 @@ namespace Admidio\Events\Repository {
 namespace {
     $root = getenv('ADMIDIO_CALENDAR_FEED_HTTP_TEST_ROOT');
     try {
+        // The PHP built-in server changes into the document root, while the test constants
+        // resolve TEST_FILES_PATH relative to the Admidio checkout.
+        chdir($root);
         require $root . '/vendor/autoload.php';
         require $root . '/tests/constants.php';
         require $root . '/system/bootstrap/function.php';
