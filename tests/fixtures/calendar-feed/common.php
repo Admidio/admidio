@@ -203,8 +203,8 @@ namespace {
             }
         };
     } catch (\Throwable $bootstrapError) {
-        fwrite(STDERR, 'Calendar feed HTTP fixture bootstrap failed: ' . $bootstrapError . PHP_EOL);
+        error_log('Calendar feed HTTP fixture bootstrap failed: ' . $bootstrapError);
         http_response_code(500);
-        exit('fixture bootstrap failed');
+        exit('fixture bootstrap failed: ' . $bootstrapError->getMessage());
     }
 }
