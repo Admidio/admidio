@@ -7,12 +7,12 @@ use Admidio\Changelog\Service\ChangelogService;
 use Admidio\Events\Entity\Event;
 use Admidio\Events\Entity\Room;
 use Admidio\Events\Repository\EventRepository;
+use Admidio\Events\Service\EventSubscribeAccess;
 use Admidio\Events\ValueObject\Participants;
 use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\Language;
 use Admidio\Infrastructure\Utils\DateTimeUtils;
 use Admidio\Infrastructure\Utils\SecurityUtils;
-use Admidio\Roles\Entity\RolesRights;
 use Admidio\UI\Component\CollapsibleHtml;
 use Admidio\UI\Component\DataTables;
 
@@ -78,28 +78,14 @@ class EventListPresenter extends PagePresenter
             $calendar->readDataByUuid($getCatUuid);
         }
 
-        // The direct webcal export has no token and external calendar clients do not send an
-        // Admidio session, so it must represent exactly what a guest can see. Guests may only
-        // access the events module when it is enabled for guests, and every calendar in the
-        // selected view must be public (have no category_view role rights). This check is
-        // deliberately independent of the current login state: signed-in members can still
-        // subscribe when the whole selected view is public, while members-only modules and
-        // private or mixed views need a token based feed instead.
-        $isPublicCalendar = $gSettingsManager->getInt('events_module_enabled') === 1;
-        if ($isPublicCalendar) {
-            if ($getCatUuid === '') {
-                foreach ($gCurrentUser->getAllVisibleCategories('EVT') as $categoryId) {
-                    if (count((new RolesRights($gDb, 'category_view', (int)$categoryId))->getRolesIds()) > 0) {
-                        $isPublicCalendar = false;
-                        break;
-                    }
-                }
-            } elseif ((int)$calendar->getValue('cat_id') > 0) {
-                $isPublicCalendar = count((new RolesRights($gDb, 'category_view', (int)$calendar->getValue('cat_id')))->getRolesIds()) === 0;
-            } else {
-                $isPublicCalendar = false;
-            }
-        }
+        // The token-free webcal export represents what a guest can see. Only offer it when the
+        // whole selected view is public; otherwise authenticated users get token based feeds.
+        $isPublicCalendar = EventSubscribeAccess::isPublicSubscription(
+            $gDb,
+            $gCurrentOrganization,
+            $gCurrentUser,
+            $getCatUuid
+        );
 
         $calendarFeedsUrlParams = $getCatUuid !== '' ? array('cat_uuid' => $getCatUuid) : array();
         $calendarFeedsUrl = SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/profile/calendar_feeds.php', $calendarFeedsUrlParams);
