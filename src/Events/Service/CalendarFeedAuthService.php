@@ -132,33 +132,23 @@ class CalendarFeedAuthService
     }
 
     /**
-     * Check whether the current request reached the application over HTTPS.
+     * Check whether the web server or FastCGI process reports that the current request used HTTPS.
      *
-     * The configured HTTPS constant only describes the scheme of the installation URL and
-     * cannot detect a direct HTTP request to a server that is also configured for HTTPS.
-     * Check the request itself and accept the usual reverse-proxy headers.
+     * Only the server variables HTTPS and REQUEST_SCHEME are trusted. The configured HTTPS
+     * constant only describes the scheme of the installation URL and cannot detect a direct
+     * HTTP request to a server that is also configured for HTTPS. Forwarded headers and
+     * SERVER_PORT are deliberately ignored because clients can forge headers and a plain HTTP
+     * request can use port 443. A reverse proxy that terminates TLS must configure its PHP
+     * upstream to set HTTPS (for example nginx fastcgi_param HTTPS on) or REQUEST_SCHEME=https.
      */
     private function isHttpsRequest(): bool
     {
         if (!empty($_SERVER['HTTPS']) && strcasecmp((string)$_SERVER['HTTPS'], 'off') !== 0) {
             return true;
         }
-        if (isset($_SERVER['REQUEST_SCHEME']) && strcasecmp((string)$_SERVER['REQUEST_SCHEME'], 'https') === 0) {
-            return true;
-        }
-        if ((int)($_SERVER['SERVER_PORT'] ?? 0) === 443) {
-            return true;
-        }
 
-        $forwardedProto = (string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '');
-        foreach (explode(',', $forwardedProto) as $protocol) {
-            if (strcasecmp(trim($protocol), 'https') === 0) {
-                return true;
-            }
-        }
-
-        return isset($_SERVER['HTTP_X_FORWARDED_SSL'])
-            && strcasecmp((string)$_SERVER['HTTP_X_FORWARDED_SSL'], 'on') === 0;
+        return isset($_SERVER['REQUEST_SCHEME'])
+            && strcasecmp((string)$_SERVER['REQUEST_SCHEME'], 'https') === 0;
     }
 
     /**
@@ -223,8 +213,8 @@ class CalendarFeedAuthService
     {
         global $gL10n;
 
-        http_response_code(401);
         if (!headers_sent()) {
+            http_response_code(401);
             header('WWW-Authenticate: Basic realm="Admidio calendar", charset="UTF-8"');
             header('Content-Type: text/plain; charset=utf-8');
         }
@@ -240,8 +230,8 @@ class CalendarFeedAuthService
     {
         global $gL10n;
 
-        http_response_code($statusCode);
         if (!headers_sent()) {
+            http_response_code($statusCode);
             header('Content-Type: text/plain; charset=utf-8');
         }
         echo $gL10n->get($translationId);

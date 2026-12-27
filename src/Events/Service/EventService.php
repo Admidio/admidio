@@ -414,15 +414,17 @@ class EventService
 
         $contentDisposition = $inline ? 'inline' : 'attachment';
 
-        header('Content-Type: text/calendar; charset=utf-8');
-        header('Content-Disposition: ' . FileSystemUtils::getContentDisposition($contentDisposition, $filename . '.ics'));
+        if (!headers_sent()) {
+            header('Content-Type: text/calendar; charset=utf-8');
+            header('Content-Disposition: ' . FileSystemUtils::getContentDisposition($contentDisposition, $filename . '.ics'));
 
-        // necessary for IE, because without it the download with SSL has problems
-        header('Cache-Control: private');
-        if ($varyByAuthorization) {
-            header('Vary: Authorization');
-        } else {
-            header('Pragma: public');
+            // necessary for IE, because without it the download with SSL has problems
+            header('Cache-Control: private');
+            if ($varyByAuthorization) {
+                header('Vary: Authorization');
+            } else {
+                header('Pragma: public');
+            }
         }
 
         $eventRecords = $events->getDataSet()['recordset'];

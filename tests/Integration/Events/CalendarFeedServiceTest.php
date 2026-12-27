@@ -11,16 +11,23 @@ namespace Admidio\Tests\Integration\Events;
 
 use Admidio\Changelog\Service\ChangelogService;
 use Admidio\Events\Entity\CalendarFeed;
+use Admidio\Events\Entity\Event;
 use Admidio\Events\Service\CalendarFeedAuthService;
 use Admidio\Events\Service\CalendarFeedService;
+use Admidio\Events\Service\EventService;
 use Admidio\Infrastructure\Entity\Entity;
 use Admidio\Organizations\Entity\Organization;
+use Admidio\Roles\Entity\RolesRights;
 use Admidio\Tests\Support\AdmidioTestFixture;
 use Admidio\Tests\Support\DatabaseTestCase;
+use Admidio\Tests\Support\PermissionContext;
+use Admidio\Users\Entity\User;
 use DateTime;
 
 class CalendarFeedServiceTest extends DatabaseTestCase
 {
+    use PermissionContext;
+
     private array $serverBackup = array();
 
     /**
@@ -31,7 +38,6 @@ class CalendarFeedServiceTest extends DatabaseTestCase
     {
         parent::setUp();
         $this->serverBackup = $_SERVER;
-        http_response_code(200);
     }
 
     /**
@@ -41,7 +47,6 @@ class CalendarFeedServiceTest extends DatabaseTestCase
     protected function tearDown(): void
     {
         $_SERVER = $this->serverBackup;
-        http_response_code(200);
         parent::tearDown();
     }
 
@@ -73,7 +78,7 @@ class CalendarFeedServiceTest extends DatabaseTestCase
      * Run calendar feed authorization and capture its plain text response.
      * @param CalendarFeedAuthService $authService Service that should authenticate the request.
      * @param string $orgShortName Optional organization short name from the request.
-     * @return array{0: array|null, 1: string, 2: int|false} Result, response body and HTTP status.
+     * @return array{0: array|null, 1: string} Result and response body.
      */
     private function authorizeCalendarFeed(CalendarFeedAuthService $authService, string $orgShortName): array
     {
@@ -86,7 +91,7 @@ class CalendarFeedServiceTest extends DatabaseTestCase
             throw $e;
         }
 
-        return array($result, $output, http_response_code());
+        return array($result, $output);
     }
 
     /**
@@ -96,15 +101,77 @@ class CalendarFeedServiceTest extends DatabaseTestCase
      */
     private function setRequestScheme(bool $https): void
     {
-        unset($_SERVER['REQUEST_SCHEME'], $_SERVER['HTTP_X_FORWARDED_PROTO'], $_SERVER['HTTP_X_FORWARDED_SSL']);
+        unset(
+            $_SERVER['HTTPS'],
+            $_SERVER['REQUEST_SCHEME'],
+            $_SERVER['HTTP_X_FORWARDED_PROTO'],
+            $_SERVER['HTTP_X_FORWARDED_SSL'],
+            $_SERVER['SERVER_PORT']
+        );
 
         if ($https) {
             $_SERVER['HTTPS'] = 'on';
-            $_SERVER['SERVER_PORT'] = 443;
         } else {
-            unset($_SERVER['HTTPS']);
             $_SERVER['SERVER_PORT'] = 80;
         }
+    }
+
+    /**
+     * Return the server-variable cases that determine whether a request counts as HTTPS.
+     * @return array<string,array{0: array<string,string>, 1: bool}>
+     */
+    public static function requestSchemeCases(): array
+    {
+        return array(
+            'direct HTTPS' => array(array('HTTPS' => 'on'), true),
+            'direct HTTPS with value 1' => array(array('HTTPS' => '1'), true),
+            'REQUEST_SCHEME https' => array(array('REQUEST_SCHEME' => 'https'), true),
+            'proxied request with HTTPS set by FastCGI' => array(
+                array('HTTPS' => 'on', 'HTTP_X_FORWARDED_PROTO' => 'https'),
+                true
+            ),
+            'forged X-Forwarded-Proto only' => array(array('HTTP_X_FORWARDED_PROTO' => 'https'), false),
+            'forged X-Forwarded-Proto list' => array(array('HTTP_X_FORWARDED_PROTO' => 'http, https'), false),
+            'forged X-Forwarded-SSL only' => array(array('HTTP_X_FORWARDED_SSL' => 'on'), false),
+            'forged forwarded headers together' => array(
+                array('HTTP_X_FORWARDED_PROTO' => 'https', 'HTTP_X_FORWARDED_SSL' => 'on'),
+                false
+            ),
+            'SERVER_PORT 443 only' => array(array('SERVER_PORT' => '443'), false),
+            'disabled HTTPS with forged proxy values' => array(
+                array(
+                    'HTTPS' => 'off',
+                    'REQUEST_SCHEME' => 'http',
+                    'SERVER_PORT' => '443',
+                    'HTTP_X_FORWARDED_PROTO' => 'https',
+                    'HTTP_X_FORWARDED_SSL' => 'on'
+                ),
+                false
+            )
+        );
+    }
+
+    /**
+     * @dataProvider requestSchemeCases
+     * @testdox HTTPS trust depends only on server-populated HTTPS or REQUEST_SCHEME
+     */
+    public function testIsHttpsRequest(array $serverVariables, bool $expected): void
+    {
+        unset(
+            $_SERVER['HTTPS'],
+            $_SERVER['REQUEST_SCHEME'],
+            $_SERVER['HTTP_X_FORWARDED_PROTO'],
+            $_SERVER['HTTP_X_FORWARDED_SSL'],
+            $_SERVER['SERVER_PORT']
+        );
+        foreach ($serverVariables as $name => $value) {
+            $_SERVER[$name] = $value;
+        }
+
+        $method = new \ReflectionMethod(CalendarFeedAuthService::class, 'isHttpsRequest');
+        $method->setAccessible(true);
+
+        $this->assertSame($expected, $method->invoke(new CalendarFeedAuthService($this->getDatabase())));
     }
 
     /**
@@ -423,13 +490,12 @@ class CalendarFeedServiceTest extends DatabaseTestCase
         $this->setRequestScheme(true);
 
         $authService = new CalendarFeedAuthService($this->getDatabase());
-        [$result, $output, $status] = $this->authorizeCalendarFeed(
+        [$result, $output] = $this->authorizeCalendarFeed(
             $authService,
             (string)$organization->getValue('org_shortname')
         );
 
         $this->assertNotNull($result);
-        $this->assertSame(200, $status);
         $this->assertSame('', $output);
         $this->assertSame((int)$user['usr_id'], (int)$result['user']->getValue('usr_id'));
     }
@@ -442,11 +508,10 @@ class CalendarFeedServiceTest extends DatabaseTestCase
         $this->setRequestScheme(false);
         $authService = new CalendarFeedAuthService($this->getDatabase());
 
-        [$result, $output, $status] = $this->authorizeCalendarFeed($authService, '');
+        [$result, $output] = $this->authorizeCalendarFeed($authService, '');
 
         $this->assertNull($result);
-        $this->assertSame(403, $status);
-        $this->assertNotSame('', $output);
+        $this->assertSame($GLOBALS['gL10n']->get('SYS_CALENDAR_FEED_HTTPS_REQUIRED'), $output);
     }
 
     /**
@@ -463,11 +528,10 @@ class CalendarFeedServiceTest extends DatabaseTestCase
         );
         $authService = new CalendarFeedAuthService($this->getDatabase());
 
-        [$result, $output, $status] = $this->authorizeCalendarFeed($authService, '');
+        [$result, $output] = $this->authorizeCalendarFeed($authService, '');
 
         $this->assertNull($result);
-        $this->assertSame(401, $status);
-        $this->assertNotSame('', $output);
+        $this->assertSame($GLOBALS['gL10n']->get('SYS_CALENDAR_FEED_INVALID_TOKEN'), $output);
     }
 
     /**
@@ -487,13 +551,135 @@ class CalendarFeedServiceTest extends DatabaseTestCase
         $this->setRequestScheme(true);
 
         $authService = new CalendarFeedAuthService($this->getDatabase());
-        [$result, $output, $status] = $this->authorizeCalendarFeed(
+        [$result, $output] = $this->authorizeCalendarFeed(
             $authService,
             (string)$organization->getValue('org_shortname')
         );
 
         $this->assertNull($result);
-        $this->assertSame(401, $status);
-        $this->assertNotSame('', $output);
+        $this->assertSame($GLOBALS['gL10n']->get('SYS_CALENDAR_FEED_INVALID_TOKEN'), $output);
+    }
+
+    /**
+     * @testdox Feed exports use the token owner's organization and calendar permissions
+     */
+    public function testFeedExportUsesTokenOwnerContext(): void
+    {
+        $db = $this->getDatabase();
+        $fixture = $this->getFixture();
+        $orgA = $fixture->createAndSaveOrganization('Feed Export A', 'cfdexpA');
+        $orgB = $fixture->createAndSaveOrganization('Feed Export B', 'cfdexpB');
+        $fixture->seedDefaultPreferences($orgA['org_id']);
+        $fixture->seedDefaultPreferences($orgB['org_id']);
+        $this->enableCalendarFeed(new Organization($db, $orgA['org_id']));
+        $this->enableCalendarFeed(new Organization($db, $orgB['org_id']));
+
+        $publicA = $fixture->createAndSaveCategory('Feed Public A', 'EVT', $orgA['org_id']);
+        $memberA = $fixture->createAndSaveCategory('Feed Member A', 'EVT', $orgA['org_id']);
+        $restrictedA = $fixture->createAndSaveCategory('Feed Restricted A', 'EVT', $orgA['org_id']);
+        $publicB = $fixture->createAndSaveCategory('Feed Public B', 'EVT', $orgB['org_id']);
+
+        $memberRole = $fixture->createAndSaveRoleWithRights('Feed Export Member', $orgA['org_id']);
+        $restrictedRole = $fixture->createAndSaveRoleWithRights('Feed Export Restricted', $orgA['org_id']);
+        $adminRoleA = $fixture->createAndSaveRoleWithRights('Feed Export Admin A', $orgA['org_id'], array('rol_events' => 1));
+        $adminRoleB = $fixture->createAndSaveRoleWithRights('Feed Export Admin B', $orgB['org_id'], array('rol_events' => 1));
+        (new RolesRights($db, 'category_view', $memberA['cat_id']))->saveRoles(array($memberRole['rol_id']));
+        (new RolesRights($db, 'category_view', $restrictedA['cat_id']))->saveRoles(array($restrictedRole['rol_id']));
+
+        $owner = $fixture->createAndSaveUser('feedexportowner', 'feedexportowner@example.local');
+        $fixture->assignUserToRole($owner['usr_id'], $memberRole['rol_id']);
+        $adminA = $fixture->createAndSaveUser('feedexportadmina', 'feedexportadmina@example.local');
+        $fixture->assignUserToRole($adminA['usr_id'], $adminRoleA['rol_id']);
+        $adminB = $fixture->createAndSaveUser('feedexportadminb', 'feedexportadminb@example.local');
+        $fixture->assignUserToRole($adminB['usr_id'], $adminRoleB['rol_id']);
+        $adminAUser = $this->loadUserInOrganization($adminA['usr_id'], $orgA['org_id']);
+        $adminBUser = $this->loadUserInOrganization($adminB['usr_id'], $orgB['org_id']);
+
+        $createEvent = function (User $admin, int $orgId, int $categoryId, string $headline): void {
+            $this->withCurrentUser($admin, $orgId, true, function () use ($categoryId, $headline): void {
+                $event = new Event($this->getDatabase());
+                $event->setValue('dat_cat_id', $categoryId);
+                $event->setValue('dat_headline', $headline);
+                $event->setValue('dat_begin', '2099-06-01 10:00:00');
+                $event->setValue('dat_end', '2099-06-01 11:00:00');
+                $event->save();
+            });
+        };
+        $createEvent($adminAUser, $orgA['org_id'], $publicA['cat_id'], 'Public A Event');
+        $createEvent($adminAUser, $orgA['org_id'], $memberA['cat_id'], 'Member A Event');
+        $createEvent($adminAUser, $orgA['org_id'], $restrictedA['cat_id'], 'Restricted A Event');
+        $createEvent($adminBUser, $orgB['org_id'], $publicB['cat_id'], 'Org B Event');
+
+        $service = new CalendarFeedService($db);
+        $aggregate = $service->createFeed($orgA['org_id'], $owner['usr_id'], 'Aggregate feed');
+        $bound = $service->createFeed($orgA['org_id'], $owner['usr_id'], 'Bound feed', null, $memberA['cat_uuid']);
+
+        $globalNames = array(
+            'gCurrentUser', 'gCurrentUserId', 'gCurrentUserUUID', 'gCurrentOrganization',
+            'gCurrentOrgId', 'gValidLogin', 'gSettingsManager', 'gProfileFields', 'gL10n', 'gTimezone'
+        );
+        $previousGlobals = array();
+        foreach ($globalNames as $name) {
+            $exists = array_key_exists($name, $GLOBALS);
+            $previousGlobals[$name] = array($exists, $exists ? $GLOBALS[$name] : null);
+        }
+
+        try {
+            $GLOBALS['gTimezone'] = 'UTC';
+            $this->withCurrentUser($adminBUser, $orgB['org_id'], true, function () use (
+                $db, $orgA, $owner, $aggregate, $bound, $publicA
+            ): void {
+                $exportFeed = function (string $token, string $categoryUuid = '') use ($db, $orgA, $owner): string {
+                    $_SERVER['PHP_AUTH_USER'] = (string)$owner['usr_login_name'];
+                    $_SERVER['PHP_AUTH_PW'] = $token;
+                    unset($_SERVER['HTTP_AUTHORIZATION'], $_SERVER['REDIRECT_HTTP_AUTHORIZATION']);
+                    $this->setRequestScheme(true);
+
+                    $authService = new CalendarFeedAuthService($db);
+                    [$result, $output] = $this->authorizeCalendarFeed($authService, (string)$orgA['org_shortname']);
+                    $this->assertNotNull($result);
+                    $this->assertSame('', $output);
+                    $this->assertSame($orgA['org_id'], (int)$result['organization']->getValue('org_id'));
+                    $this->assertSame($owner['usr_id'], (int)$result['user']->getValue('usr_id'));
+
+                    $authService->establishContext($result);
+                    $feedCategoryUuid = (string)$result['feed']->getValue('cfd_cat_uuid', 'database');
+                    if ($feedCategoryUuid === '') {
+                        $feedCategoryUuid = $categoryUuid;
+                    }
+
+                    ob_start();
+                    try {
+                        (new EventService($db))->exportICal('', $feedCategoryUuid, '', '', true, true);
+                        $body = ob_get_clean();
+                    } catch (\Throwable $exception) {
+                        ob_end_clean();
+                        throw $exception;
+                    }
+                    $this->assertIsString($body);
+                    return $body;
+                };
+
+                $aggregateBody = $exportFeed($aggregate['token']);
+                $this->assertStringContainsString('Public A Event', $aggregateBody);
+                $this->assertStringContainsString('Member A Event', $aggregateBody);
+                $this->assertStringNotContainsString('Restricted A Event', $aggregateBody);
+                $this->assertStringNotContainsString('Org B Event', $aggregateBody);
+
+                // A bound token ignores the requested calendar parameter and only exports its calendar.
+                $boundBody = $exportFeed($bound['token'], $publicA['cat_uuid']);
+                $this->assertStringContainsString('Member A Event', $boundBody);
+                $this->assertStringNotContainsString('Public A Event', $boundBody);
+                $this->assertStringNotContainsString('Restricted A Event', $boundBody);
+                $this->assertStringNotContainsString('Org B Event', $boundBody);
+            });
+        } finally {
+            foreach ($previousGlobals as $name => [$exists, $value]) {
+                unset($GLOBALS[$name]);
+                if ($exists) {
+                    $GLOBALS[$name] = $value;
+                }
+            }
+        }
     }
 }

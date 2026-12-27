@@ -78,14 +78,27 @@ class EventListPresenter extends PagePresenter
             $calendar->readDataByUuid($getCatUuid);
         }
 
-        // A public calendar has no category_view role rights. The direct webcal export works only
-        // for such calendars because external calendar clients do not send an Admidio session.
-        // Private or mixed views need a token based feed instead.
-        $isPublicCalendar = false;
-        if ($getCatUuid === '') {
-            $isPublicCalendar = !$gValidLogin;
-        } elseif ((int)$calendar->getValue('cat_id') > 0) {
-            $isPublicCalendar = count((new RolesRights($gDb, 'category_view', (int)$calendar->getValue('cat_id')))->getRolesIds()) === 0;
+        // The direct webcal export has no token and external calendar clients do not send an
+        // Admidio session, so it must represent exactly what a guest can see. Guests may only
+        // access the events module when it is enabled for guests, and every calendar in the
+        // selected view must be public (have no category_view role rights). This check is
+        // deliberately independent of the current login state: signed-in members can still
+        // subscribe when the whole selected view is public, while members-only modules and
+        // private or mixed views need a token based feed instead.
+        $isPublicCalendar = $gSettingsManager->getInt('events_module_enabled') === 1;
+        if ($isPublicCalendar) {
+            if ($getCatUuid === '') {
+                foreach ($gCurrentUser->getAllVisibleCategories('EVT') as $categoryId) {
+                    if (count((new RolesRights($gDb, 'category_view', (int)$categoryId))->getRolesIds()) > 0) {
+                        $isPublicCalendar = false;
+                        break;
+                    }
+                }
+            } elseif ((int)$calendar->getValue('cat_id') > 0) {
+                $isPublicCalendar = count((new RolesRights($gDb, 'category_view', (int)$calendar->getValue('cat_id')))->getRolesIds()) === 0;
+            } else {
+                $isPublicCalendar = false;
+            }
         }
 
         $calendarFeedsUrlParams = $getCatUuid !== '' ? array('cat_uuid' => $getCatUuid) : array();

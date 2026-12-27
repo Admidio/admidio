@@ -247,9 +247,11 @@ try {
             ));
         }
 
-        http_response_code(500);
-        header('Content-Type: text/plain; charset=utf-8');
-        header('Cache-Control: no-store');
+        if (!headers_sent()) {
+            http_response_code(500);
+            header('Content-Type: text/plain; charset=utf-8');
+            header('Cache-Control: no-store');
+        }
         echo isset($gL10n)
             ? $gL10n->get('SYS_CALENDAR_FEED_ERROR')
             : 'The calendar feed could not be generated.';

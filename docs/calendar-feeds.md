@@ -21,7 +21,14 @@ A German translation is available in [calendar-feeds.de.md](calendar-feeds.de.md
 4. Copy the token, the feed URL and the username. The token is shown only once.
 5. Revoke a token at any time in the same dialog.
 
-The direct **Subscribe** button in the event view is only shown for public calendars. For logged-in users, private or mixed calendar views show **Calendar feeds** instead, because the direct webcal URL has no token and external calendar clients cannot send an Admidio session.
+The direct **Subscribe** button in the event view is only shown when the events
+module is enabled for guests (`events_module_enabled = 1`) and the selected view
+is completely public. A selected calendar must have no `category_view` role
+restriction; in the aggregate view every calendar visible in that view must be
+public. This applies independently of the current login state. Members-only
+event modules and private or mixed calendar views show **Calendar feeds**
+instead for logged-in users, because the direct webcal URL has no token and
+external calendar clients cannot send an Admidio session.
 
 The user who creates the feed must have a login name and be a valid member of at
 least one role in the organization. The feed uses the event visibility rules of
@@ -76,9 +83,12 @@ The TLS certificate must be valid for the exact host name used in the feed URL.
 iOS and other clients reject self-signed certificates or certificates issued for
 a different host name.
 
-If a reverse proxy terminates TLS, it must pass the original scheme to PHP, for
-example with `X-Forwarded-Proto: https` or `X-Forwarded-SSL: on`. Otherwise the
-feed rejects the request as non-HTTPS.
+If a reverse proxy terminates TLS, it must tell the PHP upstream that the
+request was HTTPS by setting the server variable `HTTPS` to `on` (or
+`REQUEST_SCHEME` to `https`). Forwarded headers such as `X-Forwarded-Proto`,
+`X-Forwarded-SSL` and `SERVER_PORT` are deliberately not trusted because clients
+can forge them. Without the server variable the feed rejects the request as
+non-HTTPS.
 
 Apache with PHP-FPM usually needs:
 
@@ -107,11 +117,18 @@ When nginx works as a reverse proxy, it must forward the header:
 proxy_set_header Authorization $http_authorization;
 ```
 
-For nginx with FastCGI:
+For nginx with FastCGI, also pass the TLS scheme through a trusted FastCGI
+parameter and forward the Authorization header:
 
 ```nginx
+fastcgi_param HTTPS on;
+# Alternative: fastcgi_param REQUEST_SCHEME https;
 fastcgi_param HTTP_AUTHORIZATION $http_authorization;
 ```
+
+With Apache and PHP-FPM, set `HTTPS on` in the FastCGI environment for the TLS
+virtual host (for example with `ProxyFCGISetEnvIf` or the server configuration)
+and keep `CGIPassAuth On` so PHP receives the Authorization header.
 
 The `Authorization` header contains the token and must never be written to
 access logs or application logs.
@@ -120,8 +137,9 @@ access logs or application logs.
 
 - **HTTP 401:** Missing or wrong username or token, the user is not a member of
   the organization, or PHP does not receive the `Authorization` header.
-- **HTTP 403:** The feed is requested over plain HTTP, the events module is
-  disabled, or the iCal export is disabled.
+- **HTTP 403:** The feed is requested over plain HTTP (including a reverse
+  proxy that does not set `HTTPS on` or `REQUEST_SCHEME=https` for PHP), the
+  events module is disabled, or the iCal export is disabled.
 - **Empty calendar:** The user cannot see any matching events, the selected
   calendar has no events, the token is bound to a calendar without events, or
   the bound calendar was deleted.
@@ -143,7 +161,8 @@ access logs or application logs.
 ## Delimitation from `mode=subscribe`
 
 `mode=subscribe` remains the public export controlled by the normal module and
-iCal preferences. In the event view it is therefore only offered for public
-calendars. `mode=feed` is a separate, token protected endpoint for calendar
-clients, works for private calendars as well and never redirects to the HTML
-login.
+iCal preferences. In the event view it is therefore only offered when the
+events module is enabled for guests and the whole selected view is public (no
+`category_view` role restriction). `mode=feed` is a separate, token protected
+endpoint for calendar clients, works for private calendars and members-only
+modules as well and never redirects to the HTML login.

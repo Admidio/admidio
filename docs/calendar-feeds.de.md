@@ -22,11 +22,16 @@ Eine englische Fassung steht in [calendar-feeds.md](calendar-feeds.md) bereit.
 4. Token, Feed-URL und Benutzername kopieren. Das Token wird nur einmal angezeigt.
 5. Ein Token kann jederzeit im selben Dialog widerrufen werden.
 
-Der direkte Knopf **Abonnieren** in der Veranstaltungsansicht wird nur für
-öffentliche Kalender angeboten. Bei angemeldeten Benutzern erscheint bei privaten oder gemischten
-Kalenderansichten stattdessen **Kalender-Feeds**, weil die direkte Webcal-URL
-kein Token enthält und externe Kalenderclients keine Admidio-Session senden
-können.
+Der direkte Knopf **Abonnieren** in der Veranstaltungsansicht wird nur
+angeboten, wenn das Veranstaltungsmodul für Gäste freigegeben ist
+(`events_module_enabled = 1`) und die gewählte Ansicht vollständig öffentlich
+ist. Ein gewählter Kalender darf keine `category_view`-Rollenberechtigung haben;
+in der Gesamtansicht müssen alle dort sichtbaren Kalender öffentlich sein. Das
+gilt unabhängig vom aktuellen Anmeldestatus. Bei nur für angemeldete Mitglieder
+freigegebenem Modul sowie bei privaten oder gemischten Kalenderansichten
+erscheint für angemeldete Benutzer stattdessen **Kalender-Feeds**, weil die
+direkte Webcal-URL kein Token enthält und externe Kalenderclients keine
+Admidio-Session senden können.
 
 Der Benutzer, der den Feed anlegt, benötigt einen Loginname und muss gültiges
 Mitglied mindestens einer Rolle der Organisation sein. Der Feed verwendet die
@@ -81,9 +86,12 @@ Das TLS-Zertifikat muss für den exakten Hostnamen der Feed-URL gültig sein.
 iOS und andere Clients lehnen selbstsignierte Zertifikate oder Zertifikate für
 einen anderen Hostnamen ab.
 
-Wenn ein Reverse Proxy TLS terminiert, muss er das ursprüngliche Schema an PHP
-weitergeben, zum Beispiel mit `X-Forwarded-Proto: https` oder
-`X-Forwarded-SSL: on`. Andernfalls lehnt der Feed die Anfrage als nicht-HTTPS ab.
+Wenn ein Reverse Proxy TLS terminiert, muss er dem PHP-Upstream mitteilen,
+dass die Anfrage per HTTPS kam, indem er die Servervariable `HTTPS` auf `on`
+setzt (oder `REQUEST_SCHEME` auf `https`). Forwarded-Header wie
+`X-Forwarded-Proto`, `X-Forwarded-SSL` und `SERVER_PORT` werden bewusst nicht
+vertraut, weil Clients sie fälschen können. Ohne die Servervariable lehnt der
+Feed die Anfrage als nicht-HTTPS ab.
 
 Apache mit PHP-FPM benötigt in der Regel:
 
@@ -113,11 +121,18 @@ Wenn nginx als Reverse Proxy arbeitet, muss er den Header weiterreichen:
 proxy_set_header Authorization $http_authorization;
 ```
 
-Für nginx mit FastCGI:
+Für nginx mit FastCGI zusätzlich das TLS-Schema über einen vertrauenswürdigen
+FastCGI-Parameter weitergeben und den Authorization-Header durchreichen:
 
 ```nginx
+fastcgi_param HTTPS on;
+# Alternative: fastcgi_param REQUEST_SCHEME https;
 fastcgi_param HTTP_AUTHORIZATION $http_authorization;
 ```
+
+Bei Apache mit PHP-FPM `HTTPS on` in der FastCGI-Umgebung des TLS-Virtualhosts
+setzen (zum Beispiel über `ProxyFCGISetEnvIf` oder die Serverkonfiguration) und
+`CGIPassAuth On` beibehalten, damit PHP den Authorization-Header erhält.
 
 Der `Authorization`-Header enthält das Token und darf niemals in Access-Logs
 oder Anwendungslogs geschrieben werden.
@@ -126,7 +141,8 @@ oder Anwendungslogs geschrieben werden.
 
 - **HTTP 401:** Benutzername oder Token fehlen bzw. sind falsch, der Benutzer ist
   kein Mitglied der Organisation, oder PHP erhält den `Authorization`-Header nicht.
-- **HTTP 403:** Der Feed wird über einfaches HTTP aufgerufen, das
+- **HTTP 403:** Der Feed wird über einfaches HTTP aufgerufen (auch wenn ein
+  Reverse Proxy kein `HTTPS on` bzw. `REQUEST_SCHEME=https` für PHP setzt), das
   Veranstaltungsmodul ist deaktiviert, oder der iCal-Export ist deaktiviert.
 - **Leerer Kalender:** Der Benutzer kann keine passenden Veranstaltungen sehen,
   der gewählte Kalender enthält keine Veranstaltungen, das Token ist an einen
@@ -153,6 +169,8 @@ oder Anwendungslogs geschrieben werden.
 
 `mode=subscribe` bleibt der öffentliche Export, der über das normale Modul und
 die iCal-Einstellungen gesteuert wird. In der Veranstaltungsansicht wird er
-deshalb nur für öffentliche Kalender angeboten. `mode=feed` ist ein separater,
+deshalb nur angeboten, wenn das Veranstaltungsmodul für Gäste freigegeben ist
+und die gesamte gewählte Ansicht öffentlich ist (keine
+`category_view`-Rollenberechtigung). `mode=feed` ist ein separater,
 tokenbasierter Endpunkt für Kalenderclients, funktioniert auch für private
-Kalender und leitet niemals zur HTML-Anmeldung weiter.
+Kalender und Mitglieder-Module und leitet niemals zur HTML-Anmeldung weiter.

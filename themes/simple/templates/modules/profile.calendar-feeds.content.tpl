@@ -1,43 +1,27 @@
 <script type="text/javascript">
     function initCalendarFeedCopyButtons() {
-        $("#adm_modal .copy-container").each(function () {
-            var $element = $(this);
-            if ($element.data("calendar-feed-copy-initialized")) {
+        $("#adm_modal .calendar-feed-copy-button").each(function () {
+            var $button = $(this);
+            if ($button.data("calendar-feed-copy-initialized")) {
                 return;
             }
-            $element.data("calendar-feed-copy-initialized", true);
+            $button.data("calendar-feed-copy-initialized", true);
 
-            var $wrapper = $("<div>").css({
-                "display": "flex",
-                "align-items": "center",
-                "width": "100%"
-            });
-            $element.css({
-                "flex": "1",
-                "width": "100%"
-            });
+            $button.on("click", function () {
+                var targetId = $button.attr("data-copy-target");
+                var target = targetId ? document.getElementById(targetId) : null;
+                if (!target) {
+                    return;
+                }
 
-            var $copyButton = $("<div>")
-                .addClass("copy-btn")
-                .html('<i class="bi bi-copy"></i>')
-                .attr("title", "{$l10n->get('SYS_COPY_CLIPBOARD')|escape:'javascript'}")
-                .css({
-                    "cursor": "pointer",
-                    "margin-left": "4px",
-                    "padding": "0px"
-                });
-
-            $element.wrap($wrapper);
-            $element.after($copyButton);
-
-            $copyButton.on("click", function () {
-                copyToClipboard($element.val()).then(function (copied) {
+                copyToClipboard($(target).val()).then(function (copied) {
                     if (!copied) {
                         return;
                     }
-                    $copyButton.html('<i class="bi bi-clipboard-check"></i>');
+                    var $icon = $button.find("i");
+                    $icon.attr("class", "bi bi-clipboard-check");
                     setTimeout(function () {
-                        $copyButton.html('<i class="bi bi-copy"></i>');
+                        $icon.attr("class", "bi bi-copy");
                     }, 1500);
                 });
             });
@@ -121,7 +105,18 @@
         });
     }
 
-    function calendarFeedSubmit(event) {
+    function calendarFeedShowFormError(form, message) {
+        var alertBox = form.find(".form-alert");
+        if (alertBox.length === 0) {
+            alertBox = $('<div class="alert alert-danger form-alert"></div>');
+            form.prepend(alertBox);
+        }
+        alertBox.attr("class", "alert alert-danger form-alert");
+        alertBox.html('<i class="bi bi-exclamation-circle-fill"></i> ' + message);
+        alertBox.show();
+    }
+
+    function calendarFeedCreateSubmit(event) {
         event.preventDefault();
         var form = $(this);
         var submitButton = form.find("button[type=submit]");
@@ -148,14 +143,7 @@
             if (returnData && returnData.status === "error") {
                 submitButton.prop("disabled", false);
                 icon.attr("class", iconClass);
-                var alertBox = form.find(".form-alert");
-                if (alertBox.length === 0) {
-                    alertBox = $('<div class="alert alert-danger form-alert"></div>');
-                    form.prepend(alertBox);
-                }
-                alertBox.attr("class", "alert alert-danger form-alert");
-                alertBox.html('<i class="bi bi-exclamation-circle-fill"></i> ' + (returnData.message || ""));
-                alertBox.show();
+                calendarFeedShowFormError(form, returnData.message || "");
                 return;
             }
 
@@ -163,33 +151,32 @@
             if (modalBody.length > 0 && typeof data === "string") {
                 hideCalendarFeedHelpPopovers();
                 modalBody.html(data);
+                initCalendarFeedForms();
+                initCalendarFeedCopyButtons();
+                initCalendarFeedHelpPopovers();
             } else {
                 window.location.reload();
             }
         }).fail(function(jqXHR) {
             submitButton.prop("disabled", false);
             icon.attr("class", iconClass);
-            var alertBox = form.find(".form-alert");
-            if (alertBox.length === 0) {
-                alertBox = $('<div class="alert alert-danger form-alert"></div>');
-                form.prepend(alertBox);
-            }
-            alertBox.html('<i class="bi bi-exclamation-circle-fill"></i> ' + getRequestFailedMessage(jqXHR));
-            alertBox.show();
+            calendarFeedShowFormError(form, getRequestFailedMessage(jqXHR));
         });
     }
 
-    $(document)
-        .off("submit.calendarfeed", "#adm_calendar_feed_create_form, .adm-calendar-feed-revoke-form")
-        .on("submit.calendarfeed", "#adm_calendar_feed_create_form, .adm-calendar-feed-revoke-form", calendarFeedSubmit);
+    function initCalendarFeedForms() {
+        $("#adm_calendar_feed_create_form")
+            .off("submit.calendarfeed")
+            .on("submit.calendarfeed", calendarFeedCreateSubmit);
+        $("#adm_modal .adm-calendar-feed-revoke-form")
+            .off("submit.calendarfeed")
+            .on("submit.calendarfeed", formSubmit);
+    }
 
+    initCalendarFeedForms();
     initCalendarFeedCopyButtons();
     initCalendarFeedHelpPopovers();
 </script>
-
-    {if $message}
-        <div class="alert alert-success"><i class="bi bi-check-lg me-1"></i>{$message}</div>
-    {/if}
 
     {if $newFeed}
         <div class="alert alert-warning">
@@ -197,13 +184,34 @@
             <p>{$l10n->get('SYS_CALENDAR_FEED_TOKEN_ONCE')}</p>
 
             <label class="form-label" for="adm_calendar_feed_new_token">{$l10n->get('SYS_CALENDAR_FEED_TOKEN')}</label>
-            <input type="text" class="form-control copy-container mb-3" id="adm_calendar_feed_new_token" value="{$newFeed.token|escape:'html'}" readonly="readonly" />
+            <div class="input-group mb-3">
+                <input type="text" class="form-control" id="adm_calendar_feed_new_token" value="{$newFeed.token|escape:'html'}" readonly="readonly" />
+                <button type="button" class="btn btn-outline-secondary calendar-feed-copy-button"
+                        data-copy-target="adm_calendar_feed_new_token"
+                        aria-label="{$l10n->get('SYS_COPY_CLIPBOARD')}" title="{$l10n->get('SYS_COPY_CLIPBOARD')}">
+                    <i class="bi bi-copy" aria-hidden="true"></i>
+                </button>
+            </div>
 
             <label class="form-label" for="adm_calendar_feed_new_url">{$l10n->get('SYS_CALENDAR_FEED_URL')}</label>
-            <input type="text" class="form-control copy-container mb-3" id="adm_calendar_feed_new_url" value="{$newFeed.url|escape:'html'}" readonly="readonly" />
+            <div class="input-group mb-3">
+                <input type="text" class="form-control" id="adm_calendar_feed_new_url" value="{$newFeed.url|escape:'html'}" readonly="readonly" />
+                <button type="button" class="btn btn-outline-secondary calendar-feed-copy-button"
+                        data-copy-target="adm_calendar_feed_new_url"
+                        aria-label="{$l10n->get('SYS_COPY_CLIPBOARD')}" title="{$l10n->get('SYS_COPY_CLIPBOARD')}">
+                    <i class="bi bi-copy" aria-hidden="true"></i>
+                </button>
+            </div>
 
             <label class="form-label" for="adm_calendar_feed_new_username">{$l10n->get('SYS_USERNAME')}</label>
-            <input type="text" class="form-control copy-container mb-3" id="adm_calendar_feed_new_username" value="{$loginName|escape:'html'}" readonly="readonly" />
+            <div class="input-group mb-3">
+                <input type="text" class="form-control" id="adm_calendar_feed_new_username" value="{$loginName|escape:'html'}" readonly="readonly" />
+                <button type="button" class="btn btn-outline-secondary calendar-feed-copy-button"
+                        data-copy-target="adm_calendar_feed_new_username"
+                        aria-label="{$l10n->get('SYS_COPY_CLIPBOARD')}" title="{$l10n->get('SYS_COPY_CLIPBOARD')}">
+                    <i class="bi bi-copy" aria-hidden="true"></i>
+                </button>
+            </div>
         </div>
     {/if}
 
@@ -283,13 +291,21 @@
                                 {/if}
                             </td>
                             <td>
-                                <input type="text" class="form-control form-control-sm copy-container mb-1" id="adm_calendar_feed_url_{$feed.cfd_id}" value="{$feed.url|escape:'html'}" readonly="readonly" />
+                                <div class="input-group input-group-sm mb-1">
+                                    <input type="text" class="form-control" id="adm_calendar_feed_url_{$feed.cfd_id}" value="{$feed.url|escape:'html'}" readonly="readonly" />
+                                    <button type="button" class="btn btn-outline-secondary calendar-feed-copy-button"
+                                            data-copy-target="adm_calendar_feed_url_{$feed.cfd_id}"
+                                            aria-label="{$l10n->get('SYS_COPY_CLIPBOARD')}" title="{$l10n->get('SYS_COPY_CLIPBOARD')}">
+                                        <i class="bi bi-copy" aria-hidden="true"></i>
+                                    </button>
+                                </div>
                                 <code>{$loginName|escape:'html'}</code>
                                 {if $feed.cfd_active}
-                                    <form method="post" action="{$urlRevoke}" class="mt-1 adm-calendar-feed-revoke-form">
+                                    <form id="adm_calendar_feed_revoke_form_{$feed.cfd_id}" method="post" action="{$urlRevoke}" class="mt-1 adm-calendar-feed-revoke-form">
                                         <input type="hidden" name="adm_csrf_token" value="{$csrfToken}" />
                                         <input type="hidden" name="feed_id" value="{$feed.cfd_id}" />
-                                        <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('{$l10n->get('SYS_CALENDAR_FEED_REVOKE_CONFIRM')|escape:'javascript'}');">
+                                        <div class="form-alert" style="display: none;">&nbsp;</div>
+                                        <button type="submit" id="adm_button_revoke_feed_{$feed.cfd_id}" class="btn btn-danger btn-sm" onclick="return confirm('{$l10n->get('SYS_CALENDAR_FEED_REVOKE_CONFIRM')|escape:'javascript'}');">
                                             <i class="bi bi-trash"></i> {$l10n->get('SYS_CALENDAR_FEED_REVOKE')}
                                         </button>
                                     </form>

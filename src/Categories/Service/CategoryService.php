@@ -138,7 +138,8 @@ class CategoryService
 
             $sql = 'SELECT cat_id, cat_uuid, cat_name, cat_default
                       FROM ' . TBL_CATEGORIES . '
-                     WHERE cat_id IN (' . Database::getQmForValues($visibleCategoryIDs) . ')';
+                     WHERE cat_id IN (' . Database::getQmForValues($visibleCategoryIDs) . ')
+                  ORDER BY cat_sequence';
             $pdoStatement = $this->db->queryPrepared($sql, $visibleCategoryIDs);
 
             while ($row = $pdoStatement->fetch()) {

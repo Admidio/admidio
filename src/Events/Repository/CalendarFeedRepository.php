@@ -57,25 +57,6 @@ class CalendarFeedRepository
     }
 
     /**
-     * Load a feed by its technical id.
-     * @param int $feedId Technical ID of the feed to load.
-     * @throws Exception
-     */
-    public function readById(int $feedId): ?CalendarFeed
-    {
-        if ($feedId <= 0) {
-            return null;
-        }
-
-        $feed = new CalendarFeed($this->database);
-        if (!$feed->readDataById($feedId)) {
-            return null;
-        }
-
-        return $feed;
-    }
-
-    /**
      * Load an active feed by its token hash within one organization.
      * @param string $tokenHash SHA-256 hash of the requested feed token.
      * @param int $orgId Organization in which the feed must exist.
