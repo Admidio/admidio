@@ -600,8 +600,8 @@ class CalendarFeedServiceTest extends DatabaseTestCase
                 $event = new Event($this->getDatabase());
                 $event->setValue('dat_cat_id', $categoryId);
                 $event->setValue('dat_headline', $headline);
-                $event->setValue('dat_begin', '2099-06-01 10:00:00');
-                $event->setValue('dat_end', '2099-06-01 11:00:00');
+                $event->setValue('dat_begin', '2030-06-01 10:00:00');
+                $event->setValue('dat_end', '2030-06-01 11:00:00');
                 $event->save();
             });
         };

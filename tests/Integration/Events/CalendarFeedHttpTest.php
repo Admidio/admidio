@@ -28,10 +28,13 @@ class CalendarFeedHttpTest extends TestCase
         copy($root . '/modules/events.php', self::$directory . '/modules/events.php');
         copy($root . '/tests/fixtures/calendar-feed/common.php', self::$directory . '/system/common.php');
         self::$baseUrl = 'http://' . $address . '/modules/events.php?';
+        $environment = array_merge($_ENV, getenv() ?: array(), array(
+            'ADMIDIO_CALENDAR_FEED_HTTP_TEST_ROOT' => $root
+        ));
         self::$server = new Process(
             [PHP_BINARY, '-S', $address, '-t', self::$directory],
             $root,
-            ['ADMIDIO_CALENDAR_FEED_HTTP_TEST_ROOT' => $root]
+            $environment
         );
         self::$server->setTimeout(10);
         self::$server->start();
@@ -45,12 +48,19 @@ class CalendarFeedHttpTest extends TestCase
         if (isset(self::$server)) {
             self::$server->stop();
         }
-        if (isset(self::$directory)) {
-            unlink(self::$directory . '/modules/events.php');
-            unlink(self::$directory . '/system/common.php');
-            rmdir(self::$directory . '/modules');
-            rmdir(self::$directory . '/system');
-            rmdir(self::$directory);
+        if (isset(self::$directory) && is_dir(self::$directory)) {
+            $iterator = new \RecursiveIteratorIterator(
+                new \RecursiveDirectoryIterator(self::$directory, \FilesystemIterator::SKIP_DOTS),
+                \RecursiveIteratorIterator::CHILD_FIRST
+            );
+            foreach ($iterator as $entry) {
+                if ($entry->isDir()) {
+                    @rmdir($entry->getPathname());
+                } else {
+                    @unlink($entry->getPathname());
+                }
+            }
+            @rmdir(self::$directory);
         }
     }
 
@@ -77,7 +87,7 @@ class CalendarFeedHttpTest extends TestCase
      * Send one request to the production events router.
      * @param array<string,string> $query Query parameters for the request.
      * @param array<int,string> $headers Additional HTTP request headers.
-     * @return array{status: int, headers: array<string,string>, body: string}
+     * @return array{status: int, headers: array<string,string>, body: string, serverError: string}
      */
     private function request(array $query, array $headers = array()): array
     {
@@ -101,7 +111,8 @@ class CalendarFeedHttpTest extends TestCase
         return array(
             'status' => (int)$matches[1],
             'headers' => self::headerMap($headerLines),
-            'body' => $body
+            'body' => $body,
+            'serverError' => trim(self::$server->getIncrementalErrorOutput())
         );
     }
 
@@ -198,19 +209,20 @@ class CalendarFeedHttpTest extends TestCase
         array $expectedHeaders
     ): void {
         $response = $this->request($query, $requestHeaders);
+        $diagnostic = $response['serverError'] !== '' ? "\nServer output:\n" . $response['serverError'] : '';
 
-        $this->assertSame($expectedStatus, $response['status']);
-        $this->assertStringContainsString($expectedBody, $response['body']);
-        $this->assertStringNotContainsString('secret internal export detail', $response['body']);
+        $this->assertSame($expectedStatus, $response['status'], $diagnostic);
+        $this->assertStringContainsString($expectedBody, $response['body'], $diagnostic);
+        $this->assertStringNotContainsString('secret internal export detail', $response['body'], $diagnostic);
         foreach ($expectedHeaders as $name => $value) {
-            $this->assertArrayHasKey($name, $response['headers']);
-            $this->assertSame($value, $response['headers'][$name]);
+            $this->assertArrayHasKey($name, $response['headers'], $diagnostic);
+            $this->assertSame($value, $response['headers'][$name], $diagnostic);
         }
         if ($expectedStatus === 200) {
-            $this->assertArrayNotHasKey('pragma', $response['headers']);
+            $this->assertArrayNotHasKey('pragma', $response['headers'], $diagnostic);
         }
         if ($expectedStatus === 500) {
-            $this->assertStringNotContainsString('HTTP feed sentinel', $response['body']);
+            $this->assertStringNotContainsString('HTTP feed sentinel', $response['body'], $diagnostic);
         }
     }
 }
