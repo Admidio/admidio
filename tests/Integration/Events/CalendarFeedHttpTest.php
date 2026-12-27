@@ -209,7 +209,10 @@ class CalendarFeedHttpTest extends TestCase
         array $expectedHeaders
     ): void {
         $response = $this->request($query, $requestHeaders);
-        $diagnostic = $response['serverError'] !== '' ? "\nServer output:\n" . $response['serverError'] : '';
+        $diagnostic = "\nResponse body:\n" . $response['body'];
+        if ($response['serverError'] !== '') {
+            $diagnostic .= "\nServer output:\n" . $response['serverError'];
+        }
 
         $this->assertSame($expectedStatus, $response['status'], $diagnostic);
         $this->assertStringContainsString($expectedBody, $response['body'], $diagnostic);

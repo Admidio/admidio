@@ -158,47 +158,53 @@ namespace Admidio\Events\Repository {
 
 namespace {
     $root = getenv('ADMIDIO_CALENDAR_FEED_HTTP_TEST_ROOT');
-    require $root . '/vendor/autoload.php';
-    require $root . '/tests/constants.php';
-    require $root . '/system/bootstrap/function.php';
+    try {
+        require $root . '/vendor/autoload.php';
+        require $root . '/tests/constants.php';
+        require $root . '/system/bootstrap/function.php';
 
-    if (($_GET['_test_https'] ?? '') === 'on') {
-        $_SERVER['HTTPS'] = 'on';
-    }
-    if (($_GET['_test_scheme'] ?? '') === 'https') {
-        $_SERVER['REQUEST_SCHEME'] = 'https';
-    }
-    if (($_GET['_test_port'] ?? '') === '443') {
-        $_SERVER['SERVER_PORT'] = '443';
-    }
-
-    $gDb = new \Admidio\Infrastructure\Database();
-    $gDebug = false;
-    $gTimezone = 'UTC';
-    $gLogger = new \Psr\Log\NullLogger();
-    $gL10n = new \Admidio\Infrastructure\Language('en');
-    $gProfileFields = new \Admidio\ProfileFields\ValueObjects\ProfileFields($gDb, 1);
-    $gCurrentOrganization = new \Admidio\Organizations\Entity\Organization($gDb);
-    $gCurrentOrgId = 1;
-    $gCurrentUserId = 0;
-    $gCurrentUserUUID = '';
-    $gCurrentUser = null;
-    $gValidLogin = false;
-    $gSettingsManager = $gCurrentOrganization->getSettingsManager();
-    $gHtmlPurifierFilter = new class {
-        public function purify($text): string
-        {
-            return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8');
+        if (($_GET['_test_https'] ?? '') === 'on') {
+            $_SERVER['HTTPS'] = 'on';
         }
-    };
-    $gMessage = new class {
-        public function show(string $text): void
-        {
-            echo $text;
+        if (($_GET['_test_scheme'] ?? '') === 'https') {
+            $_SERVER['REQUEST_SCHEME'] = 'https';
+        }
+        if (($_GET['_test_port'] ?? '') === '443') {
+            $_SERVER['SERVER_PORT'] = '443';
         }
 
-        public function showInModalWindow(): void
-        {
-        }
-    };
+        $gDb = new \Admidio\Infrastructure\Database();
+        $gDebug = false;
+        $gTimezone = 'UTC';
+        $gLogger = new \Psr\Log\NullLogger();
+        $gL10n = new \Admidio\Infrastructure\Language('en');
+        $gProfileFields = new \Admidio\ProfileFields\ValueObjects\ProfileFields($gDb, 1);
+        $gCurrentOrganization = new \Admidio\Organizations\Entity\Organization($gDb);
+        $gCurrentOrgId = 1;
+        $gCurrentUserId = 0;
+        $gCurrentUserUUID = '';
+        $gCurrentUser = null;
+        $gValidLogin = false;
+        $gSettingsManager = $gCurrentOrganization->getSettingsManager();
+        $gHtmlPurifierFilter = new class {
+            public function purify($text): string
+            {
+                return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8');
+            }
+        };
+        $gMessage = new class {
+            public function show(string $text): void
+            {
+                echo $text;
+            }
+
+            public function showInModalWindow(): void
+            {
+            }
+        };
+    } catch (\Throwable $bootstrapError) {
+        fwrite(STDERR, 'Calendar feed HTTP fixture bootstrap failed: ' . $bootstrapError . PHP_EOL);
+        http_response_code(500);
+        exit('fixture bootstrap failed');
+    }
 }
