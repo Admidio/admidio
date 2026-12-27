@@ -1,6 +1,7 @@
 <?php
 namespace Admidio\Preferences\Service;
 
+use Admidio\Documents\Service\DocumentsService;
 use Admidio\Infrastructure\Utils\StringUtils;
 use Admidio\Inventory\Entity\Reservation;
 use Admidio\Inventory\ValueObjects\ItemsData;
@@ -24,6 +25,9 @@ final class PreferenceDefinitions
 {
     private const DEFAULT_DOMAIN_COPYRIGHT = 'domain_copyright';
     private const DEFAULT_ADMIDIO_URL = 'admidio_url';
+
+    /** Validates an optional UUID of a readable Documents & Files folder in the current organization. */
+    public const VALIDATOR_DOCUMENT_FOLDER = 'document_folder';
 
     private const VALIDATOR_EVENTS_VIEW = 'events_view';
     private const VALIDATOR_EMAIL = 'email';
@@ -52,6 +56,7 @@ final class PreferenceDefinitions
 
     /** @var array<int,string> */
     private const VALIDATORS = array(
+        self::VALIDATOR_DOCUMENT_FOLDER,
         self::VALIDATOR_EVENTS_VIEW,
         self::VALIDATOR_EMAIL,
         self::VALIDATOR_URL_OPTIONAL,
@@ -835,14 +840,14 @@ final class PreferenceDefinitions
     }
 
     /**
-     * @param array<string,string> $proposedValues Values normalized in the same batch.
-     */
-    /**
+     * Apply the semantic validator registered for a preference.
+     * @param string $name The name of the preference being validated.
+     * @param string $value The normalized value submitted for the preference.
      * @param callable|string $validator One of the VALIDATOR_* constants, or a callable that
      *                                   receives the name, the normalized value and the complete
      *                                   proposed target state, returns the value it accepts and
      *                                   throws InvalidArgumentException for the ones it does not.
-     * @param array<string,string> $proposedValues
+     * @param array<string,string> $proposedValues The normalized preference values submitted together.
      */
     private static function runValidator(
         string $name,
@@ -858,6 +863,11 @@ final class PreferenceDefinitions
 
         switch ($validator) {
             case '':
+                return $value;
+            case self::VALIDATOR_DOCUMENT_FOLDER:
+                if ($value !== '' && (new DocumentsService($gDb))->findViewableFolder($value) === null) {
+                    throw new InvalidArgumentException($gL10n->get('SYS_FOLDER_NO_RIGHTS'));
+                }
                 return $value;
             case self::VALIDATOR_EVENTS_VIEW:
                 $roomsEnabled = array_key_exists('events_rooms_enabled', $proposedValues)

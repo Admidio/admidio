@@ -11,6 +11,7 @@ use Admidio\Infrastructure\Utils\SecurityUtils;
 use Admidio\Infrastructure\Utils\StringUtils;
 use Admidio\Roles\Entity\RolesRights;
 use DateTime;
+use Ramsey\Uuid\Uuid;
 use RuntimeException;
 
 /**
@@ -388,6 +389,82 @@ class DocumentsService
         }
 
         return $nodes;
+    }
+
+    /**
+     * Return the current organization's Documents & Files tree, including only folders the user can open.
+     * @return list<array{uuid: string, name: string, children: array}> A tree rooted at the organization's documents folder.
+     * @throws Exception If the folders or their access rights cannot be read.
+     */
+    public function findViewableFolderTree(): array
+    {
+        global $gCurrentOrgId, $gSettingsManager, $gValidLogin;
+
+        $enabled = $gSettingsManager->getInt('documents_files_module_enabled');
+        if ($enabled === 0 || ($enabled === 2 && !$gValidLogin)) {
+            return array();
+        }
+
+        $statement = $this->db->queryPrepared(
+            'SELECT fol_id, fol_uuid, fol_name, fol_path, fol_fol_id_parent, fol_public, fol_locked
+               FROM ' . TBL_FOLDERS . '
+              WHERE fol_org_id = ? AND fol_type = ?
+           ORDER BY fol_name, fol_id',
+            array($gCurrentOrgId, 'DOCUMENTS')
+        );
+        $children = array();
+        while ($row = $statement->fetch()) {
+            $children[(int)$row['fol_fol_id_parent']][] = $row;
+        }
+
+        return $this->buildViewableFolderTree($children, 0);
+    }
+
+    /**
+     * Find an existing documents folder by UUID for the current organization and user.
+     * @param string $uuid The UUID of the Documents & Files folder to check.
+     * @return Folder|null The folder when the current user can read it and the folder exists on disk.
+     * @throws Exception If database access fails.
+     */
+    public function findViewableFolder(string $uuid): ?Folder
+    {
+        global $gCurrentOrgId, $gSettingsManager, $gValidLogin;
+
+        $enabled = $gSettingsManager->getInt('documents_files_module_enabled');
+        if ($enabled === 0 || ($enabled === 2 && !$gValidLogin) || !Uuid::isValid($uuid)) {
+            return null;
+        }
+
+        $folder = new Folder($this->db);
+        if (!$folder->readDataByColumns(array('fol_uuid' => $uuid, 'fol_org_id' => $gCurrentOrgId, 'fol_type' => 'DOCUMENTS'))
+            || !$folder->canViewFolder() || !is_dir($folder->getFullFolderPath())) {
+            return null;
+        }
+
+        return $folder;
+    }
+
+    /**
+     * Build one level of the tree and descend into accessible folders.
+     * @param array<int,list<array<string,mixed>>> $children Folder records grouped by parent ID.
+     * @param int $parentId The parent of the folders at this level, or zero for the root.
+     * @return list<array{uuid: string, name: string, children: array}> The accessible children with their subtrees.
+     * @throws Exception If folder access rights cannot be read.
+     */
+    private function buildViewableFolderTree(array $children, int $parentId): array
+    {
+        $tree = array();
+        foreach ($children[$parentId] ?? array() as $row) {
+            $name = html_entity_decode($row['fol_name'], ENT_QUOTES, 'UTF-8');
+            if (is_dir(ADMIDIO_PATH . $row['fol_path'] . '/' . $name) && Folder::isViewable($this->db, $row)) {
+                $tree[] = array(
+                    'uuid' => $row['fol_uuid'],
+                    'name' => $name,
+                    'children' => $this->buildViewableFolderTree($children, (int)$row['fol_id'])
+                );
+            }
+        }
+        return $tree;
     }
 
     /**

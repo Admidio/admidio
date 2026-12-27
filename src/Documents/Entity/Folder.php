@@ -678,9 +678,10 @@ class Folder extends Entity
 
     /**
      * Check whether the current user can open this folder using its loaded settings and view roles.
+     * @return bool Whether the folder is visible to the current user.
      * @throws Exception
      */
-    private function canViewFolder(): bool
+    public function canViewFolder(): bool
     {
         return self::isViewable($this->db, array(
             'fol_id' => $this->getValue('fol_id'),
