@@ -24,6 +24,9 @@ use Admidio\Tests\Support\PermissionContext;
 use Admidio\Users\Entity\User;
 use DateTime;
 
+/**
+ * Integration tests for token based calendar feed creation, authentication and persistence.
+ */
 class CalendarFeedServiceTest extends DatabaseTestCase
 {
     use PermissionContext;
@@ -50,11 +53,19 @@ class CalendarFeedServiceTest extends DatabaseTestCase
         parent::tearDown();
     }
 
+    /**
+     * Create a fixture helper bound to the test database.
+     * @return AdmidioTestFixture Test fixture helper.
+     */
     protected function getFixture(): AdmidioTestFixture
     {
         return new AdmidioTestFixture($this->getDatabase());
     }
 
+    /**
+     * Return the technical ID of the first organization in the test database.
+     * @return int Organization ID.
+     */
     private function getDefaultOrgId(): int
     {
         return (int)$this->getDatabase()
@@ -77,7 +88,7 @@ class CalendarFeedServiceTest extends DatabaseTestCase
     /**
      * Run calendar feed authorization and capture its plain text response.
      * @param CalendarFeedAuthService $authService Service that should authenticate the request.
-     * @param string $orgShortName Optional organization short name from the request.
+     * @param string $orgShortName Organization short name passed to the authentication request.
      * @return array{0: array|null, 1: string} Result and response body.
      */
     private function authorizeCalendarFeed(CalendarFeedAuthService $authService, string $orgShortName): array
@@ -152,6 +163,10 @@ class CalendarFeedServiceTest extends DatabaseTestCase
     }
 
     /**
+     * Verify HTTPS detection ignores forged headers and port values.
+     *
+     * @param array<string,string> $serverVariables Server variables set for this request.
+     * @param bool $expected Whether the request should count as HTTPS.
      * @dataProvider requestSchemeCases
      * @testdox HTTPS trust depends only on server-populated HTTPS or REQUEST_SCHEME
      */

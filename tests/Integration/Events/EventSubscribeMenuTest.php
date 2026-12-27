@@ -185,6 +185,7 @@ class EventSubscribeMenuTest extends DatabaseTestCase
     /**
      * Verify a guest with a public event view receives a webcal subscription menu item.
      *
+     * @param bool $selectPublicCalendar Whether the public calendar is selected instead of the aggregate view.
      * @dataProvider publicViewCases
      * @testdox A public event view offers the webcal subscription link with the selected filters
      */
@@ -240,6 +241,8 @@ class EventSubscribeMenuTest extends DatabaseTestCase
     /**
      * Verify non-public views hide the subscribe link and offer token feeds instead.
      *
+     * @param int $moduleAccess Configured events module access mode.
+     * @param bool $hasPrivateCategory Whether the member sees a restricted private calendar.
      * @dataProvider tokenFeedCases
      * @testdox Non-public views hide the subscribe link and offer token based feeds to members
      */
@@ -286,6 +289,7 @@ class EventSubscribeMenuTest extends DatabaseTestCase
     /**
      * Verify disabled iCal export hides both the public subscription and token feed menu items.
      *
+     * @param bool $hasPrivateCategory Whether the member also sees a restricted private calendar.
      * @dataProvider disabledExportCases
      * @testdox Disabled iCal export hides both public subscription and token feeds
      */

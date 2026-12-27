@@ -5,12 +5,22 @@ namespace Admidio\Tests\Integration\Events;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
 
+/**
+ * Route level HTTP tests for the production calendar feed endpoint.
+ *
+ * The tests start the PHP built-in server with an isolated bootstrap that supplies
+ * predictable feed data while using the unchanged modules/events.php router.
+ */
 class CalendarFeedHttpTest extends TestCase
 {
     private static Process $server;
     private static string $directory;
     private static string $baseUrl;
 
+    /**
+     * Start a temporary PHP built-in server for the events router.
+     * @return void
+     */
     public static function setUpBeforeClass(): void
     {
         $socket = stream_socket_server('tcp://127.0.0.1:0', $errorCode, $errorMessage);
@@ -43,6 +53,10 @@ class CalendarFeedHttpTest extends TestCase
         }
     }
 
+    /**
+     * Stop the temporary HTTP server and remove its fixture directory.
+     * @return void
+     */
     public static function tearDownAfterClass(): void
     {
         if (isset(self::$server)) {
@@ -116,6 +130,10 @@ class CalendarFeedHttpTest extends TestCase
         );
     }
 
+    /**
+     * Return request scenarios and expected responses for the feed route.
+     * @return array<string,array{0: array<string,string>, 1: array<int,string>, 2: int, 3: string, 4: array<string,string>}>
+     */
     public static function feedRequests(): array
     {
         $credentials = 'Authorization: Basic ' . base64_encode('feeduser:valid-token');
@@ -198,6 +216,13 @@ class CalendarFeedHttpTest extends TestCase
     }
 
     /**
+     * Verify the feed route status, headers and plain text response for a request scenario.
+     *
+     * @param array<string,string> $query Query parameters sent to the router.
+     * @param array<int,string> $requestHeaders Additional HTTP request headers.
+     * @param int $expectedStatus Expected HTTP status code.
+     * @param string $expectedBody Text expected in the response body.
+     * @param array<string,string> $expectedHeaders Expected response headers.
      * @dataProvider feedRequests
      * @testdox The feed route returns the expected status, headers and plain text body
      */

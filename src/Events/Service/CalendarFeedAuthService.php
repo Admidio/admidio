@@ -93,7 +93,7 @@ class CalendarFeedAuthService
      * This is the same context the normal login establishes, so the event
      * repository applies the regular visibility rules of that user.
      *
-     * @param array{feed: \Admidio\Events\Entity\CalendarFeed, user: \Admidio\Users\Entity\User, organization: Organization} $authentication
+     * @param array{feed: \Admidio\Events\Entity\CalendarFeed, user: \Admidio\Users\Entity\User, organization: Organization} $authentication Authenticated feed, owning user and organization for this request.
      * @throws Exception
      */
     public function establishContext(array $authentication): void

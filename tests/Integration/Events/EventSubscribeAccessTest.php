@@ -135,6 +135,9 @@ class EventSubscribeAccessTest extends DatabaseTestCase
     /**
      * Verify the subscription is only offered for a publicly accessible events module.
      *
+     * @param int $moduleAccess Configured events module access mode.
+     * @param bool $loggedIn Whether the visitor is a signed-in member.
+     * @param bool $expected Expected public subscription decision.
      * @dataProvider moduleAccessCases
      * @testdox Public subscription requires events module access for guests
      */
@@ -177,6 +180,10 @@ class EventSubscribeAccessTest extends DatabaseTestCase
     /**
      * Verify a selected calendar must be visible and must not have category view restrictions.
      *
+     * @param string $selection Calendar key to select ("public" or "private").
+     * @param bool $loggedIn Whether the visitor is a signed-in member.
+     * @param bool $memberHasPrivateRole Whether the member may view the private calendar.
+     * @param bool $expected Expected public subscription decision.
      * @dataProvider selectedCategoryCases
      * @testdox A selected calendar is only public without category view restrictions
      */
@@ -231,6 +238,10 @@ class EventSubscribeAccessTest extends DatabaseTestCase
     /**
      * Verify the aggregate subscription only considers event calendars visible to the visitor.
      *
+     * @param bool $hasPrivateCategory Whether the organization has a restricted event calendar.
+     * @param bool $loggedIn Whether the visitor is a signed-in member.
+     * @param bool $memberHasPrivateRole Whether the member may view the private calendar.
+     * @param bool $expected Expected public subscription decision.
      * @dataProvider aggregateViewCases
      * @testdox The aggregate view only counts calendars visible to the current visitor
      */
