@@ -9,7 +9,7 @@
   <string name="PLG_CALENDAR_PREFERENCES_ROLES_SQL">Allowed roles for birhdays</string>
   <string name="PLG_CALENDAR_PREFERENCES_ROLES_SQL_DESC">Here you can select the roles which users must have whose birthdays should be shown. (default: all roles)</string>
   <string name="PLG_CALENDAR_PREFERENCES_ROLES_VIEW_PLUGIN">Allowed roles for content</string>
-  <string name="PLG_CALENDAR_PREFERENCES_ROLES_VIEW_PLUGIN_DESC">Here you can select the roles that are allowed to see the content of this plugin. If a user is not part of any selected role only the number of events and birthdays are shown. (default: all roles)</string>
+  <string name="PLG_CALENDAR_PREFERENCES_BIRTHDAY_VIEWER_ROLES_DESC">Only signed-in members of the selected roles can see birthdays they are permitted to view. (Default: all active roles)</string>
   <string name="PLG_CALENDAR_PREFERENCES_SHOW_BIRTHDAYS">Show birthdays</string>
   <string name="PLG_CALENDAR_PREFERENCES_SHOW_BIRTHDAYS_DESC">If this setting is enabled, the birthdays of members will be displayed in the calendar. (default: true)</string>
   <string name="PLG_CALENDAR_PREFERENCES_SHOW_BIRTHDAYS_TO_GUESTS">Show birthdays for visitors</string>

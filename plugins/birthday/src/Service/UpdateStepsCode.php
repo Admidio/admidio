@@ -33,10 +33,8 @@ final class UpdateStepsCode
     public static function updateStep10RetrievePreviousSettings()
     {
         LegacyConfig::import('birthday', array(
-            'plg_show_names_extern'          => array('birthday_show_names_extern', 'boolval'),
             'plg_show_names'                 => array('birthday_show_names', 'intval'),
             'plg_show_age'                   => array('birthday_show_age', 'boolval'),
-            'plg_show_alter_anrede'          => array('birthday_show_age_salutation', 'intval'),
             'plg_show_hinweis_keiner'        => array('birthday_show_notice_none', 'boolval'),
             'plg_show_zeitraum'              => array('birthday_show_past', 'intval'),
             'plg_show_future'                => array('birthday_show_future', 'intval'),

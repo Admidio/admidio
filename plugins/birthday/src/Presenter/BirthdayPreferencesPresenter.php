@@ -65,16 +65,9 @@ final class BirthdayPreferencesPresenter
             Language::translateIfTranslationStrId($settings['birthday_plugin_enabled']['label']),
             array(
                 '0' => $gL10n->get('SYS_DISABLED'),
-                '1' => $gL10n->get('SYS_ENABLED'),
-                '2' => $gL10n->get('ORG_ONLY_FOR_REGISTERED_USER')
+                '1' => $gL10n->get('SYS_ENABLED')
             ),
-            array('defaultValue' => $values['birthday_plugin_enabled'], 'showContextDependentFirstEntry' => false, 'helpTextId' => $settings['birthday_plugin_enabled']['description'])
-        );
-        $form->addCheckbox(
-            'birthday_show_names_extern',
-            Language::translateIfTranslationStrId($settings['birthday_show_names_extern']['label']),
-            $values['birthday_show_names_extern'],
-            array('helpTextId' => $settings['birthday_show_names_extern']['description'])
+            array('defaultValue' => $values['birthday_plugin_enabled'] === '0' ? '0' : '1', 'showContextDependentFirstEntry' => false, 'helpTextId' => $settings['birthday_plugin_enabled']['description'])
         );
         $form->addSelectBox(
             'birthday_show_names',
@@ -92,12 +85,6 @@ final class BirthdayPreferencesPresenter
             Language::translateIfTranslationStrId($settings['birthday_show_age']['label']),
             $values['birthday_show_age'],
             array('helpTextId' => $settings['birthday_show_age']['description'])
-        );
-        $form->addInput(
-            'birthday_show_age_salutation',
-            Language::translateIfTranslationStrId($settings['birthday_show_age_salutation']['label']),
-            $values['birthday_show_age_salutation'],
-            array('type' => 'number', 'minNumber' => -1, 'step' => 1, 'helpTextId' => $settings['birthday_show_age_salutation']['description'])
         );
         $form->addCheckbox(
             'birthday_show_notice_none',
@@ -127,11 +114,10 @@ final class BirthdayPreferencesPresenter
             'birthday_show_email_extern',
             Language::translateIfTranslationStrId($settings['birthday_show_email_extern']['label']),
             array(
-                '0' => $gL10n->get('SYS_NAME') . ' (' . $gL10n->get('SYS_VISITORS') . ')',
-                '1' => $gL10n->get('SYS_NAME') . ' + ' . $gL10n->get('SYS_EMAIL'),
-                '2' => $gL10n->get('SYS_NAME') . ' (' . $gL10n->get('SYS_VISITORS') . ' + ' . $gL10n->get('SYS_USERS') . ')'
+                '0' => $gL10n->get('SYS_YES'),
+                '2' => $gL10n->get('SYS_NO')
             ),
-            array('defaultValue' => $values['birthday_show_email_extern'], 'showContextDependentFirstEntry' => false, 'helpTextId' => $settings['birthday_show_email_extern']['description'])
+            array('defaultValue' => (int)$values['birthday_show_email_extern'] < 2 ? '0' : '2', 'showContextDependentFirstEntry' => false, 'helpTextId' => $settings['birthday_show_email_extern']['description'])
         );
 
         $roles = Birthday::getAvailableRoles();
