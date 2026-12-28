@@ -12,11 +12,6 @@
  ***********************************************************************************************
  */
 
-// What should visitors of the page see?
-// 0 - (Default) Visitors will only see the number of persons who have birthday today, nothing more.
-// 1 - Visitors will see all names (not the age) of birthday persons today, in the future and in the past
-$plg_show_names_extern = 0;
-
 // How should the name of the birthday child be displayed?
 // 1 - (Default) First name Last name  (John Doe)
 // 2 - Last name, First name (Doe, John)
@@ -49,16 +44,14 @@ $plg_show_future = 2;
 // How many birthdays should bei displayed as a maximum?
 $plg_show_display_limit = 200;
 
-// Should the e-mail address be linked to visitors?
-// Registered users always have a link to the mail module
-// 0 - (Default) Only the name of visitors without e-mail will be shown
-// 1 - Name with e-mail will be shown for visitors
-// 2 - Only the name without e-mail will be shown for visitors and registered users
+// Show a link to the mail module if the viewer can see the member's e-mail field and it is filled in.
+// 0 - (Default) Show the link when permitted
+// 2 - Hide the link
 $plg_show_email_extern = 0;
 
 // You can list role ids (comma separated) whose members are allowed to view the content
-// of this plugin. If the users doesn't have the right only the number of birthdays are shown.
-// Example: $plg_roles_view_plugin_sql = array(2, 4, 10);
+// of this plugin. With an empty list, any logged-in user can see birthdays permitted by profile visibility.
+// Example: $plg_birthday_roles_view_plugin = array(2, 4, 10);
 $plg_birthday_roles_view_plugin = array();
 
 // Here you can define which roles users must have whose birthdays should be shown. Within the

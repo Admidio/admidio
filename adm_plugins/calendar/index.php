@@ -3,6 +3,7 @@
 use Admidio\Infrastructure\Database;
 use Admidio\Infrastructure\Plugins\Overview;
 use Admidio\Infrastructure\Utils\SecurityUtils;
+use Admidio\Users\Entity\User;
 
 /**
  ***********************************************************************************************
@@ -33,18 +34,12 @@ try {
     // Initialize and check the parameters
     $getDateId = admFuncVariableIsValid($_GET, 'date_id', 'string');
 
-    // global variable to show names of the members who have birthday
-    $plgCalendarShowNames = false;
-
     // set default values if there is no value has been stored in the config.php
     if (!isset($plg_ter_aktiv)) {
         $plg_ter_aktiv = 1;
     }
     if (!isset($plg_geb_aktiv)) {
         $plg_geb_aktiv = 1;
-    }
-    if (!isset($plg_geb_login)) {
-        $plg_geb_login = 1;
     }
     if (!isset($plg_geb_icon)) {
         $plg_geb_icon = 1;
@@ -59,23 +54,10 @@ try {
         $plg_kal_cat_show = 1;
     }
 
-    // check if only members of configured roles could view birthday
-    if ($gValidLogin) {
-        if (isset($plg_calendar_roles_view_plugin) && count($plg_calendar_roles_view_plugin) > 0) {
-            // current user must be member of at least one listed role
-            if (count(array_intersect($plg_calendar_roles_view_plugin, $gCurrentUser->getRoleMemberships())) > 0) {
-                $plgCalendarShowNames = true;
-            }
-        } else {
-            // every member could view birthdays
-            $plgCalendarShowNames = true;
-        }
-    } else {
-        if ($plg_geb_login === 0) {
-            // every visitor is allowed to view birthdays
-            $plgCalendarShowNames = true;
-        }
-    }
+    $showBirthdays = $plg_geb_aktiv && $gValidLogin && (
+        empty($plg_calendar_roles_view_plugin)
+        || count(array_intersect($plg_calendar_roles_view_plugin, $gCurrentUser->getRoleMemberships())) > 0
+    );
 
     // check if role conditions where set
     if (empty($plg_rolle_sql)) {
@@ -199,7 +181,7 @@ try {
     }
 
     // query of all birthdays
-    if ($plg_geb_aktiv) {
+    if ($showBirthdays) {
         if (DB_ENGINE === Database::PDO_ENGINE_PGSQL) {
             $sqlYearOfBirthday = ' EXTRACT(YEAR FROM TO_TIMESTAMP(birthday.usd_value, \'YYYY-MM-DD\')) ';
             $sqlMonthOfBirthday = ' EXTRACT(MONTH FROM TO_TIMESTAMP(birthday.usd_value, \'YYYY-MM-DD\')) ';
@@ -263,6 +245,13 @@ try {
         $birthdayStatement = $gDb->queryPrepared($sql, $queryParams);
 
         while ($row = $birthdayStatement->fetch()) {
+            $member = new User($gDb, $gProfileFields);
+            if (!$member->readDataById((int)$row['usr_id'])
+                || !$gCurrentUser->hasRightViewProfile($member)
+                || !$gCurrentUser->allowedViewProfileField($member, 'BIRTHDAY')) {
+                continue;
+            }
+
             $birthdayDate = new DateTime($row['birthday']);
 
             switch ($plg_geb_displayNames) {
@@ -352,25 +341,23 @@ try {
         }
 
         // add users birthdays to the calendar
-        if ($plg_geb_aktiv) {
-            if (array_key_exists($currentDay, $birthdaysMonthDayArray) && $plgCalendarShowNames) {
-                foreach ($birthdaysMonthDayArray[$currentDay] as $birthdayArray) {
-                    $hasBirthdays = true;
+        if (array_key_exists($currentDay, $birthdaysMonthDayArray)) {
+            foreach ($birthdaysMonthDayArray[$currentDay] as $birthdayArray) {
+                $hasBirthdays = true;
 
-                    if ($htmlContent !== '') {
-                        $htmlContent .= '<br />';
-                        $textContent .= ', ';
-                    }
-
-                    if ($plg_geb_icon) {
-                        $icon = '<i class="admidio-icon-chain bi bi-cake2-fill"></i>';
-                    } else {
-                        $icon = '';
-                    }
-
-                    $htmlContent .= $icon . $birthdayArray['name'] . ' (' . $birthdayArray['age'] . ')';
-                    $textContent .= $birthdayArray['name'] . ' (' . $birthdayArray['age'] . ')';
+                if ($htmlContent !== '') {
+                    $htmlContent .= '<br />';
+                    $textContent .= ', ';
                 }
+
+                if ($plg_geb_icon) {
+                    $icon = '<i class="admidio-icon-chain bi bi-cake2-fill"></i>';
+                } else {
+                    $icon = '';
+                }
+
+                $htmlContent .= $icon . $birthdayArray['name'] . ' (' . $birthdayArray['age'] . ')';
+                $textContent .= $birthdayArray['name'] . ' (' . $birthdayArray['age'] . ')';
             }
         }
 

@@ -24,11 +24,6 @@ $plg_ter_aktiv = 1;
 // 1 - Show birthdays (default)
 $plg_geb_aktiv = 1;
 
-// Show birthdays only for registered members that have a valid login.
-// 0 - Show birthdays to guests
-// 1 - Don't show birthdays to guests only to members (recommended)
-$plg_geb_login = 1;
-
 // Show birthdays with an icon in the month view.
 // 0 - Don't show birthday icon
 // 1 - Show birthday icon (default)
@@ -54,8 +49,8 @@ $plg_kal_cat = array('all');
 $plg_kal_cat_show = 0;
 
 // You can list role ids (comma separated) whose members are allowed to view the content
-// of this plugin. If the users doesn't have the right only the number of birthdays are shown.
-// Example: $plg_roles_view_plugin_sql = array(2, 4, 10);
+// of the birthday section. With an empty list, any logged-in user can see birthdays permitted by profile visibility.
+// Example: $plg_calendar_roles_view_plugin = array(2, 4, 10);
 $plg_calendar_roles_view_plugin = array();
 
 // Here you can define which roles users must have whose birthdays should be shown. Within the
