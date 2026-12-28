@@ -849,12 +849,12 @@ class Role extends Entity
             $this->db->startTransaction();
             $this->setMembership($userId, DATE_NOW, '9999-12-31', $leader);
 
-            // find the parent roles and assign user to parent roles
+            // Propagate membership while preserving each parent role's leadership assignments.
             $dependencies = RoleDependency::getParentRoles($this->db, $this->getValue('rol_id'));
 
             foreach ($dependencies as $tmpRole) {
                 $parentRole = new Role($this->db, $tmpRole);
-                $parentRole->startMembership($userId, $leader);
+                $parentRole->startMembership($userId);
             }
             $this->db->endTransaction();
         } else {
