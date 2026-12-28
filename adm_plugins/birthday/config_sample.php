@@ -24,12 +24,6 @@ $plg_show_names = 1;
 // 1 - Show the age
 $plg_show_age = 0;
 
-// From which age of the birthday children the first name will be replaced
-// by the salutation for visitors?
-// 18 - (Default)
-// If you don't want to use this function set the value to 99
-$plg_show_alter_anrede = 18;
-
 // Should the reference to the fact that there are no birthday children be omitted?
 // 0 - (Default) The reference will be shown
 // 1 - The reference will not be shown
