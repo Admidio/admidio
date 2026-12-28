@@ -27,12 +27,6 @@
             "type": "integer",
             "default": 2
         },
-        "birthday_show_names_extern": {
-            "type": "boolean",
-            "default": false,
-            "label": "PLG_BIRTHDAY_PREFERENCES_SHOW_NAMES_EXTERN",
-            "description": "PLG_BIRTHDAY_PREFERENCES_SHOW_NAMES_EXTERN_DESC"
-        },
         "birthday_show_names": {
             "type": "enum",
             "default": "0",
@@ -45,12 +39,6 @@
             "default": false,
             "label": "PLG_BIRTHDAY_PREFERENCES_SHOW_AGE",
             "description": "PLG_BIRTHDAY_PREFERENCES_SHOW_AGE_DESC"
-        },
-        "birthday_show_age_salutation": {
-            "type": "integer",
-            "default": 18,
-            "label": "PLG_BIRTHDAY_PREFERENCES_SHOW_AGE_SALUTATION",
-            "description": "PLG_BIRTHDAY_PREFERENCES_SHOW_AGE_SALUTATION_DESC"
         },
         "birthday_show_notice_none": {
             "type": "boolean",
@@ -80,14 +68,14 @@
             "type": "enum",
             "default": "0",
             "values": ["0", "1", "2"],
-            "label": "PLG_BIRTHDAY_PREFERENCES_SHOW_EMAIL_EXTERN",
-            "description": "PLG_BIRTHDAY_PREFERENCES_SHOW_EMAIL_EXTERN_DESC"
+            "label": "PLG_BIRTHDAY_PREFERENCES_SHOW_MESSAGE_LINK",
+            "description": "PLG_BIRTHDAY_PREFERENCES_SHOW_MESSAGE_LINK_DESC"
         },
         "birthday_roles_view_plugin": {
             "type": "array",
             "default": ["All"],
             "label": "PLG_BIRTHDAY_PREFERENCES_ROLES_VIEW_PLUGIN",
-            "description": "PLG_BIRTHDAY_PREFERENCES_ROLES_VIEW_PLUGIN_DESC"
+            "description": "PLG_BIRTHDAY_PREFERENCES_BIRTHDAY_VIEWER_ROLES_DESC"
         },
         "birthday_roles_sql": {
             "type": "array",

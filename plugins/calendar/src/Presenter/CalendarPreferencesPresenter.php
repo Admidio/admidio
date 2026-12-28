@@ -79,12 +79,6 @@ final class CalendarPreferencesPresenter
             array('helpTextId' => $settings['calendar_show_birthdays']['description'])
         );
         $formCalendar->addCheckbox(
-            'calendar_show_birthdays_to_guests',
-            Language::translateIfTranslationStrId($settings['calendar_show_birthdays_to_guests']['label']),
-            $values['calendar_show_birthdays_to_guests'],
-            array('helpTextId' => $settings['calendar_show_birthdays_to_guests']['description'])
-        );
-        $formCalendar->addCheckbox(
             'calendar_show_birthday_icon',
             Language::translateIfTranslationStrId($settings['calendar_show_birthday_icon']['label']),
             $values['calendar_show_birthday_icon'],

@@ -6,7 +6,6 @@
     {include 'sys-template-parts/form.select.tpl' data=$elements['calendar_plugin_enabled']}
     {include 'sys-template-parts/form.checkbox.tpl' data=$elements['calendar_show_events']}
     {include 'sys-template-parts/form.checkbox.tpl' data=$elements['calendar_show_birthdays']}
-    {include 'sys-template-parts/form.checkbox.tpl' data=$elements['calendar_show_birthdays_to_guests']}
     {include 'sys-template-parts/form.checkbox.tpl' data=$elements['calendar_show_birthday_icon']}
     {include 'sys-template-parts/form.select.tpl' data=$elements['calendar_show_birthday_names']}
     {include 'sys-template-parts/form.select.tpl' data=$elements['calendar_show_categories']}

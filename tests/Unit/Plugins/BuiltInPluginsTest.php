@@ -47,10 +47,8 @@ final class BuiltInPluginsTest extends PluginTestCase
                 array(
                     'birthday_plugin_enabled',
                     'birthday_overview_sequence',
-                    'birthday_show_names_extern',
                     'birthday_show_names',
                     'birthday_show_age',
-                    'birthday_show_age_salutation',
                     'birthday_show_notice_none',
                     'birthday_show_past',
                     'birthday_show_future',
@@ -69,7 +67,6 @@ final class BuiltInPluginsTest extends PluginTestCase
                     'calendar_overview_sequence',
                     'calendar_show_events',
                     'calendar_show_birthdays',
-                    'calendar_show_birthdays_to_guests',
                     'calendar_show_birthday_icon',
                     'calendar_show_birthday_names',
                     'calendar_show_categories',

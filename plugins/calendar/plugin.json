@@ -40,12 +40,6 @@
             "label": "PLG_CALENDAR_PREFERENCES_SHOW_BIRTHDAYS",
             "description": "PLG_CALENDAR_PREFERENCES_SHOW_BIRTHDAYS_DESC"
         },
-        "calendar_show_birthdays_to_guests": {
-            "type": "boolean",
-            "default": false,
-            "label": "PLG_CALENDAR_PREFERENCES_SHOW_BIRTHDAYS_TO_GUESTS",
-            "description": "PLG_CALENDAR_PREFERENCES_SHOW_BIRTHDAYS_TO_GUESTS_DESC"
-        },
         "calendar_show_birthday_icon": {
             "type": "boolean",
             "default": true,
@@ -75,7 +69,7 @@
             "type": "array",
             "default": ["All"],
             "label": "PLG_CALENDAR_PREFERENCES_ROLES_VIEW_PLUGIN",
-            "description": "PLG_CALENDAR_PREFERENCES_ROLES_VIEW_PLUGIN_DESC"
+            "description": "PLG_CALENDAR_PREFERENCES_BIRTHDAY_VIEWER_ROLES_DESC"
         },
         "calendar_roles_sql": {
             "type": "array",
