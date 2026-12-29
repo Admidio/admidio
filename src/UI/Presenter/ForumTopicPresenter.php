@@ -78,6 +78,10 @@ class ForumTopicPresenter extends PagePresenter
 
         $baseUrl = SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/forum.php', array('mode' => 'topic', 'topic_uuid' => $this->topicUUID));
 
+        if (!$this->topic->isVisible()) {
+            throw new Exception('SYS_NO_RIGHTS');
+        }
+
         // update views counter
         $this->topic->setValue('fot_views', $this->topic->getValue('fot_views') + 1);
         $this->topic->save();

@@ -3,6 +3,7 @@
 namespace Admidio\Announcements\Service;
 
 use Admidio\Announcements\Entity\Announcement;
+use Admidio\Categories\Entity\Category;
 use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\Database;
 use Admidio\Infrastructure\RssFeed;
@@ -231,7 +232,7 @@ class AnnouncementsService
     }
 
     /**
-     * Save data from the category form into the database.
+     * Save an announcement after checking access to the record and destination category.
      * @param string $announcementUUID UUID of the announcement that should be saved.
      * @throws Exception
      */
@@ -240,16 +241,19 @@ class AnnouncementsService
         global $gCurrentSession;
 
         $announcement = new Announcement($this->db);
-        $announcement->readDataByUuid($announcementUUID);
-
-        // check if the user has the right to edit this announcement
-        if (!$announcement->isEditable()) {
+        if ($announcementUUID !== '' && (!$announcement->readDataByUuid($announcementUUID) || !$announcement->isEditable())) {
             throw new Exception('SYS_NO_RIGHTS');
         }
 
         // check form field input and sanitized it from malicious content
         $announcementEditForm = $gCurrentSession->getFormObject($_POST['adm_csrf_token']);
         $formValues = $announcementEditForm->validate($_POST);
+
+        if ($announcement->isNewRecord() || array_key_exists('ann_cat_id', $formValues)) {
+            $category = new Category($this->db);
+            $category->readDataForAssignment($formValues['ann_cat_id'] ?? null, 'ANN');
+            $formValues['ann_cat_id'] = (int)$category->getValue('cat_id');
+        }
 
         // write form values in announcement object
         foreach ($formValues as $key => $value) {

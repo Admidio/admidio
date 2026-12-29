@@ -26,7 +26,7 @@ class WeblinksPresenter extends PagePresenter
         $headline = $gL10n->get('SYS_WEBLINKS');
         $category = new Category($gDb);
         if ($categoryUUID !== '') {
-            $category->readDataByUuid($categoryUUID);
+            $category->readVisibleDataByUuid($categoryUUID, 'LNK');
             $headline .= ' - ' . $category->getValue('cat_name');
         }
         $this->setHeadline($headline);

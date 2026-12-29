@@ -372,6 +372,11 @@ class EventService
 
     /**
      * Export matching events as iCal and send the file to the browser.
+     * @param string $eventUUID UUID of a single event to export.
+     * @param string $categoryUUID UUID of the calendar to export when no single event is selected.
+     * @param string $dateFrom Start of the requested export period.
+     * @param string $dateTo End of the requested export period.
+     * @param bool $inline Whether to display the calendar file inline in the browser.
      * @throws Exception
      */
     public function exportICal(string $eventUUID = '', string $categoryUUID = '', string $dateFrom = '', string $dateTo = '', bool $inline = false): void
@@ -390,7 +395,9 @@ class EventService
         $events = new EventRepository($this->database);
         if ($eventUUID !== '') {
             $event = new Event($this->database);
-            $event->readDataByUuid($eventUUID);
+            if (!$event->readDataByUuid($eventUUID) || !$event->isVisible()) {
+                throw new Exception('SYS_NO_RIGHTS');
+            }
 
             $filename = FileSystemUtils::getSanitizedDownloadName($event->getValue('dat_headline', 'database'));
             $events->setEventUuid($eventUUID);
@@ -401,7 +408,7 @@ class EventService
             if ($categoryUUID !== '') {
                 $calendar = new Category($this->database);
                 $events->setCategoryUuid($categoryUUID);
-                $calendar->readDataByUuid($categoryUUID);
+                $calendar->readVisibleDataByUuid($categoryUUID, 'EVT');
                 $filename .= '-' . FileSystemUtils::getSanitizedDownloadName($calendar->getValue('cat_name'));
             }
         }

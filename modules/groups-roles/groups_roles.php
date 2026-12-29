@@ -82,7 +82,7 @@ try {
         $category = new Category($gDb);
 
         if (strlen($getCategoryUUID) > 1) {
-            $category->readDataByUuid($getCategoryUUID);
+            $category->readVisibleDataByUuid($getCategoryUUID, 'ROL');
             $headline .= ' - ' . $category->getValue('cat_name');
         }
 

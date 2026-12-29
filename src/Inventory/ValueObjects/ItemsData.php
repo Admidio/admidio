@@ -335,8 +335,10 @@ class ItemsData
         $categoryIds = array_values(array_unique(array_filter(array_map(static fn (array $item): int => (int) $item['item']['ini_cat_id'], $this->preloadedItems))));
         if (count($categoryIds) > 0) {
             $sql = 'SELECT cat_id, cat_uuid, cat_name FROM ' . TBL_CATEGORIES . '
-                    WHERE cat_id IN (' . implode(', ', array_fill(0, count($categoryIds), '?')) . ');';
-            $statement = $this->mDb->queryPrepared($sql, $categoryIds);
+                    WHERE cat_id IN (' . Database::getQmForValues($categoryIds) . ')
+                      AND cat_type = ?
+                      AND (cat_org_id = ? OR cat_org_id IS NULL);';
+            $statement = $this->mDb->queryPrepared($sql, array_merge($categoryIds, ['IVT', $this->organizationId]));
             while ($row = $statement->fetch()) {
                 $this->preloadedCategories[(int) $row['cat_id']] = $row;
             }
@@ -816,9 +818,11 @@ class ItemsData
                     break;
 
                 case 'CATEGORY':
+                    $htmlValue = '';
                     $category = new Category($this->mDb);
-                    $category->readDataByUuid($value);
-                    if ($category->getValue('cat_id') > 0) {
+                    if ($category->readDataByUuid($value)
+                        && $category->getValue('cat_type') === 'IVT'
+                        && in_array((int)$category->getValue('cat_org_id'), [0, $this->organizationId], true)) {
                         $htmlValue = $category->getValue('cat_name');
                     }
                     break;
@@ -896,15 +900,11 @@ class ItemsData
                     return $value;
                 }
                 $item = new Item($this->mDb, $this, $this->mItemId);
-                $catID = $item->getValue('ini_cat_id');
-                if ($catID > 0) {
-                    $category = new Category($this->mDb);
-                    $category->readDataById($catID);
-                    if ($format === 'database') {
-                        $value = $category->getValue('cat_uuid');
-                    } else {
-                        $value = $category->getValue('cat_name');
-                    }
+                if ($item->getValue('cat_type') === 'IVT'
+                    && in_array((int)$item->getValue('cat_org_id'), [0, $this->organizationId], true)) {
+                    $value = $format === 'database'
+                        ? $item->getValue('cat_uuid')
+                        : Language::translateIfTranslationStrId($item->getValue('cat_name'));
                 }
             } elseif ($fieldNameIntern === 'STATUS') {
                 // special case for status
@@ -1281,7 +1281,7 @@ class ItemsData
         // generate a new ItemId
         if ($this->mItemCreated) {
             $category = new Category($this->mDb);
-            $category->readDataByUuid($catUUID);
+            $category->readDataForAssignment($catUUID, 'IVT', allowSharedInChild: true);
 
             // get the option id of the in use status
             $option = new SelectOptions($this->mDb, $this->getProperty('STATUS', 'inf_id'));
@@ -1481,6 +1481,14 @@ class ItemsData
 
         $this->assertReturnDateIsNotInFuture();
 
+        $categoryFieldId = (int)$this->getProperty('CATEGORY', 'inf_id');
+        $categoryId = null;
+        if (isset($this->mItemData[$categoryFieldId])) {
+            $category = new Category($this->mDb);
+            $category->readDataForAssignment($this->mItemData[$categoryFieldId]->getValue('ind_value'), 'IVT', allowSharedInChild: true);
+            $categoryId = (int)$category->getValue('cat_id');
+        }
+
         // Validate a submitted retirement before writing any of the other form fields.
         foreach ($this->mItemData as $value) {
             if ($value instanceof ItemData && (int) $value->getValue('ind_inf_id') === (int) $this->getProperty('STATUS', 'inf_id')) {
@@ -1522,14 +1530,10 @@ class ItemsData
                 $this->mItemChanged = true;
             }
 
-            // don't safe CATEGORY field to items data
-            if ($value instanceof ItemData && ($value->getValue('ind_inf_id') === 2 || $value->getValue('inf_name_intern') === 'CATEGORY')) { // 2 == CATEGORY field
-                $category = new Category($this->mDb);
-                $category->readDataByUuid($value->getValue('ind_value'));
-                $catID = $category->getValue('cat_id');
-
+            // The category is stored on the inventory item itself.
+            if ($value instanceof ItemData && (int)$value->getValue('ind_inf_id') === $categoryFieldId) {
                 $item = new Item($this->mDb, $this, $this->mItemId);
-                $item->setValue('ini_cat_id', $catID);
+                $item->setValue('ini_cat_id', $categoryId);
                 $item->save();
                 $value->delete();
             } elseif ($value instanceof ItemData && ($value->getValue('ind_inf_id') === 3 || $value->getValue('inf_name_intern') === 'STATUS')) { // 3 == STATUS field

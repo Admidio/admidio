@@ -74,7 +74,7 @@ class EventListPresenter extends PagePresenter
         $calendar = new Category($gDb);
 
         if ($getCatUuid !== '') {
-            $calendar->readDataByUuid($getCatUuid);
+            $calendar->readVisibleDataByUuid($getCatUuid, 'EVT');
         }
 
         $events = new EventRepository($gDb);

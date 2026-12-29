@@ -346,23 +346,12 @@ class Topic extends Entity
      */
     public function setValue(string $columnName, mixed $newValue, bool $checkValue = true): bool
     {
-        global $gCurrentUser;
-
         if (str_starts_with($columnName, 'fop_')) {
             return $this->firstPost->setValue($columnName, $newValue, $checkValue);
         } elseif ($columnName === 'fot_cat_id') {
-            if (is_int($newValue)) {
-                if (!in_array($newValue, $gCurrentUser->getAllEditableCategories('FOT'))) {
-                    throw new Exception('You are not allowed to create a post in this category.');
-                }
-            } else {
-                if (!in_array($newValue, $gCurrentUser->getAllEditableCategories('FOT', 'uuid'))) {
-                    throw new Exception('You are not allowed to create a post in this category.');
-                }
-                $category = new Category($this->db);
-                $category->readDataByUuid($newValue);
-                $newValue = $category->getValue('cat_id');
-            }
+            $category = new Category($this->db);
+            $category->readDataForAssignment($newValue, 'FOT');
+            $newValue = (int)$category->getValue('cat_id');
         }
 
         return parent::setValue($columnName, $newValue, $checkValue);

@@ -2,6 +2,7 @@
 
 namespace Admidio\Weblinks\Service;
 
+use Admidio\Categories\Entity\Category;
 use Admidio\Infrastructure\Database;
 use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\Utils\SecurityUtils;
@@ -68,13 +69,25 @@ class WeblinksService
         return $link;
     }
 
+    /**
+     * Save a weblink after checking access to the existing link and the submitted category.
+     * @param string $uuid UUID of the link to update, or an empty string to create a link.
+     * @throws Exception
+     */
     public function save(string $uuid): void
     {
         global $gCurrentSession;
 
         $link = $this->editableLink($uuid);
         $form = $gCurrentSession->getFormObject($_POST['adm_csrf_token']);
-        foreach ($form->validate($_POST) as $key => $value) {
+        $formValues = $form->validate($_POST);
+        if ($link->isNewRecord() || array_key_exists('lnk_cat_id', $formValues)) {
+            $category = new Category($this->db);
+            $category->readDataForAssignment($formValues['lnk_cat_id'] ?? null, 'LNK');
+            $formValues['lnk_cat_id'] = (int)$category->getValue('cat_id');
+        }
+
+        foreach ($formValues as $key => $value) {
             if (str_starts_with($key, 'lnk_')) {
                 $link->setValue($key, $value);
                 if ($key === 'lnk_cat_id') {
