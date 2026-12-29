@@ -2,12 +2,16 @@
 
 namespace Admidio\Tests\Integration\Services;
 
+use Admidio\Infrastructure\Entity\Entity;
 use Admidio\Infrastructure\Exception;
 use Admidio\ProfileFields\Entity\ProfileField;
 use Admidio\ProfileFields\Service\ProfileFieldService;
+use Admidio\Session\Entity\Session;
 use Admidio\Tests\Support\AdmidioTestFixture;
 use Admidio\Tests\Support\AdministratorTestCase;
 use Admidio\Tests\Support\PermissionContext;
+use Admidio\UI\Presenter\ProfileFieldsPresenter;
+use ReflectionProperty;
 
 /**
  * Regression coverage for profile field administration and persistence.
@@ -145,7 +149,7 @@ class ProfileFieldServicePathTest extends AdministratorTestCase
     }
 
     /**
-     * A child organization administrator may assign a profile field to a shared category.
+     * A child organization administrator can select and save a shared category in the profile field form.
      */
     public function testChildOrganizationCanAssignSharedProfileFieldCategory(): void
     {
@@ -153,16 +157,35 @@ class ProfileFieldServicePathTest extends AdministratorTestCase
         $fixture = new AdmidioTestFixture($db);
         $sharedCategory = $fixture->createAndSaveCategory('Shared profile fields', 'USF');
         $childId = $fixture->createAndSaveOrganization('Child organization', 'child', (int)$GLOBALS['gCurrentOrgId'])['org_id'];
+        $localCategory = $fixture->createAndSaveCategory('Child profile fields', 'USF', $childId);
+        $parentCategory = $fixture->createAndSaveCategory('Parent profile fields', 'USF', (int)$GLOBALS['gCurrentOrgId']);
         $fixture->seedDefaultPreferences($childId);
         $role = $fixture->createAndSaveRoleWithRights('Child administrators', $childId, array('rol_administrator' => 1));
         $user = $fixture->createAndSaveUser('child-admin', 'child-admin@example.local');
         $fixture->assignUserToRole($user['usr_id'], $role['rol_id']);
         $administrator = $this->loadUserInOrganization($user['usr_id'], $childId);
 
-        $this->withCurrentUser($administrator, $childId, true, function () use ($db, $sharedCategory, $administrator): void {
+        $this->withCurrentUser($administrator, $childId, true, function () use ($db, $sharedCategory, $localCategory, $parentCategory, $administrator): void {
             $this->assertTrue($GLOBALS['gCurrentOrganization']->isChildOrganization());
             $this->assertTrue($administrator->isAdministrator());
             $this->assertFalse($administrator->isAdministratorUsers());
+
+            $previousSession = $GLOBALS['gCurrentSession'];
+            $previousLogging = (new ReflectionProperty(Entity::class, 'loggingEnabled'))->getValue();
+            try {
+                $GLOBALS['gCurrentSession'] = new Session($db);
+                $presenter = new ProfileFieldsPresenter();
+                $presenter->createEditForm();
+                $elements = $presenter->getSmartyTemplate()->getTemplateVars('elements');
+                $options = array_column($elements['usf_cat_id']['values'], 'id');
+                $this->assertContains($sharedCategory['cat_uuid'], $options);
+                $this->assertContains($localCategory['cat_uuid'], $options);
+                $this->assertNotContains($parentCategory['cat_uuid'], $options);
+            } finally {
+                $GLOBALS['gCurrentSession'] = $previousSession;
+                Entity::setLoggingEnabled($previousLogging);
+            }
+
             (new ProfileFieldService($db))->saveData(array(
                 'usf_cat_id' => $sharedCategory['cat_uuid'],
                 'usf_name' => 'Shared child profile field',

@@ -910,7 +910,7 @@ class User extends Entity
             || ($categoryType === 'EVT' && $this->isAdministratorEvents())
             || ($categoryType === 'FOT' && $this->isAdministratorForum())
             || ($categoryType === 'LNK' && $this->isAdministratorWeblinks())
-            || ($categoryType === 'USF' && $this->isAdministratorUsers())
+            || ($categoryType === 'USF' && ($this->isAdministrator() || $this->isAdministratorUsers()))
             || ($categoryType === 'ROL' && $this->isAdministratorRoles())
             || ($categoryType === 'IVT' && $this->isAdministratorInventory())
         ) {

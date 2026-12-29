@@ -1735,6 +1735,7 @@ class FormPresenter
      *.                                - **arrayKeyIsNotValue** : If set to **true** than the entry of the values-array will be used as
      *                                   option value and not the key of the array
      *                                 - **showSystemCategory** : Show user defined and system categories
+     *                                 - **allowSharedInChild** : Include global categories in an edit form in a child organization.
      *                                 - **helpTextId** : A unique text id from the translation xml files that should be shown
      *                                   e.g. SYS_DATA_CATEGORY_GLOBAL. The text will be shown under the form control.
      *                                   If you need an additional parameter for the text you can add an array. The first entry
@@ -1758,7 +1759,8 @@ class FormPresenter
             'arrayKeyIsNotValue' => false,
             'showContextDependentFirstEntry' => true,
             'multiselect' => false,
-            'showSystemCategory' => true
+            'showSystemCategory' => true,
+            'allowSharedInChild' => false
         ), $options));
 
         if ($selectBoxModus === self::SELECT_BOX_MODUS_EDIT && $gCurrentOrganization->countAllRecords() > 1) {
@@ -1817,8 +1819,9 @@ class FormPresenter
             $sqlConditions .= ' AND cat_system = false ';
         }
 
-        // within edit dialogs child organizations are not allowed to assign categories of all organizations
-        if ($selectBoxModus === self::SELECT_BOX_MODUS_EDIT && $gCurrentOrganization->isChildOrganization()) {
+        if ($selectBoxModus === self::SELECT_BOX_MODUS_EDIT
+            && !$optionsAll['allowSharedInChild']
+            && $gCurrentOrganization->isChildOrganization()) {
             $sqlConditions .= ' AND cat_org_id = ? -- $gCurrentOrgId ';
         } else {
             $sqlConditions .= ' AND (  cat_org_id = ? -- $gCurrentOrgId

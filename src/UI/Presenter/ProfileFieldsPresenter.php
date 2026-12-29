@@ -260,7 +260,11 @@ class ProfileFieldsPresenter extends PagePresenter
                 $gDb,
                 'USF',
                 FormPresenter::SELECT_BOX_MODUS_EDIT,
-                array('property' => FormPresenter::FIELD_REQUIRED, 'defaultValue' => $userField->getValue('cat_uuid'))
+                array(
+                    'property' => FormPresenter::FIELD_REQUIRED,
+                    'defaultValue' => $userField->getValue('cat_uuid'),
+                    'allowSharedInChild' => true
+                )
             );
         }
         $userFieldText = array(
