@@ -148,7 +148,7 @@ class ForumTopicPresenter extends PagePresenter
         );
         ChangelogService::displayHistoryButton($this, 'forum', 'forum_topics,forum_posts', $this->topicUUID !== '' && $gCurrentUser->isAdministratorForum(), ['uuid' => $this->topicUUID]);
 
-        if ($categoryService->count() > 1) {
+        if ($this->topicUUID === '' || $categoryService->count() > 1) {
             $form->addSelectBoxForCategories(
                 'fot_cat_id',
                 $gL10n->get('SYS_CATEGORY'),

@@ -13,8 +13,10 @@ use Admidio\Roles\Service\RolesService;
 use Admidio\Session\Entity\Session;
 use Admidio\Tests\Support\AdmidioTestFixture;
 use Admidio\Tests\Support\AdministratorTestCase;
+use Admidio\Tests\Support\PermissionContext;
 use Admidio\UI\Presenter\FormPresenter;
 use Admidio\UI\Presenter\ForumTopicPresenter;
+use Admidio\UI\Presenter\InventoryItemPresenter;
 use Admidio\Weblinks\Service\WeblinksService;
 use ReflectionProperty;
 
@@ -23,6 +25,8 @@ use ReflectionProperty;
  */
 class CategoryAssignmentTest extends AdministratorTestCase
 {
+    use PermissionContext;
+
     private ?Session $previousSession;
     private bool $previousLoggingEnabled;
 
@@ -121,6 +125,94 @@ class CategoryAssignmentTest extends AdministratorTestCase
             'event_to' => '2026-01-02',
             'event_to_time' => '09:00',
         ]);
+    }
+
+    /**
+     * The inventory create, edit and bulk edit forms offer the same global categories as the save path.
+     */
+    public function testChildInventoryFormsOfferSharedCategories(): void
+    {
+        global $gCurrentOrgId, $gCurrentUser;
+
+        $db = $this->getDatabase();
+        $fixture = new AdmidioTestFixture($db);
+        $parentId = $fixture->createAndSaveOrganization('Inventory parent', 'invparent')['org_id'];
+        $db->queryPrepared('UPDATE ' . TBL_ORGANIZATIONS . ' SET org_org_id_parent = NULL WHERE org_id = ?', [$parentId]);
+        $db->queryPrepared('UPDATE ' . TBL_ORGANIZATIONS . ' SET org_org_id_parent = ? WHERE org_id = ?', [$parentId, $gCurrentOrgId]);
+        $shared = $fixture->createAndSaveCategory('Shared inventory', 'IVT');
+        $local = $fixture->createAndSaveCategory('Local inventory', 'IVT', (int)$gCurrentOrgId);
+        $foreign = $fixture->createAndSaveCategory('Parent inventory', 'IVT', $parentId);
+
+        $this->withCurrentUser($gCurrentUser, (int)$gCurrentOrgId, true, function () use ($db, $shared, $local, $foreign): void {
+            $this->assertTrue($GLOBALS['gCurrentOrganization']->isChildOrganization());
+            (new ItemService($db))->saveData(['INF-CATEGORY' => $shared['cat_uuid'], 'INF-ITEMNAME' => 'Shared category item']);
+            (new ItemService($db))->saveData(['INF-CATEGORY' => $local['cat_uuid'], 'INF-ITEMNAME' => 'Local category item']);
+            $uuid = $db->queryPrepared(
+                'SELECT ini_uuid FROM ' . TBL_INVENTORY_ITEMS . ' WHERE ini_cat_id = ?',
+                [$shared['cat_id']]
+            )->fetchColumn();
+            $localUuid = $db->queryPrepared(
+                'SELECT ini_uuid FROM ' . TBL_INVENTORY_ITEMS . ' WHERE ini_cat_id = ?',
+                [$local['cat_id']]
+            )->fetchColumn();
+            $this->assertIsString($uuid);
+            $this->assertIsString($localUuid);
+
+            foreach ([[], [$uuid], [$uuid, $localUuid]] as $itemUUIDs) {
+                $presenter = new InventoryItemPresenter();
+                if (count($itemUUIDs) > 1) {
+                    $presenter->createEditItemsForm($itemUUIDs);
+                } else {
+                    $presenter->createEditForm($itemUUIDs[0] ?? '');
+                }
+
+                $elements = $presenter->getSmartyTemplate()->getTemplateVars('elements');
+                $category = $elements['INF-CATEGORY'];
+                $options = array_column($category['values'], 'id');
+                $this->assertContains($shared['cat_uuid'], $options);
+                $this->assertContains($local['cat_uuid'], $options);
+                $this->assertNotContains($foreign['cat_uuid'], $options);
+                $this->assertSame('', $category['alertWarning']);
+                if ($itemUUIDs !== []) {
+                    $this->assertSame($shared['cat_uuid'], $category['defaultValue']);
+                }
+            }
+        });
+    }
+
+    /**
+     * The bulk form does not offer visible categories to a keeper without category assignment rights.
+     */
+    public function testInventoryBulkFormDisablesCategoryWithoutAssignmentRights(): void
+    {
+        global $gCurrentOrgId;
+
+        $db = $this->getDatabase();
+        $fixture = new AdmidioTestFixture($db);
+        $category = $fixture->createAndSaveCategory('Keeper inventory', 'IVT', (int)$gCurrentOrgId);
+        $keeperId = $fixture->createAndSaveUser('category-keeper', 'keeper@example.local')['usr_id'];
+        $keeper = $this->loadUserInOrganization($keeperId, (int)$gCurrentOrgId);
+        (new ItemService($db))->saveData([
+            'INF-CATEGORY' => $category['cat_uuid'],
+            'INF-ITEMNAME' => 'Keeper item',
+            'INF-KEEPER' => (string)$keeperId,
+        ]);
+        $uuid = $db->queryPrepared(
+            'SELECT ini_uuid FROM ' . TBL_INVENTORY_ITEMS . ' WHERE ini_cat_id = ?',
+            [$category['cat_id']]
+        )->fetchColumn();
+        $this->assertIsString($uuid);
+        $this->withCurrentUser($keeper, (int)$gCurrentOrgId, true, function () use ($keeper, $category, $uuid): void {
+            $GLOBALS['gSettingsManager']->set('inventory_module_enabled', '1');
+            $GLOBALS['gSettingsManager']->set('inventory_allow_keeper_edit', '1');
+            $GLOBALS['gSettingsManager']->set('inventory_allowed_keeper_edit_fields', 'CATEGORY');
+            $this->assertContains($category['cat_id'], $keeper->getAllVisibleCategories('IVT'));
+            $this->assertSame([], $keeper->getAllEditableCategories('IVT'));
+            $presenter = new InventoryItemPresenter();
+            $presenter->createEditItemsForm([$uuid]);
+            $elements = $presenter->getSmartyTemplate()->getTemplateVars('elements');
+            $this->assertSame(FormPresenter::FIELD_DISABLED, $elements['INF-CATEGORY']['property']);
+        });
     }
 
     /**

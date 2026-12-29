@@ -1763,7 +1763,10 @@ class FormPresenter
             'allowSharedInChild' => false
         ), $options));
 
-        if ($selectBoxModus === self::SELECT_BOX_MODUS_EDIT && $gCurrentOrganization->countAllRecords() > 1) {
+        // Inventory items keep their own organization even when their category is shared.
+        if ($selectBoxModus === self::SELECT_BOX_MODUS_EDIT
+            && $categoryType !== 'IVT'
+            && $gCurrentOrganization->countAllRecords() > 1) {
             $optionsAll['alertWarning'] = $gL10n->get('SYS_ALL_ORGANIZATIONS_DESC', array(implode(', ', $gCurrentOrganization->getOrganizationsInRelationship(true, true, true))));
 
             $this->addJavascriptCode(
