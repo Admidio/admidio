@@ -66,6 +66,25 @@ class ProfileField extends Entity
     }
 
     /**
+     * Load an existing profile field for administration in the current organization.
+     * @param string $uuid UUID of the profile field to administer.
+     * @throws Exception If the field does not exist or belongs to another organization.
+     */
+    public function readDataForAdministration(string $uuid): void
+    {
+        global $gCurrentOrgId;
+
+        if (!$this->readDataByUuid($uuid)) {
+            throw new Exception('SYS_INVALID_PAGE_VIEW');
+        }
+
+        $categoryOrgId = (int)$this->getValue('cat_org_id');
+        if ($categoryOrgId !== 0 && $categoryOrgId !== (int)$gCurrentOrgId) {
+            throw new Exception('SYS_NO_RIGHTS');
+        }
+    }
+
+    /**
      * Additional to the parent method visible roles array and flag will be initialized.
      * @throws Exception
      */

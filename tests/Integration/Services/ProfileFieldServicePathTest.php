@@ -2,11 +2,14 @@
 
 namespace Admidio\Tests\Integration\Services;
 
+use Admidio\Infrastructure\Exception;
+use Admidio\ProfileFields\Entity\ProfileField;
 use Admidio\ProfileFields\Service\ProfileFieldService;
+use Admidio\Tests\Support\AdmidioTestFixture;
 use Admidio\Tests\Support\AdministratorTestCase;
 
 /**
- * Regression coverage for ProfileFieldService::saveData().
+ * Regression coverage for profile field administration and persistence.
  */
 class ProfileFieldServicePathTest extends AdministratorTestCase
 {
@@ -90,6 +93,55 @@ class ProfileFieldServicePathTest extends AdministratorTestCase
     }
 
     /**
+     * Rejects a field from another organization when loading it for administration.
+     */
+    public function testForeignProfileFieldCannotBeLoadedForAdministration(): void
+    {
+        $db = $this->getDatabase();
+        $fixture = new AdmidioTestFixture($db);
+        $foreignOrg = $fixture->createAndSaveOrganization('Other organization', 'other');
+        $category = $fixture->createAndSaveCategory('Foreign profile fields', 'USF', $foreignOrg['org_id']);
+
+        $field = new ProfileField($db);
+        $field->setValue('usf_cat_id', $category['cat_id']);
+        $field->setValue('usf_type', 'TEXT');
+        $field->setValue('usf_name', 'Foreign profile field');
+        $field->save();
+
+        $this->expectException(Exception::class);
+        $this->expectExceptionMessage($GLOBALS['gL10n']->get('SYS_NO_RIGHTS'));
+        new ProfileFieldService($db, $field->getValue('usf_uuid'));
+    }
+
+    /**
+     * Allows moving a shared field to a local category and rejects a foreign destination.
+     */
+    public function testProfileFieldDestinationMustBeAccessible(): void
+    {
+        $db = $this->getDatabase();
+        $fixture = new AdmidioTestFixture($db);
+        $sharedCategory = $fixture->createAndSaveCategory('Shared profile fields', 'USF');
+        $localCategory = $fixture->createAndSaveCategory('Local profile fields', 'USF', (int)$GLOBALS['gCurrentOrgId']);
+        $foreignOrg = $fixture->createAndSaveOrganization('Other organization', 'other');
+        $foreignCategory = $fixture->createAndSaveCategory('Foreign profile fields', 'USF', $foreignOrg['org_id']);
+
+        $field = new ProfileField($db);
+        $field->setValue('usf_cat_id', $sharedCategory['cat_id']);
+        $field->setValue('usf_type', 'TEXT');
+        $field->setValue('usf_name', 'Shared profile field');
+        $field->save();
+        $uuid = $field->getValue('usf_uuid');
+
+        (new ProfileFieldService($db, $uuid))->saveData(array('usf_cat_id' => $localCategory['cat_uuid']));
+        $field->readDataForAdministration($uuid);
+        $this->assertSame($localCategory['cat_id'], (int)$field->getValue('usf_cat_id'));
+
+        $this->expectException(Exception::class);
+        $this->expectExceptionMessage($GLOBALS['gL10n']->get('SYS_NO_RIGHTS'));
+        (new ProfileFieldService($db, $uuid))->saveData(array('usf_cat_id' => $foreignCategory['cat_uuid']));
+    }
+
+    /**
      * @testdox ProfileFieldService rejects duplicate field names in one category
      */
     public function testDuplicateProfileFieldNameIsRejectedByService(): void
@@ -118,7 +170,7 @@ class ProfileFieldServicePathTest extends AdministratorTestCase
 
         (new ProfileFieldService($db))->saveData($values);
 
-        $this->expectException(\Admidio\Infrastructure\Exception::class);
+        $this->expectException(Exception::class);
         (new ProfileFieldService($db))->saveData($values);
     }
 }

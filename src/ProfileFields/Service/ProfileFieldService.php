@@ -1,6 +1,7 @@
 <?php
 namespace Admidio\ProfileFields\Service;
 
+use Admidio\Categories\Entity\Category;
 use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\Database;
 use Admidio\ProfileFields\Entity\ProfileField;
@@ -22,8 +23,9 @@ class ProfileFieldService
     protected string $UUID;
 
     /**
+     * Initialize a new profile field or load an existing one for administration.
      * @param Database $database Object of the class Database. This should be the default global object **$gDb**.
-     * @param string $profileFieldUUID UUID if the profile field that should be managed within this class
+     * @param string $profileFieldUUID UUID of the existing profile field to administer, or an empty string for a new field.
      * @throws Exception
      */
     public function __construct(Database $database, string $profileFieldUUID = '')
@@ -33,7 +35,7 @@ class ProfileFieldService
         $this->UUID = $profileFieldUUID;
 
         if ($profileFieldUUID !== '') {
-            $this->profileFieldRessource->readDataByUuid($profileFieldUUID);
+            $this->profileFieldRessource->readDataForAdministration($profileFieldUUID);
         }
     }
 
@@ -69,13 +71,35 @@ class ProfileFieldService
     }
 
     /**
-     * Save already validated profile field data after checking the configured default value against its regular expression.
+     * Save validated profile field data after checking category access and the default value.
      *
      * @param array $formValues Validated profile field values.
      * @throws Exception
      */
     public function saveData(array $formValues): void
     {
+        global $gCurrentOrgId;
+
+        $categoryId = (int)$this->profileFieldRessource->getValue('usf_cat_id');
+        if (array_key_exists('usf_cat_id', $formValues)) {
+            $category = new Category($this->db);
+            $categoryReference = $formValues['usf_cat_id'];
+            $categoryFound = is_int($categoryReference)
+                ? $category->readDataById($categoryReference)
+                : (is_string($categoryReference) && $category->readDataByUuid($categoryReference));
+
+            if (!$categoryFound || $category->getValue('cat_type') !== 'USF') {
+                throw new Exception('SYS_INVALID_PAGE_VIEW');
+            }
+
+            $categoryOrgId = (int)$category->getValue('cat_org_id');
+            if ($categoryOrgId !== 0 && $categoryOrgId !== (int)$gCurrentOrgId) {
+                throw new Exception('SYS_NO_RIGHTS');
+            }
+
+            $categoryId = (int)$category->getValue('cat_id');
+        }
+
         // lastname and firstname must always be mandatory fields and visible in registration dialog
         if ($this->profileFieldRessource->getValue('usf_name_intern') === 'LAST_NAME'
             || $this->profileFieldRessource->getValue('usf_name_intern') === 'FIRST_NAME') {
@@ -94,9 +118,9 @@ class ProfileFieldService
             $sql = 'SELECT COUNT(*) AS count
                   FROM ' . TBL_USER_FIELDS . '
                  WHERE usf_name   = ? -- $formValues[\'usf_name\']
-                   AND usf_cat_id = ? -- $formValues[\'usf_cat_id\']
+                   AND usf_cat_id = ? -- $categoryId
                    AND usf_uuid  <> ? -- $this->UUID';
-            $pdoStatement = $this->db->queryPrepared($sql, array($formValues['usf_name'], (int)$formValues['usf_cat_id'], $this->UUID));
+            $pdoStatement = $this->db->queryPrepared($sql, array($formValues['usf_name'], $categoryId, $this->UUID));
 
             if ($pdoStatement->fetchColumn() > 0) {
                 throw new Exception('ORG_FIELD_EXIST');
