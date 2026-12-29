@@ -7,12 +7,15 @@ use Admidio\ProfileFields\Entity\ProfileField;
 use Admidio\ProfileFields\Service\ProfileFieldService;
 use Admidio\Tests\Support\AdmidioTestFixture;
 use Admidio\Tests\Support\AdministratorTestCase;
+use Admidio\Tests\Support\PermissionContext;
 
 /**
  * Regression coverage for profile field administration and persistence.
  */
 class ProfileFieldServicePathTest extends AdministratorTestCase
 {
+    use PermissionContext;
+
     /**
      * @testdox Profile fields created and updated through ProfileFieldService are really persisted
      */
@@ -139,6 +142,39 @@ class ProfileFieldServicePathTest extends AdministratorTestCase
         $this->expectException(Exception::class);
         $this->expectExceptionMessage($GLOBALS['gL10n']->get('SYS_NO_RIGHTS'));
         (new ProfileFieldService($db, $uuid))->saveData(array('usf_cat_id' => $foreignCategory['cat_uuid']));
+    }
+
+    /**
+     * A child organization administrator may assign a profile field to a shared category.
+     */
+    public function testChildOrganizationCanAssignSharedProfileFieldCategory(): void
+    {
+        $db = $this->getDatabase();
+        $fixture = new AdmidioTestFixture($db);
+        $sharedCategory = $fixture->createAndSaveCategory('Shared profile fields', 'USF');
+        $childId = $fixture->createAndSaveOrganization('Child organization', 'child', (int)$GLOBALS['gCurrentOrgId'])['org_id'];
+        $fixture->seedDefaultPreferences($childId);
+        $role = $fixture->createAndSaveRoleWithRights('Child administrators', $childId, array('rol_administrator' => 1));
+        $user = $fixture->createAndSaveUser('child-admin', 'child-admin@example.local');
+        $fixture->assignUserToRole($user['usr_id'], $role['rol_id']);
+        $administrator = $this->loadUserInOrganization($user['usr_id'], $childId);
+
+        $this->withCurrentUser($administrator, $childId, true, function () use ($db, $sharedCategory, $administrator): void {
+            $this->assertTrue($GLOBALS['gCurrentOrganization']->isChildOrganization());
+            $this->assertTrue($administrator->isAdministrator());
+            $this->assertFalse($administrator->isAdministratorUsers());
+            (new ProfileFieldService($db))->saveData(array(
+                'usf_cat_id' => $sharedCategory['cat_uuid'],
+                'usf_name' => 'Shared child profile field',
+                'usf_type' => 'TEXT',
+            ));
+
+            $categoryId = $db->queryPrepared(
+                'SELECT usf_cat_id FROM ' . TBL_USER_FIELDS . ' WHERE usf_name = ?',
+                array('Shared child profile field')
+            )->fetchColumn();
+            $this->assertSame($sharedCategory['cat_id'], (int)$categoryId);
+        });
     }
 
     /**

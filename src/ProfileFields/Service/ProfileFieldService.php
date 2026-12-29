@@ -78,25 +78,10 @@ class ProfileFieldService
      */
     public function saveData(array $formValues): void
     {
-        global $gCurrentOrgId;
-
         $categoryId = (int)$this->profileFieldRessource->getValue('usf_cat_id');
         if (array_key_exists('usf_cat_id', $formValues)) {
             $category = new Category($this->db);
-            $categoryReference = $formValues['usf_cat_id'];
-            $categoryFound = is_int($categoryReference)
-                ? $category->readDataById($categoryReference)
-                : (is_string($categoryReference) && $category->readDataByUuid($categoryReference));
-
-            if (!$categoryFound || $category->getValue('cat_type') !== 'USF') {
-                throw new Exception('SYS_INVALID_PAGE_VIEW');
-            }
-
-            $categoryOrgId = (int)$category->getValue('cat_org_id');
-            if ($categoryOrgId !== 0 && $categoryOrgId !== (int)$gCurrentOrgId) {
-                throw new Exception('SYS_NO_RIGHTS');
-            }
-
+            $category->readDataForAssignment($formValues['usf_cat_id'], 'USF', allowSharedInChild: true);
             $categoryId = (int)$category->getValue('cat_id');
         }
 

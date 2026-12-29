@@ -245,7 +245,9 @@ class Category extends Entity
             return false;
         }
 
-        return in_array((int)$this->getValue('cat_id'), $gCurrentUser->getAllEditableCategories($type), true);
+        // Organization administrators can configure profile fields independently of the user editing right.
+        return ($type === 'USF' && $gCurrentUser->isAdministrator())
+            || in_array((int)$this->getValue('cat_id'), $gCurrentUser->getAllEditableCategories($type), true);
     }
 
     /**
