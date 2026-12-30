@@ -227,25 +227,17 @@ class Category extends Entity
     /**
      * Check whether the current user may assign this category to a record.
      * @param string $type Category type expected by the record being saved.
-     * @param bool $allowSharedInChild Whether a child organization may assign a shared category to its own record.
+     * @param bool|null $allowSharedInChild Override the default policy for global categories in child organizations.
      * @return bool Whether the category matches the requested type, organization and assignment rights.
      * @throws Exception
      */
-    public function isAssignable(string $type, bool $allowSharedInChild = false): bool
+    public function isAssignable(string $type, ?bool $allowSharedInChild = null): bool
     {
-        global $gCurrentOrganization, $gCurrentOrgId, $gCurrentUser;
+        global $gCurrentUser;
 
-        if ($this->isNewRecord() || $this->getValue('cat_type') !== $type) {
-            return false;
-        }
-
-        $organizationId = (int)$this->getValue('cat_org_id');
-        if (($organizationId !== 0 && $organizationId !== (int)$gCurrentOrgId)
-            || ($organizationId === 0 && !$allowSharedInChild && $gCurrentOrganization->isChildOrganization())) {
-            return false;
-        }
-
-        return in_array((int)$this->getValue('cat_id'), $gCurrentUser->getAllEditableCategories($type), true);
+        return !$this->isNewRecord()
+            && $this->getValue('cat_type') === $type
+            && in_array((int)$this->getValue('cat_id'), $gCurrentUser->getAllAssignableCategories($type, $allowSharedInChild), true);
     }
 
     /**
@@ -446,10 +438,10 @@ class Category extends Entity
      * Load a category the current user may assign to a record.
      * @param mixed $reference Category ID or UUID from the save request.
      * @param string $type Category type expected by the record being saved.
-     * @param bool $allowSharedInChild Whether a child organization may assign a shared category to its own record.
+     * @param bool|null $allowSharedInChild Override the default policy for global categories in child organizations.
      * @throws Exception If the destination category is invalid or cannot be assigned.
      */
-    public function readDataForAssignment(mixed $reference, string $type, bool $allowSharedInChild = false): void
+    public function readDataForAssignment(mixed $reference, string $type, ?bool $allowSharedInChild = null): void
     {
         $found = is_int($reference)
             ? $this->readDataById($reference)

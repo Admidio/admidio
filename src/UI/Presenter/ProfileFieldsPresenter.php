@@ -262,8 +262,7 @@ class ProfileFieldsPresenter extends PagePresenter
                 FormPresenter::SELECT_BOX_MODUS_EDIT,
                 array(
                     'property' => FormPresenter::FIELD_REQUIRED,
-                    'defaultValue' => $userField->getValue('cat_uuid'),
-                    'allowSharedInChild' => true
+                    'defaultValue' => $userField->getValue('cat_uuid')
                 )
             );
         }

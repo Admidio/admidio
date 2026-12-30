@@ -122,8 +122,7 @@ class ForumTopicPresenter extends PagePresenter
         $categoryService = new CategoryService($gDb, 'FOT');
 
         if ($this->topicUUID === '') {
-            if (!$gCurrentUser->isAdministratorForum()
-                && count($gCurrentUser->getAllEditableCategories('FOT')) === 0) {
+            if ($gCurrentUser->getAllAssignableCategories('FOT') === array()) {
                 throw new Exception($gL10n->get('SYS_NO_RIGHTS'));
             }
         } else {

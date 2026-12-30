@@ -239,6 +239,53 @@ class CategoryAssignmentTest extends AdministratorTestCase
     }
 
     /**
+     * A child forum with only global categories cannot offer a category for a new topic.
+     */
+    public function testChildForumRequiresAnAssignableCategory(): void
+    {
+        global $gCurrentOrgId;
+
+        $db = $this->getDatabase();
+        $fixture = new AdmidioTestFixture($db);
+        $childId = $fixture->createAndSaveOrganization('Child forum organization', 'forumchild', (int)$gCurrentOrgId)['org_id'];
+        $fixture->seedDefaultPreferences($childId);
+        $shared = $fixture->createAndSaveCategory('Shared forum category', 'FOT');
+        $role = $fixture->createAndSaveRoleWithRights('Child forum administrators', $childId, ['rol_forum_admin' => 1]);
+        $user = $fixture->createAndSaveUser('child-forum-admin', 'forum-admin@example.local');
+        $fixture->assignUserToRole($user['usr_id'], $role['rol_id']);
+        $admin = $this->loadUserInOrganization($user['usr_id'], $childId);
+
+        $this->withCurrentUser($admin, $childId, true, function () use ($admin, $shared): void {
+            $this->assertContains($shared['cat_id'], $admin->getAllEditableCategories('FOT'));
+            $this->assertSame([], $admin->getAllAssignableCategories('FOT'));
+
+            $this->expectException(Exception::class);
+            $this->expectExceptionMessage($GLOBALS['gL10n']->get('SYS_NO_RIGHTS'));
+            (new ForumTopicPresenter())->createEditForm();
+        });
+    }
+
+    /**
+     * Reserve the event role category for the event workflow even for role administrators.
+     */
+    public function testEventRoleCategoryIsExcludedFromNormalRoleAssignment(): void
+    {
+        global $gCurrentUser;
+
+        $db = $this->getDatabase();
+        foreach ($gCurrentUser->getAllEditableCategories('ROL') as $id) {
+            $category = new Category($db, $id);
+            if ($category->getValue('cat_name_intern') === 'EVENTS') {
+                $this->assertNotContains($id, $gCurrentUser->getAllAssignableCategories('ROL'));
+                $this->assertFalse($category->isAssignable('ROL'));
+                return;
+            }
+        }
+
+        $this->fail('The installed event role category must exist and be editable.');
+    }
+
+    /**
      * Refuse a foreign forum topic before writing its view counter.
      */
     public function testForeignForumTopicDoesNotCountAsViewed(): void

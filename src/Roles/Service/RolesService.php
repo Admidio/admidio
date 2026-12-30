@@ -252,9 +252,6 @@ class RolesService
         } elseif ($this->roleRessource->isNewRecord() || array_key_exists('rol_cat_id', $formValues)) {
             $category = new Category($this->db);
             $category->readDataForAssignment($formValues['rol_cat_id'] ?? null, 'ROL');
-            if ($category->getValue('cat_name_intern') === 'EVENTS') {
-                throw new Exception('SYS_NO_RIGHTS');
-            }
             $categoryId = (int)$category->getValue('cat_id');
             $formValues['rol_cat_id'] = $categoryId;
         }

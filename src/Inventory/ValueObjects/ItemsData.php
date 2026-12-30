@@ -1281,7 +1281,7 @@ class ItemsData
         // generate a new ItemId
         if ($this->mItemCreated) {
             $category = new Category($this->mDb);
-            $category->readDataForAssignment($catUUID, 'IVT', allowSharedInChild: true);
+            $category->readDataForAssignment($catUUID, 'IVT');
 
             // get the option id of the in use status
             $option = new SelectOptions($this->mDb, $this->getProperty('STATUS', 'inf_id'));
@@ -1485,7 +1485,7 @@ class ItemsData
         $categoryId = null;
         if (isset($this->mItemData[$categoryFieldId])) {
             $category = new Category($this->mDb);
-            $category->readDataForAssignment($this->mItemData[$categoryFieldId]->getValue('ind_value'), 'IVT', allowSharedInChild: true);
+            $category->readDataForAssignment($this->mItemData[$categoryFieldId]->getValue('ind_value'), 'IVT');
             $categoryId = (int)$category->getValue('cat_id');
         }
 

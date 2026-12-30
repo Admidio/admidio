@@ -3,7 +3,6 @@
 namespace Admidio\Forum\Entity;
 
 use Admidio\Categories\Entity\Category;
-use Admidio\Categories\Service\CategoryService;
 use Admidio\Infrastructure\Database;
 use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\Entity\Entity;
@@ -308,13 +307,14 @@ class Topic extends Entity
      */
     public function save(bool $updateFingerPrint = true): bool
     {
+        global $gCurrentUser;
+
         if ($this->newRecord && empty($this->getValue('fot_cat_id'))) {
-            // if only one category is available, then set this category as default
-            $categoryServices = new CategoryService($this->db, 'FOT');
-            $categories = $categoryServices->getVisibleCategories();
-            if (count($categories) === 1) {
-                $this->setValue('fot_cat_id', $categories[0]['cat_id']);
+            $categoryIds = $gCurrentUser->getAllAssignableCategories('FOT');
+            if (count($categoryIds) !== 1) {
+                throw new Exception('SYS_NO_RIGHTS');
             }
+            $this->setValue('fot_cat_id', $categoryIds[0]);
         }
 
         $this->db->startTransaction();

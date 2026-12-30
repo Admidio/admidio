@@ -255,7 +255,7 @@ class InventoryItemPresenter extends PagePresenter
                             )
                         );
                     } elseif ($categoryService->count() > 0) {
-                        if (!empty($categoryService->getEditableCategories())) {
+                        if (!empty($gCurrentUser->getAllAssignableCategories('IVT'))) {
                             $form->addSelectBoxForCategories(
                                 'INF-' . $infNameIntern,
                                 $gL10n->get('SYS_CATEGORY'),
@@ -264,8 +264,7 @@ class InventoryItemPresenter extends PagePresenter
                                 FormPresenter::SELECT_BOX_MODUS_EDIT,
                                 array(
                                     'property' => FormPresenter::FIELD_REQUIRED,
-                                    'defaultValue' => $items->getValue($infNameIntern, 'database'),
-                                    'allowSharedInChild' => true
+                                    'defaultValue' => $items->getValue($infNameIntern, 'database')
                                 )
                             );
                         } else {
@@ -602,7 +601,7 @@ class InventoryItemPresenter extends PagePresenter
                         );
 
                     } elseif ($categoryService->count() > 0) {
-                        if (!empty($gCurrentUser->getAllEditableCategories('IVT'))) {
+                        if (!empty($gCurrentUser->getAllAssignableCategories('IVT'))) {
                             $form->addSelectBoxForCategories(
                                 'INF-' . $infNameIntern,
                                 $gL10n->get('SYS_CATEGORY'),
@@ -612,8 +611,7 @@ class InventoryItemPresenter extends PagePresenter
                                 array(
                                     'property' => FormPresenter::FIELD_REQUIRED,
                                     'defaultValue' => $items->getValue($infNameIntern, 'database'),
-                                    'toggleable' => true,
-                                    'allowSharedInChild' => true
+                                    'toggleable' => true
                                 )
                             );
                         } else {

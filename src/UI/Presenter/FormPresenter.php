@@ -1715,12 +1715,12 @@ class FormPresenter
 
     /**
      * Add a new selectbox with a label to the form. The selectbox get their data from table adm_categories.
-     * You must define the category type (roles, events, links ...). All categories of this type will be shown.
+     * You must define the category type (roles, events, links ...). The mode selects visible or assignable categories of this type.
      * @param string $id ID of the selectbox. This will also be the name of the selectbox.
      * @param string $label The label of the selectbox.
      * @param Database $database An Admidio database object that contains a valid connection to a database
      * @param string $categoryType Type of category ('EVT', 'LNK', 'ROL', 'USF') that should be shown.
-     *                                 The type 'ROL' will ot list event role categories. Therefore, you need to set
+     *                                 The type 'ROL' excludes event role categories. Therefore, you need to set
      *                                 the type 'ROL_EVENT'. It's not possible to show role categories together with
      *                                 event categories.
      * @param string $selectBoxModus The selectbox could be shown in 2 different modus.
@@ -1735,7 +1735,7 @@ class FormPresenter
      *.                                - **arrayKeyIsNotValue** : If set to **true** than the entry of the values-array will be used as
      *                                   option value and not the key of the array
      *                                 - **showSystemCategory** : Show user defined and system categories
-     *                                 - **allowSharedInChild** : Include global categories in an edit form in a child organization.
+     *                                 - **allowSharedInChild** : Override the default policy for global categories in child organizations.
      *                                 - **helpTextId** : A unique text id from the translation xml files that should be shown
      *                                   e.g. SYS_DATA_CATEGORY_GLOBAL. The text will be shown under the form control.
      *                                   If you need an additional parameter for the text you can add an array. The first entry
@@ -1760,7 +1760,7 @@ class FormPresenter
             'showContextDependentFirstEntry' => true,
             'multiselect' => false,
             'showSystemCategory' => true,
-            'allowSharedInChild' => false
+            'allowSharedInChild' => null
         ), $options));
 
         // Inventory items keep their own organization even when their category is shared.
@@ -1803,49 +1803,32 @@ class FormPresenter
                     $sqlTables = ' INNER JOIN ' . TBL_ROLES . ' ON cat_id = rol_cat_id';
                     break;
             }
+            // Keep the filter restricted to the active organization and its visible global categories.
+            $sqlConditions .= ' AND cat_type = ? AND (cat_org_id = ? OR cat_org_id IS NULL)';
+            $filterParams = array($categoryType === 'ROL_EVENT' ? 'ROL' : $categoryType, $GLOBALS['gCurrentOrgId']);
+            if ($categoryType === 'ROL') {
+                $sqlConditions .= ' AND cat_name_intern <> ?';
+                $filterParams[] = 'EVENTS';
+            } elseif ($categoryType === 'ROL_EVENT') {
+                $sqlConditions .= ' AND cat_name_intern = ?';
+                $filterParams[] = 'EVENTS';
+            }
         } else {
-            $catIdParams = array_merge(array(0), $gCurrentUser->getAllEditableCategories(($categoryType === 'ROL_EVENT' ? 'ROL' : $categoryType)));
-        }
-
-        switch ($categoryType) {
-            case 'ROL':
-                // don't show event categories
-                $sqlConditions .= ' AND cat_name_intern <> \'EVENTS\' ';
-                break;
-            case 'ROL_EVENT':
-                // only show event categories
-                $sqlConditions .= ' AND cat_name_intern = \'EVENTS\' ';
-                break;
+            $catIdParams = array_merge(array(0), $gCurrentUser->getAllAssignableCategories($categoryType, $optionsAll['allowSharedInChild']));
+            $filterParams = array();
         }
 
         if (!$optionsAll['showSystemCategory']) {
             $sqlConditions .= ' AND cat_system = false ';
         }
 
-        if ($selectBoxModus === self::SELECT_BOX_MODUS_EDIT
-            && !$optionsAll['allowSharedInChild']
-            && $gCurrentOrganization->isChildOrganization()) {
-            $sqlConditions .= ' AND cat_org_id = ? -- $gCurrentOrgId ';
-        } else {
-            $sqlConditions .= ' AND (  cat_org_id = ? -- $gCurrentOrgId
-                                    OR cat_org_id IS NULL ) ';
-        }
-
-        // the sql statement which returns all found categories
         $sql = 'SELECT DISTINCT cat_id, cat_org_id, cat_uuid, cat_name, cat_default, cat_sequence
                   FROM ' . TBL_CATEGORIES . '
                        ' . $sqlTables . '
                  WHERE cat_id IN (' . Database::getQmForValues($catIdParams) . ')
-                   AND cat_type = ? -- $categoryType
                        ' . $sqlConditions . '
               ORDER BY cat_sequence ASC';
-        $queryParams = array_merge(
-            $catIdParams,
-            array(
-                ($categoryType === 'ROL_EVENT' ? 'ROL' : $categoryType),
-                $GLOBALS['gCurrentOrgId']
-            )
-        );
+        $queryParams = array_merge($catIdParams, $filterParams);
         $pdoStatement = $database->queryPrepared($sql, $queryParams);
         $countCategories = $pdoStatement->rowCount();
 

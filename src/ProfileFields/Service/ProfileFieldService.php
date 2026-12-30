@@ -81,7 +81,7 @@ class ProfileFieldService
         $categoryId = (int)$this->profileFieldRessource->getValue('usf_cat_id');
         if (array_key_exists('usf_cat_id', $formValues)) {
             $category = new Category($this->db);
-            $category->readDataForAssignment($formValues['usf_cat_id'], 'USF', allowSharedInChild: true);
+            $category->readDataForAssignment($formValues['usf_cat_id'], 'USF');
             $categoryId = (int)$category->getValue('cat_id');
         }
 
