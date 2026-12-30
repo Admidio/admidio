@@ -1823,7 +1823,6 @@
   <string name="SYS_ROLE_MEMBERSHIP_IN_PERIOD">Members in period:</string>
   <string name="SYS_ROLE_MEMBERSHIP_OTHER_ORG">Role memberships of other organizations</string>
   <string name="SYS_ROLE_MEMBERSHIP_TO">to</string>
-  <string name="SYS_ROLE_NAME_EXISTS">A role with this name already exists in this category.</string>
   <string name="SYS_ROLE_NAME_EXISTS_IN_ORGANIZATION">A role with this name already exists in the organization.</string>
   <string name="SYS_ROLE_PAST">Past role</string>
   <string name="SYS_ROLE_RIGHTS">Role rights</string>

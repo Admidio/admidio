@@ -232,6 +232,34 @@ class ProfileFieldServicePathTest extends AdministratorTestCase
         $this->expectException(Exception::class);
         (new ProfileFieldService($db))->saveData($values);
     }
+
+    /**
+     * Compare field labels as plain text even when the form renders an escaped ampersand.
+     */
+    public function testDuplicateProfileFieldNameWithAmpersandIsRejected(): void
+    {
+        $db = $this->getDatabase();
+        $fixture = new AdmidioTestFixture($db);
+        $category = $fixture->createAndSaveCategory('Departments', 'USF', (int)$GLOBALS['gCurrentOrgId']);
+        $values = [
+            'usf_cat_id' => $category['cat_uuid'],
+            'usf_type' => 'TEXT',
+            'usf_name' => 'Research & Development',
+        ];
+        (new ProfileFieldService($db))->saveData($values);
+
+        try {
+            (new ProfileFieldService($db))->saveData($values);
+            $this->fail('A label containing an ampersand must still be unique within its category.');
+        } catch (Exception $exception) {
+            $this->assertSame('ORG_FIELD_EXIST', $exception->getTranslationId());
+        }
+        $this->assertSame(1, (int)$db->queryPrepared(
+            'SELECT COUNT(*) FROM ' . TBL_USER_FIELDS . ' WHERE usf_cat_id = ? AND usf_name = ?',
+            [$category['cat_id'], $values['usf_name']]
+        )->fetchColumn());
+    }
+
     /**
      * Allow the same label in different categories and reject a move that would make it a duplicate.
      */

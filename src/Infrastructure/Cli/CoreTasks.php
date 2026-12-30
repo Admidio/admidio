@@ -5145,11 +5145,11 @@ final class CoreTasks
     {
         global $gDb;
         $name = CliApplication::requireArgument($arguments, 0, 'name');
-        $category = self::resolveCategory(CliApplication::optionString($options, 'category'), 'ROL');
+        $categoryId = self::resolveGroupCategoryId(CliApplication::optionString($options, 'category'));
 
         $role = new Role($gDb);
         $role->setValue('rol_name', $name);
-        $role->setValue('rol_cat_id', (int)$category->getValue('cat_id'));
+        $role->setValue('rol_cat_id', $categoryId);
         self::applyRoleOptions($role, $options);
         $role->save();
 
@@ -5170,19 +5170,12 @@ final class CoreTasks
     public static function groupUpdate(array $arguments, array $options): int
     {
         $role = self::resolveGroup(CliApplication::requireArgument($arguments, 0, 'group'));
-        $name = array_key_exists('name', $options)
-            ? self::requireTextOption($options, 'name')
-            : (string)$role->getValue('rol_name');
-        $categoryId = (int)$role->getValue('rol_cat_id');
-        if (array_key_exists('category', $options)) {
-            $categoryId = (int)self::resolveCategory(CliApplication::optionString($options, 'category'), 'ROL')->getValue('cat_id');
-        }
 
         if (array_key_exists('name', $options)) {
-            $role->setValue('rol_name', $name);
+            $role->setValue('rol_name', self::requireTextOption($options, 'name'));
         }
         if (array_key_exists('category', $options)) {
-            $role->setValue('rol_cat_id', $categoryId);
+            $role->setValue('rol_cat_id', self::resolveGroupCategoryId(CliApplication::optionString($options, 'category')));
         }
         self::applyRoleOptions($role, $options);
 
@@ -10377,6 +10370,22 @@ final class CoreTasks
         }
 
         return new Role($gDb, $ids[0]);
+    }
+
+    /**
+     * Resolve a destination category that the acting user can assign to an ordinary group.
+     * @param string $reference Category ID, UUID or name supplied on the command line.
+     * @return int ID of the assignable group category.
+     * @throws Exception If the category cannot be assigned to an ordinary group.
+     */
+    private static function resolveGroupCategoryId(string $reference): int
+    {
+        $category = self::resolveCategory($reference, 'ROL');
+        if (!$category->isAssignable('ROL')) {
+            throw new Exception('SYS_NO_RIGHTS');
+        }
+
+        return (int)$category->getValue('cat_id');
     }
 
     private static function applyRoleOptions(Role $role, array $options): void

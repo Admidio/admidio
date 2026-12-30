@@ -516,7 +516,8 @@ class ProfileField extends Entity
             array($categoryId)
         )->closeCursor();
 
-        $name = StringUtils::strToUpper($this->getValue('usf_name'));
+        // Compare both labels as translated plain text, before HTML escaping for display.
+        $name = StringUtils::strToUpper(Language::translateIfTranslationStrId($this->getValue('usf_name', 'database')));
         $statement = $this->db->queryPrepared(
             'SELECT usf_name FROM ' . TBL_USER_FIELDS . ' WHERE usf_cat_id = ? AND usf_id <> ? FOR UPDATE',
             array($categoryId, (int)$this->getValue('usf_id'))

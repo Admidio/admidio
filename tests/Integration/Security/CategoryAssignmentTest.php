@@ -3,6 +3,7 @@
 namespace Admidio\Tests\Integration\Security;
 
 use Admidio\Announcements\Service\AnnouncementsService;
+use Admidio\Application\Navigation;
 use Admidio\Categories\Entity\Category;
 use Admidio\Events\Entity\Event;
 use Admidio\Events\Service\EventSaveService;
@@ -20,11 +21,16 @@ use Admidio\Session\Entity\Session;
 use Admidio\Tests\Support\AdmidioTestFixture;
 use Admidio\Tests\Support\AdministratorTestCase;
 use Admidio\Tests\Support\PermissionContext;
+use Admidio\UI\Presenter\AnnouncementsPresenter;
+use Admidio\UI\Presenter\EventFormPresenter;
+use Admidio\UI\Presenter\EventListPresenter;
 use Admidio\UI\Presenter\FormPresenter;
 use Admidio\UI\Presenter\ForumPresenter;
 use Admidio\UI\Presenter\ForumTopicPresenter;
 use Admidio\UI\Presenter\GroupsRolesPresenter;
 use Admidio\UI\Presenter\InventoryItemPresenter;
+use Admidio\UI\Presenter\PagePresenter;
+use Admidio\UI\Presenter\WeblinksPresenter;
 use Admidio\Weblinks\Service\WeblinksService;
 use ReflectionProperty;
 
@@ -275,6 +281,112 @@ class CategoryAssignmentTest extends AdministratorTestCase
     }
 
     /**
+     * Hide creation and refuse the direct form until the child has a local category.
+     * @param string $type Category type used by the module.
+     * @param string $right Role permission for administering the module.
+     * @param string $addItem Menu item for creating a record.
+     * @param string $manageItem Menu item for managing categories or calendars.
+     * @param string $field Required category control in the form.
+     * @dataProvider childCreationForms
+     */
+    public function testChildCreationRequiresAnAssignableCategory(
+        string $type,
+        string $right,
+        string $addItem,
+        string $manageItem,
+        string $field
+    ): void {
+        $fixture = new AdmidioTestFixture($this->getDatabase());
+        $childId = $fixture->createAndSaveOrganization('Child organization', 'child', (int)$GLOBALS['gCurrentOrgId'])['org_id'];
+        $fixture->seedDefaultPreferences($childId);
+        $shared = $fixture->createAndSaveCategory('Shared category', $type);
+        $role = $fixture->createAndSaveRoleWithRights('Module administrators', $childId, [$right => 1]);
+        $user = $fixture->createAndSaveUser('child-admin', 'child-admin@example.local');
+        $fixture->assignUserToRole($user['usr_id'], $role['rol_id']);
+        $admin = $this->loadUserInOrganization($user['usr_id'], $childId);
+
+        $previousNavigation = $GLOBALS['gNavigation'] ?? null;
+        $GLOBALS['gNavigation'] = new Navigation();
+        try {
+            $this->withCurrentUser($admin, $childId, true, function () use ($admin, $childId, $fixture, $shared, $type, $addItem, $manageItem, $field): void {
+                $this->assertContains($shared['cat_id'], $admin->getAllEditableCategories($type));
+                $this->assertSame([], $admin->getAllAssignableCategories($type));
+                $items = $this->getCreationMenuItems($type);
+                $this->assertArrayNotHasKey($addItem, $items);
+                $this->assertArrayHasKey($manageItem, $items);
+
+                try {
+                    $this->getCreationFormElements($type);
+                    $this->fail('The direct form requires an assignable category.');
+                } catch (Exception $exception) {
+                    $this->assertSame('SYS_NO_RIGHTS', $exception->getTranslationId());
+                }
+
+                $local = $fixture->createAndSaveCategory('Local category', $type, $childId);
+                $this->assertArrayHasKey($addItem, $this->getCreationMenuItems($type));
+                $control = $this->getCreationFormElements($type)[$field];
+                $this->assertSame([$local['cat_uuid']], array_column($control['values'], 'id'));
+                $this->assertSame($local['cat_uuid'], $control['defaultValue']);
+            });
+        } finally {
+            $GLOBALS['gNavigation'] = $previousNavigation;
+        }
+    }
+
+    /**
+     * Provide the module rights, menu items and controls for the three creation forms.
+     * @return array<string,array{string,string,string,string,string}>
+     */
+    public static function childCreationForms(): array
+    {
+        return [
+            'announcement' => ['ANN', 'rol_announcements', 'menu_item_announcement_add', 'menu_item_announcement_categories', 'ann_cat_id'],
+            'weblink' => ['LNK', 'rol_weblinks', 'menu_item_links_add', 'menu_item_links_maintain_categories', 'lnk_cat_id'],
+            'event' => ['EVT', 'rol_events', 'menu_item_event_add', 'menu_item_event_categories', 'cat_uuid'],
+        ];
+    }
+
+    /**
+     * Read the page actions produced by the module overview.
+     * @param string $type Category type identifying the module to open.
+     * @return array Menu items indexed by their action IDs.
+     */
+    private function getCreationMenuItems(string $type): array
+    {
+        $page = match ($type) {
+            'ANN' => new AnnouncementsPresenter(),
+            'LNK' => new WeblinksPresenter(),
+            'EVT' => new EventListPresenter(),
+        };
+        if ($page instanceof EventListPresenter) {
+            $page->createCards('actual', 0, '', '', 'all', '', '');
+        } else {
+            $page->createCards();
+        }
+        return (new ReflectionProperty(PagePresenter::class, 'menuNodePageFunctions'))->getValue($page)->getAllItems();
+    }
+
+    /**
+     * Open the module's new record form directly and return its controls.
+     * @param string $type Category type identifying the module to open.
+     * @return array Form controls indexed by field name.
+     */
+    private function getCreationFormElements(string $type): array
+    {
+        $page = match ($type) {
+            'ANN' => new AnnouncementsPresenter(),
+            'LNK' => new WeblinksPresenter(),
+            'EVT' => new EventFormPresenter(),
+        };
+        if ($page instanceof AnnouncementsPresenter) {
+            $page->createEditForm('', false);
+        } else {
+            $page->createEditForm('');
+        }
+        return $page->getSmartyTemplate()->getTemplateVars('elements');
+    }
+
+    /**
      * A child forum with only global categories cannot offer a category for a new topic.
      */
     public function testChildForumRequiresAnAssignableCategory(): void
@@ -364,6 +476,49 @@ class CategoryAssignmentTest extends AdministratorTestCase
         }
 
         $this->fail('The installed event role category must exist and be editable.');
+    }
+
+    /**
+     * Reject creating an ordinary group in the category reserved for event participation.
+     */
+    public function testCliGroupAddRejectsEventCategory(): void
+    {
+        $db = $this->getDatabase();
+        $categoryIds = $GLOBALS['gCurrentUser']->getAllAssignableCategories('ROL_EVENT');
+        $this->assertNotEmpty($categoryIds);
+        try {
+            CoreTasks::groupAdd(['Weekly meeting'], ['category' => (string)$categoryIds[0]]);
+            $this->fail('A group must not be created in the event role category.');
+        } catch (Exception $exception) {
+            $this->assertSame('SYS_NO_RIGHTS', $exception->getTranslationId());
+        }
+        $this->assertSame(0, (int)$db->queryPrepared(
+            'SELECT COUNT(*) FROM ' . TBL_ROLES . ' WHERE rol_cat_id = ? AND rol_name = ?',
+            [$categoryIds[0], 'Weekly meeting']
+        )->fetchColumn());
+    }
+
+    /**
+     * Reject moving an existing group to an event category without saving other changes.
+     */
+    public function testCliGroupUpdateRejectsEventCategory(): void
+    {
+        $db = $this->getDatabase();
+        $fixture = new AdmidioTestFixture($db);
+        $local = $fixture->createAndSaveCategory('Local groups', 'ROL', (int)$GLOBALS['gCurrentOrgId']);
+        $group = $fixture->createAndSaveRoleInCategory('Basketball', $local['cat_id']);
+        $categoryIds = $GLOBALS['gCurrentUser']->getAllAssignableCategories('ROL_EVENT');
+        $this->assertNotEmpty($categoryIds);
+        $eventCategory = new Category($db, $categoryIds[0]);
+        try {
+            CoreTasks::groupUpdate([$group['rol_uuid']], ['category' => $eventCategory->getValue('cat_uuid'), 'name' => 'Team']);
+            $this->fail('A group must not move to the event role category.');
+        } catch (Exception $exception) {
+            $this->assertSame('SYS_NO_RIGHTS', $exception->getTranslationId());
+        }
+        $saved = new Role($db, $group['rol_id']);
+        $this->assertSame($local['cat_id'], (int)$saved->getValue('rol_cat_id'));
+        $this->assertSame('Basketball', $saved->getValue('rol_name'));
     }
 
     /**

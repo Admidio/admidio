@@ -322,6 +322,9 @@ class EventFormPresenter extends PagePresenter
 
     /**
      * Create the form to create, edit or copy an event.
+     * @param string $getEventUuid UUID of the event to edit or copy, or an empty string for a new event.
+     * @param bool $getCopy Whether to use the selected event as a template for a new event.
+     * @param string $getRecurrenceScope Whether to edit one occurrence or the whole series.
      * @throws Exception
      */
     public function createEditForm(string $getEventUuid = '', bool $getCopy = false, string $getRecurrenceScope = 'this'): void
@@ -400,8 +403,7 @@ class EventFormPresenter extends PagePresenter
 
             $showRecurrenceFields = $recurrence === null || $getRecurrenceScope === 'series';
         } else {
-            // check if the user has the right to edit at least one category
-            if (count($gCurrentUser->getAllEditableCategories('EVT')) === 0) {
+            if ($gCurrentUser->getAllAssignableCategories('EVT') === array()) {
                 throw new Exception('SYS_NO_RIGHTS');
             }
 
