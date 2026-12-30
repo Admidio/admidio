@@ -1449,7 +1449,7 @@ class FormPresenter
             if ($optionsAll['property'] === self::FIELD_REQUIRED) {
                 // if there is only one entry and a required field than select this entry
                 if (count($values) === 1) {
-                    $optionsAll['defaultValue'] = array_key_first($values);
+                    $optionsAll['defaultValue'] = $valuesArray[0]['id'];
                 } else {
                     array_unshift($valuesArray, array('id' => '', 'value' => '- ' . $gL10n->get('SYS_PLEASE_CHOOSE') . ' -'));
                 }

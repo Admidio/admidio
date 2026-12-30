@@ -118,17 +118,12 @@ class ForumTopicPresenter extends PagePresenter
     {
         global $gDb, $gL10n, $gCurrentSession, $gCurrentUser;
 
-        // create menu object
-        $categoryService = new CategoryService($gDb, 'FOT');
-
-        if ($this->topicUUID === '') {
-            if ($gCurrentUser->getAllAssignableCategories('FOT') === array()) {
-                throw new Exception($gL10n->get('SYS_NO_RIGHTS'));
-            }
-        } else {
-            if (!$this->topic->isEditable()) {
-                throw new Exception($gL10n->get('SYS_NO_RIGHTS'));
-            }
+        $assignableCategoryCount = count($gCurrentUser->getAllAssignableCategories('FOT'));
+        if ($this->topicUUID === '' && $assignableCategoryCount === 0) {
+            throw new Exception('SYS_NO_FORUM_CATEGORY_AVAILABLE');
+        }
+        if ($this->topicUUID !== '' && !$this->topic->isEditable()) {
+            throw new Exception('SYS_NO_RIGHTS');
         }
 
         $this->setHtmlID('adm_forum_topic_edit');
@@ -147,7 +142,7 @@ class ForumTopicPresenter extends PagePresenter
         );
         ChangelogService::displayHistoryButton($this, 'forum', 'forum_topics,forum_posts', $this->topicUUID !== '' && $gCurrentUser->isAdministratorForum(), ['uuid' => $this->topicUUID]);
 
-        if ($this->topicUUID === '' || $categoryService->count() > 1) {
+        if ($this->topicUUID === '' || $assignableCategoryCount > 1) {
             $form->addSelectBoxForCategories(
                 'fot_cat_id',
                 $gL10n->get('SYS_CATEGORY'),

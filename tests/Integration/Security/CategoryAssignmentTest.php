@@ -7,6 +7,7 @@ use Admidio\Categories\Entity\Category;
 use Admidio\Events\Entity\Event;
 use Admidio\Events\Service\EventSaveService;
 use Admidio\Forum\Entity\Topic;
+use Admidio\Forum\Service\ForumService;
 use Admidio\Infrastructure\Cli\CoreTasks;
 use Admidio\Infrastructure\Entity\Entity;
 use Admidio\Infrastructure\Exception;
@@ -20,6 +21,7 @@ use Admidio\Tests\Support\AdmidioTestFixture;
 use Admidio\Tests\Support\AdministratorTestCase;
 use Admidio\Tests\Support\PermissionContext;
 use Admidio\UI\Presenter\FormPresenter;
+use Admidio\UI\Presenter\ForumPresenter;
 use Admidio\UI\Presenter\ForumTopicPresenter;
 use Admidio\UI\Presenter\GroupsRolesPresenter;
 use Admidio\UI\Presenter\InventoryItemPresenter;
@@ -289,13 +291,58 @@ class CategoryAssignmentTest extends AdministratorTestCase
         $fixture->assignUserToRole($user['usr_id'], $role['rol_id']);
         $admin = $this->loadUserInOrganization($user['usr_id'], $childId);
 
-        $this->withCurrentUser($admin, $childId, true, function () use ($admin, $shared): void {
+        $this->withCurrentUser($admin, $childId, true, function () use ($admin, $shared, $childId, $fixture, $db): void {
             $this->assertContains($shared['cat_id'], $admin->getAllEditableCategories('FOT'));
             $this->assertSame([], $admin->getAllAssignableCategories('FOT'));
 
-            $this->expectException(Exception::class);
-            $this->expectExceptionMessage($GLOBALS['gL10n']->get('SYS_NO_RIGHTS'));
-            (new ForumTopicPresenter())->createEditForm();
+            $forum = new ForumPresenter();
+            $forum->createCards();
+            $menuProperty = new ReflectionProperty(ForumPresenter::class, 'menuNodePageFunctions');
+            $items = $menuProperty->getValue($forum)->getAllItems();
+            $this->assertArrayNotHasKey('menu_item_forum_topic_add', $items);
+            $this->assertArrayHasKey('menu_item_forum_categories', $items);
+            $this->assertContains(
+                $GLOBALS['gL10n']->get('SYS_NO_FORUM_CATEGORY_AVAILABLE'),
+                array_column($forum->getSmartyTemplate()->getTemplateVars('infoAlerts'), 'value')
+            );
+
+            try {
+                (new ForumTopicPresenter())->createEditForm();
+                $this->fail('A new topic requires an assignable category.');
+            } catch (Exception $exception) {
+                $this->assertSame('SYS_NO_FORUM_CATEGORY_AVAILABLE', $exception->getTranslationId());
+            }
+
+            $local = $fixture->createAndSaveCategory('Local forum category', 'FOT', $childId);
+            $forum = new ForumPresenter();
+            $forum->createList();
+            $this->assertArrayHasKey('menu_item_forum_topic_add', $menuProperty->getValue($forum)->getAllItems());
+
+            $presenter = new ForumTopicPresenter();
+            $presenter->createEditForm();
+            $elements = $presenter->getSmartyTemplate()->getTemplateVars('elements');
+            $this->assertSame([$local['cat_uuid']], array_column($elements['fot_cat_id']['values'], 'id'));
+            $this->assertSame($local['cat_uuid'], $elements['fot_cat_id']['defaultValue']);
+
+            $previousPost = $_POST;
+            try {
+                $_POST = [
+                    'adm_csrf_token' => $elements['adm_csrf_token']['value'],
+                    'fot_cat_id' => $elements['fot_cat_id']['defaultValue'],
+                    'fot_title' => 'Child organization topic',
+                    'fop_text' => 'A topic in the local category',
+                ];
+                $uuid = (new ForumService($db))->saveTopic();
+            } finally {
+                $_POST = $previousPost;
+            }
+            $topic = new Topic($db);
+            $this->assertTrue($topic->readDataByUuid($uuid));
+            $this->assertSame($local['cat_id'], (int)$topic->getValue('fot_cat_id'));
+
+            $presenter = new ForumTopicPresenter($uuid);
+            $presenter->createEditForm();
+            $this->assertArrayNotHasKey('fot_cat_id', $presenter->getSmartyTemplate()->getTemplateVars('elements'));
         });
     }
 

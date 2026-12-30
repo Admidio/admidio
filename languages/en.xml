@@ -1411,6 +1411,7 @@
   <string name="SYS_NO_DEFAULT_ROLE_FOR_USER">The role management contains no default role for new users. Please contact an administrator who can edit this setting.</string>
   <string name="SYS_NO_ENTRIES">No entries available.</string>
   <string name="SYS_NO_ENTRY">Requested entry does not exist in the database.</string>
+  <string name="SYS_NO_FORUM_CATEGORY_AVAILABLE">No forum category is available for creating a topic in this organization.</string>
   <string name="SYS_NO_LEADER">No leader</string>
   <string name="SYS_NO_LOGIN_DATA">Don't have a login name and password?</string>
   <string name="SYS_NO_MATCHING_ENTRIES">No matching entries found.</string>
