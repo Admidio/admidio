@@ -11567,6 +11567,13 @@ final class CoreTasks
         return new Announcement($gDb, $id);
     }
 
+    /**
+     * Apply CLI values and validate the destination against the shared assignment policy.
+     * @param Announcement $announcement Record that receives the submitted values.
+     * @param array $options Parsed command options containing fields to set.
+     * @param bool $new Whether the command creates a new record.
+     * @throws Exception
+     */
     private static function applyAnnouncementOptions(Announcement $announcement, array $options, bool $new): void
     {
         if (CliApplication::optionExists($options, 'headline')) {
@@ -11577,7 +11584,7 @@ final class CoreTasks
 
         if (CliApplication::optionExists($options, 'category')) {
             $category = self::resolveCategory(CliApplication::optionString($options, 'category'), 'ANN');
-            if (!$category->isEditable()) {
+            if (!$category->isAssignable('ANN')) {
                 throw new Exception('SYS_NO_RIGHTS');
             }
             $announcement->setValue('ann_cat_id', (int)$category->getValue('cat_id'));
@@ -11623,6 +11630,13 @@ final class CoreTasks
         return new Weblink($gDb, $id);
     }
 
+    /**
+     * Apply CLI values and validate the destination against the shared assignment policy.
+     * @param Weblink $link Record that receives the submitted values.
+     * @param array $options Parsed command options containing fields to set.
+     * @param bool $new Whether the command creates a new record.
+     * @throws Exception
+     */
     private static function applyLinkOptions(Weblink $link, array $options, bool $new): void
     {
         foreach (array(
@@ -11639,7 +11653,7 @@ final class CoreTasks
 
         if (CliApplication::optionExists($options, 'category')) {
             $category = self::resolveCategory(CliApplication::optionString($options, 'category'), 'LNK');
-            if (!$category->isEditable()) {
+            if (!$category->isAssignable('LNK')) {
                 throw new Exception('SYS_NO_RIGHTS');
             }
             $link->setValue('lnk_cat_id', (int)$category->getValue('cat_id'));

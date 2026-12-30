@@ -227,17 +227,16 @@ class Category extends Entity
     /**
      * Check whether the current user may assign this category to a record.
      * @param string $type Category type expected by the record being saved.
-     * @param bool|null $allowSharedInChild Override the default policy for global categories in child organizations.
      * @return bool Whether the category matches the requested type, organization and assignment rights.
      * @throws Exception
      */
-    public function isAssignable(string $type, ?bool $allowSharedInChild = null): bool
+    public function isAssignable(string $type): bool
     {
         global $gCurrentUser;
 
         return !$this->isNewRecord()
             && $this->getValue('cat_type') === $type
-            && in_array((int)$this->getValue('cat_id'), $gCurrentUser->getAllAssignableCategories($type, $allowSharedInChild), true);
+            && in_array((int)$this->getValue('cat_id'), $gCurrentUser->getAllAssignableCategories($type), true);
     }
 
     /**
@@ -438,16 +437,15 @@ class Category extends Entity
      * Load a category the current user may assign to a record.
      * @param mixed $reference Category ID or UUID from the save request.
      * @param string $type Category type expected by the record being saved.
-     * @param bool|null $allowSharedInChild Override the default policy for global categories in child organizations.
      * @throws Exception If the destination category is invalid or cannot be assigned.
      */
-    public function readDataForAssignment(mixed $reference, string $type, ?bool $allowSharedInChild = null): void
+    public function readDataForAssignment(mixed $reference, string $type): void
     {
         $found = is_int($reference)
             ? $this->readDataById($reference)
             : (is_string($reference) && $this->readDataByUuid($reference));
 
-        if (!$found || !$this->isAssignable($type, $allowSharedInChild)) {
+        if (!$found || !$this->isAssignable($type)) {
             throw new Exception('SYS_NO_RIGHTS');
         }
     }

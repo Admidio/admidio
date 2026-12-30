@@ -3,7 +3,6 @@
 namespace Admidio\UI\Presenter;
 
 // Admidio namespaces
-use Admidio\Categories\Service\CategoryService;
 use Admidio\Changelog\Service\ChangelogService;
 use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\Utils\SecurityUtils;
@@ -96,7 +95,7 @@ class InventoryItemPresenter extends PagePresenter
     }
 
     /**
-     * Create the data for the edit form of an item field.
+     * Create the item form and show its category using the available assignment rights.
      * @param string $itemUUID UUID of the item that should be edited.
      * @param bool $getCopy Indicates whether a copy of the item should be created.
      * @return void
@@ -108,7 +107,6 @@ class InventoryItemPresenter extends PagePresenter
 
         // Create user-defined field object
         $items = new ItemsData($gDb, $gCurrentOrgId);
-        $categoryService = new CategoryService($gDb, 'IVT');
 
         if ($itemUUID !== '') {
             $items->readItemData($itemUUID);
@@ -254,32 +252,30 @@ class InventoryItemPresenter extends PagePresenter
                                 'icon' => $items->getProperty($infNameIntern, 'inf_icon', 'database')
                             )
                         );
-                    } elseif ($categoryService->count() > 0) {
-                        if (!empty($gCurrentUser->getAllAssignableCategories('IVT'))) {
-                            $form->addSelectBoxForCategories(
-                                'INF-' . $infNameIntern,
-                                $gL10n->get('SYS_CATEGORY'),
-                                $gDb,
-                                'IVT',
-                                FormPresenter::SELECT_BOX_MODUS_EDIT,
-                                array(
-                                    'property' => FormPresenter::FIELD_REQUIRED,
-                                    'defaultValue' => $items->getValue($infNameIntern, 'database')
-                                )
-                            );
-                        } else {
-                            $form->addInput(
-                                'INF-' . $infNameIntern,
-                                $gL10n->get('SYS_CATEGORY'),
-                                $items->getValue($infNameIntern),
-                                array(
-                                    'type' => 'text',
-                                    'property' => FormPresenter::FIELD_DISABLED
-                                )
-                            );
-                            // add an information that no editable categories are available
-                            $this->smarty->append('infoAlerts', array('type' => 'warning', 'value' => $gL10n->get('SYS_INVENTORY_NO_EDITABLE_CATEGORIES')));
-                        }
+                    } elseif ($gCurrentUser->getAllAssignableCategories('IVT') !== array()) {
+                        $form->addSelectBoxForCategories(
+                            'INF-' . $infNameIntern,
+                            $gL10n->get('SYS_CATEGORY'),
+                            $gDb,
+                            'IVT',
+                            FormPresenter::SELECT_BOX_MODUS_EDIT,
+                            array(
+                                'property' => FormPresenter::FIELD_REQUIRED,
+                                'defaultValue' => $items->getValue($infNameIntern, 'database')
+                            )
+                        );
+                    } else {
+                        $form->addInput(
+                            'INF-' . $infNameIntern,
+                            $gL10n->get('SYS_CATEGORY'),
+                            $items->getValue($infNameIntern),
+                            array(
+                                'type' => 'text',
+                                'property' => FormPresenter::FIELD_DISABLED
+                            )
+                        );
+                        // add an information that no editable categories are available
+                        $this->smarty->append('infoAlerts', array('type' => 'warning', 'value' => $gL10n->get('SYS_INVENTORY_NO_EDITABLE_CATEGORIES')));
                     }
                     break;
                 default:
@@ -417,7 +413,7 @@ class InventoryItemPresenter extends PagePresenter
 
     /**
      * Create the data for the edit form of an item field.
-     * @param array $itemUUIDs IDs of the items that should be edited.
+     * @param array $itemUUIDs UUIDs of the items to edit together, using the first item for displayed values.
      * @return void
      * @throws Exception
      */
@@ -427,7 +423,6 @@ class InventoryItemPresenter extends PagePresenter
 
         // Create user-defined field object
         $items = new ItemsData($gDb, $gCurrentOrgId);
-        $categoryService = new CategoryService($gDb, 'IVT');
 
         // array with the internal field names of the borrow fields not used in the edit form
         // we also exclude ITEMNAME from the edit form, because it is only used for displaying item values based on the first entry,
@@ -600,29 +595,27 @@ class InventoryItemPresenter extends PagePresenter
                             )
                         );
 
-                    } elseif ($categoryService->count() > 0) {
-                        if (!empty($gCurrentUser->getAllAssignableCategories('IVT'))) {
-                            $form->addSelectBoxForCategories(
-                                'INF-' . $infNameIntern,
-                                $gL10n->get('SYS_CATEGORY'),
-                                $gDb,
-                                'IVT',
-                                FormPresenter::SELECT_BOX_MODUS_EDIT,
-                                array(
-                                    'property' => FormPresenter::FIELD_REQUIRED,
-                                    'defaultValue' => $items->getValue($infNameIntern, 'database'),
-                                    'toggleable' => true
-                                )
-                            );
-                        } else {
-                            $form->addInput(
-                                'INF-' . $infNameIntern,
-                                $gL10n->get('SYS_CATEGORY'),
-                                $items->getValue($infNameIntern),
-                                array('type' => 'text', 'property' => FormPresenter::FIELD_DISABLED)
-                            );
-                            $this->smarty->append('infoAlerts', array('type' => 'warning', 'value' => $gL10n->get('SYS_INVENTORY_NO_EDITABLE_CATEGORIES')));
-                        }
+                    } elseif ($gCurrentUser->getAllAssignableCategories('IVT') !== array()) {
+                        $form->addSelectBoxForCategories(
+                            'INF-' . $infNameIntern,
+                            $gL10n->get('SYS_CATEGORY'),
+                            $gDb,
+                            'IVT',
+                            FormPresenter::SELECT_BOX_MODUS_EDIT,
+                            array(
+                                'property' => FormPresenter::FIELD_REQUIRED,
+                                'defaultValue' => $items->getValue($infNameIntern, 'database'),
+                                'toggleable' => true
+                            )
+                        );
+                    } else {
+                        $form->addInput(
+                            'INF-' . $infNameIntern,
+                            $gL10n->get('SYS_CATEGORY'),
+                            $items->getValue($infNameIntern),
+                            array('type' => 'text', 'property' => FormPresenter::FIELD_DISABLED)
+                        );
+                        $this->smarty->append('infoAlerts', array('type' => 'warning', 'value' => $gL10n->get('SYS_INVENTORY_NO_EDITABLE_CATEGORIES')));
                     }
                     break;
                 default:

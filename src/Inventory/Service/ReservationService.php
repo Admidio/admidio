@@ -291,10 +291,22 @@ class ReservationService
         });
     }
 
-    /** Cancel an event's open requests and approvals, retaining history and physical loans. */
+    /**
+     * Cancel an event's open requests and approvals after checking organization scope.
+     * @param int $eventId ID of the event whose reservations should be cancelled.
+     */
     public function cancelEventReservations(int $eventId): void
     {
         $this->assertEventInCurrentOrganization($eventId);
+        $this->cancelOpenEventReservations($eventId);
+    }
+
+    /**
+     * Cancel open reservations after authorization, retaining history and physical loans.
+     * @param int $eventId ID of the authorized event whose reservations should be cancelled.
+     */
+    private function cancelOpenEventReservations(int $eventId): void
+    {
         $this->withinReservationTransaction(function () use ($eventId): void {
             $reservations = $this->database->queryPrepared(
                 'SELECT ivr_id, ivr_ini_id FROM ' . TBL_INVENTORY_RESERVATIONS . '
@@ -362,19 +374,24 @@ class ReservationService
      * manual approval, the reservations remain requested until an inventory administrator
      * approves them. Call this inside the event save transaction.
      *
-     * @param array<int,mixed> $itemIds
+     * @param int $eventId ID of the event that owns the reservations.
+     * @param array<int,mixed> $itemIds Inventory items selected for the event.
+     * @param DateTimeInterface $begin Start of the reservation period.
+     * @param DateTimeInterface $end End of the reservation period.
      * @param bool $requireApproval Require a decision for new occurrences of a rescheduled series.
+     * @param bool $categoryAssignmentAuthorized Whether the event save workflow already authorized both the record write and its destination calendar.
      */
-    public function syncEventReservations(int $eventId, array $itemIds, DateTimeInterface $begin, DateTimeInterface $end, bool $requireApproval = false): void
+    public function syncEventReservations(int $eventId, array $itemIds, DateTimeInterface $begin, DateTimeInterface $end, bool $requireApproval = false, bool $categoryAssignmentAuthorized = false): void
     {
         global $gCurrentUser, $gSettingsManager, $gValidLogin;
 
+        $this->assertEventInCurrentOrganization($eventId, $categoryAssignmentAuthorized);
+
         // Disabling new requests must not leave old event approvals active after an edit.
         if (!$gSettingsManager->getBool('inventory_reservations_enabled')) {
-            $this->cancelEventReservations($eventId);
+            $this->cancelOpenEventReservations($eventId);
             return;
         }
-        $this->assertEventInCurrentOrganization($eventId);
         $itemIds = array_values(array_unique(array_filter(array_map('intval', $itemIds), static function (int $itemId): bool {
             return $itemId > 0;
         })));
@@ -598,12 +615,16 @@ class ReservationService
         return $item;
     }
 
-    /** Accept local events and the global calendars editable by parent organizations. */
-    private function assertEventInCurrentOrganization(int $eventId): void
+    /**
+     * Check event scope for reservation operations.
+     * @param int $eventId ID of the event being checked.
+     * @param bool $categoryAssignmentAuthorized Whether a save has already authorized assignment to the destination calendar.
+     */
+    private function assertEventInCurrentOrganization(int $eventId, bool $categoryAssignmentAuthorized = false): void
     {
         global $gCurrentOrgId, $gCurrentOrganization;
 
-        $organizationCondition = $gCurrentOrganization->isChildOrganization()
+        $organizationCondition = !$categoryAssignmentAuthorized && $gCurrentOrganization->isChildOrganization()
             ? 'cat_org_id = ?'
             : '(cat_org_id = ? OR cat_org_id IS NULL)';
 

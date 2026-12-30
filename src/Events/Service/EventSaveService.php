@@ -372,7 +372,13 @@ class EventSaveService
 
         $this->saveEventParticipation($event, $formValues, $eventParticipationRoles, $user, $copy, (string)$originalEventUuid);
         $reservationService = new ReservationService($gDb);
-        $reservationService->syncEventReservations((int) $event->getValue('dat_id'), $reservationItemIds, $startDateTime, $roomCheckEndDateTime);
+        $reservationService->syncEventReservations(
+            (int) $event->getValue('dat_id'),
+            $reservationItemIds,
+            $startDateTime,
+            $roomCheckEndDateTime,
+            categoryAssignmentAuthorized: true,
+        );
 
         if ($recurrenceRule !== null) {
             $generatedUntil = null;
@@ -402,6 +408,7 @@ class EventSaveService
                     $reservationItemIds,
                     $occurrence->getBegin(),
                     $occurrence->getEnd(),
+                    categoryAssignmentAuthorized: true,
                 );
             }
         }
@@ -815,9 +822,16 @@ class EventSaveService
     /**
      * Update a complete recurrence with the submitted master data.
      * Future modified and cancelled instances are preserved and stale generated instances are cancelled.
-     * @param array<string,mixed> $formValues
-     * @param array<int,EventOccurrence> $occurrences
-     * @param array<int,int> $eventParticipationRoles
+     * @param Event $editedEvent Occurrence from which the series edit was started.
+     * @param array<string,mixed> $formValues Validated values, including the authorized destination calendar.
+     * @param EventRecurrenceRule $recurrenceRule Recurrence pattern supplied by the editor.
+     * @param array<int,EventOccurrence> $occurrences Materialized occurrences of the updated recurrence.
+     * @param string $eventTimezone Timezone used by the recurrence.
+     * @param int|null $deadlineOffsetSeconds Participation deadline offset from the occurrence start, if set.
+     * @param DateTimeImmutable $recurrenceBeginDateTime Start of the updated master event.
+     * @param DateTimeImmutable $recurrenceEndDateTime End of the updated master event.
+     * @param array<int,int> $eventParticipationRoles IDs of roles allowed to participate.
+     * @param User $user User whose participation is updated by the save.
      * @throws Exception
      */
     private function updateFutureUnmodifiedEventSeries(
@@ -921,6 +935,7 @@ class EventSaveService
             $reservationItemIds,
             $recurrenceBeginDateTime,
             $recurrenceEndDateTime,
+            categoryAssignmentAuthorized: true,
         );
 
         foreach ($occurrences as $occurrence) {
@@ -959,6 +974,7 @@ class EventSaveService
                 $occurrence->getBegin(),
                 $occurrence->getEnd(),
                 $seriesPeriodChanged || $staleEvents !== [],
+                categoryAssignmentAuthorized: true,
             );
         }
 
