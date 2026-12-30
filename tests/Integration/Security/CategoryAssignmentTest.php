@@ -281,7 +281,7 @@ class CategoryAssignmentTest extends AdministratorTestCase
     }
 
     /**
-     * Allow a global category as the only option and persist the assignment in a child organization.
+     * Hide creation and refuse the direct form until the child has a local category.
      * @param string $type Category type used by the module.
      * @param string $right Role permission for administering the module.
      * @param string $addItem Menu item for creating a record.
@@ -289,7 +289,7 @@ class CategoryAssignmentTest extends AdministratorTestCase
      * @param string $field Required category control in the form.
      * @dataProvider childCreationForms
      */
-    public function testChildCreationAllowsGlobalCategory(
+    public function testChildCreationRequiresAnAssignableCategory(
         string $type,
         string $right,
         string $addItem,
@@ -310,20 +310,23 @@ class CategoryAssignmentTest extends AdministratorTestCase
         try {
             $this->withCurrentUser($admin, $childId, true, function () use ($admin, $childId, $fixture, $shared, $type, $addItem, $manageItem, $field): void {
                 $this->assertContains($shared['cat_id'], $admin->getAllEditableCategories($type));
-                $this->assertSame([$shared['cat_id']], $admin->getAllAssignableCategories($type));
+                $this->assertSame([], $admin->getAllAssignableCategories($type));
                 $items = $this->getCreationMenuItems($type);
-                $this->assertArrayHasKey($addItem, $items);
+                $this->assertArrayNotHasKey($addItem, $items);
                 $this->assertArrayHasKey($manageItem, $items);
 
-                $elements = $this->getCreationFormElements($type);
-                $this->assertSame([$shared['cat_uuid']], array_column($elements[$field]['values'], 'id'));
-                $this->assertSame($shared['cat_uuid'], $elements[$field]['defaultValue']);
-                $this->saveWithGlobalCategory($type, $elements['adm_csrf_token']['value'], $shared);
+                try {
+                    $this->getCreationFormElements($type);
+                    $this->fail('The direct form requires an assignable category.');
+                } catch (Exception $exception) {
+                    $this->assertSame('SYS_NO_RIGHTS', $exception->getTranslationId());
+                }
 
                 $local = $fixture->createAndSaveCategory('Local category', $type, $childId);
-                $options = array_column($this->getCreationFormElements($type)[$field]['values'], 'id');
-                $this->assertContains($local['cat_uuid'], $options);
-                $this->assertContains($shared['cat_uuid'], $options);
+                $this->assertArrayHasKey($addItem, $this->getCreationMenuItems($type));
+                $control = $this->getCreationFormElements($type)[$field];
+                $this->assertSame([$local['cat_uuid']], array_column($control['values'], 'id'));
+                $this->assertSame($local['cat_uuid'], $control['defaultValue']);
             });
         } finally {
             $GLOBALS['gNavigation'] = $previousNavigation;
@@ -384,57 +387,9 @@ class CategoryAssignmentTest extends AdministratorTestCase
     }
 
     /**
-     * Submit a new record in the selected shared category and verify the saved category.
-     * @param string $type Module category type.
-     * @param string $token CSRF token from the module's actual creation form.
-     * @param array $category Shared category with its ID and UUID.
+     * A child forum with only global categories cannot offer a category for a new topic.
      */
-    private function saveWithGlobalCategory(string $type, string $token, array $category): void
-    {
-        $db = $this->getDatabase();
-        $previousPost = $_POST;
-        try {
-            if ($type === 'ANN') {
-                $_POST = [
-                    'adm_csrf_token' => $token, 'ann_cat_id' => $category['cat_uuid'],
-                    'ann_headline' => 'Shared announcement', 'ann_description' => 'Announcement text',
-                ];
-                (new AnnouncementsService($db))->save('');
-                $saved = $db->queryPrepared(
-                    'SELECT ann_cat_id FROM ' . TBL_ANNOUNCEMENTS . ' WHERE ann_headline = ?',
-                    ['Shared announcement']
-                )->fetchColumn();
-            } elseif ($type === 'LNK') {
-                $_POST = [
-                    'adm_csrf_token' => $token, 'lnk_cat_id' => $category['cat_uuid'],
-                    'lnk_name' => 'Shared weblink', 'lnk_url' => 'https://example.test/',
-                ];
-                (new WeblinksService($db))->save('');
-                $saved = $db->queryPrepared(
-                    'SELECT lnk_cat_id FROM ' . TBL_LINKS . ' WHERE lnk_name = ?',
-                    ['Shared weblink']
-                )->fetchColumn();
-            } else {
-                $values = [
-                    'cat_uuid' => $category['cat_uuid'], 'dat_headline' => 'Shared event',
-                    'event_participation_possible' => 0, 'dat_all_day' => 0, 'dat_max_members' => 0,
-                    'event_from' => '2030-01-02', 'event_from_time' => '08:00',
-                    'event_to' => '2030-01-02', 'event_to_time' => '09:00',
-                ];
-                $saved = (new EventSaveService($db))->saveData('', $values)->getValue('dat_cat_id');
-            }
-            $this->assertSame($category['cat_id'], (int)$saved);
-        } finally {
-            $_POST = $previousPost;
-        }
-    }
-
-    /**
-     * A forum form shows and selects its sole category on creation and on permitted edits.
-     * @param bool $shared Whether the category is global or local to the child organization.
-     * @dataProvider singleForumCategoryScopes
-     */
-    public function testChildForumShowsSingleCategory(bool $shared): void
+    public function testChildForumRequiresAnAssignableCategory(): void
     {
         global $gCurrentOrgId;
 
@@ -442,27 +397,44 @@ class CategoryAssignmentTest extends AdministratorTestCase
         $fixture = new AdmidioTestFixture($db);
         $childId = $fixture->createAndSaveOrganization('Child forum organization', 'forumchild', (int)$gCurrentOrgId)['org_id'];
         $fixture->seedDefaultPreferences($childId);
-        $category = $fixture->createAndSaveCategory('Forum category', 'FOT', $shared ? 0 : $childId);
+        $shared = $fixture->createAndSaveCategory('Shared forum category', 'FOT');
         $role = $fixture->createAndSaveRoleWithRights('Child forum administrators', $childId, ['rol_forum_admin' => 1]);
         $user = $fixture->createAndSaveUser('child-forum-admin', 'forum-admin@example.local');
         $fixture->assignUserToRole($user['usr_id'], $role['rol_id']);
         $admin = $this->loadUserInOrganization($user['usr_id'], $childId);
 
-        $this->withCurrentUser($admin, $childId, true, function () use ($admin, $category, $db, $shared): void {
-            $this->assertContains($category['cat_id'], $admin->getAllEditableCategories('FOT'));
-            $this->assertSame([$category['cat_id']], $admin->getAllAssignableCategories('FOT'));
+        $this->withCurrentUser($admin, $childId, true, function () use ($admin, $shared, $childId, $fixture, $db): void {
+            $this->assertContains($shared['cat_id'], $admin->getAllEditableCategories('FOT'));
+            $this->assertSame([], $admin->getAllAssignableCategories('FOT'));
 
             $forum = new ForumPresenter();
             $forum->createCards();
             $menuProperty = new ReflectionProperty(ForumPresenter::class, 'menuNodePageFunctions');
             $items = $menuProperty->getValue($forum)->getAllItems();
-            $this->assertArrayHasKey('menu_item_forum_topic_add', $items);
+            $this->assertArrayNotHasKey('menu_item_forum_topic_add', $items);
             $this->assertArrayHasKey('menu_item_forum_categories', $items);
+            $this->assertContains(
+                $GLOBALS['gL10n']->get('SYS_NO_FORUM_CATEGORY_AVAILABLE'),
+                array_column($forum->getSmartyTemplate()->getTemplateVars('infoAlerts'), 'value')
+            );
+
+            try {
+                (new ForumTopicPresenter())->createEditForm();
+                $this->fail('A new topic requires an assignable category.');
+            } catch (Exception $exception) {
+                $this->assertSame('SYS_NO_FORUM_CATEGORY_AVAILABLE', $exception->getTranslationId());
+            }
+
+            $local = $fixture->createAndSaveCategory('Local forum category', 'FOT', $childId);
+            $forum = new ForumPresenter();
+            $forum->createList();
+            $this->assertArrayHasKey('menu_item_forum_topic_add', $menuProperty->getValue($forum)->getAllItems());
+
             $presenter = new ForumTopicPresenter();
             $presenter->createEditForm();
             $elements = $presenter->getSmartyTemplate()->getTemplateVars('elements');
-            $this->assertSame([$category['cat_uuid']], array_column($elements['fot_cat_id']['values'], 'id'));
-            $this->assertSame($category['cat_uuid'], $elements['fot_cat_id']['defaultValue']);
+            $this->assertSame([$local['cat_uuid']], array_column($elements['fot_cat_id']['values'], 'id'));
+            $this->assertSame($local['cat_uuid'], $elements['fot_cat_id']['defaultValue']);
 
             $previousPost = $_POST;
             try {
@@ -470,7 +442,7 @@ class CategoryAssignmentTest extends AdministratorTestCase
                     'adm_csrf_token' => $elements['adm_csrf_token']['value'],
                     'fot_cat_id' => $elements['fot_cat_id']['defaultValue'],
                     'fot_title' => 'Child organization topic',
-                    'fop_text' => 'A topic in the only assignable category',
+                    'fop_text' => 'A topic in the local category',
                 ];
                 $uuid = (new ForumService($db))->saveTopic();
             } finally {
@@ -478,62 +450,11 @@ class CategoryAssignmentTest extends AdministratorTestCase
             }
             $topic = new Topic($db);
             $this->assertTrue($topic->readDataByUuid($uuid));
-            $this->assertSame($category['cat_id'], (int)$topic->getValue('fot_cat_id'));
+            $this->assertSame($local['cat_id'], (int)$topic->getValue('fot_cat_id'));
 
-            if (!$shared) {
-                $presenter = new ForumTopicPresenter($uuid);
-                $presenter->createEditForm();
-                $controls = $presenter->getSmartyTemplate()->getTemplateVars('elements');
-                $this->assertSame([$category['cat_uuid']], array_column($controls['fot_cat_id']['values'], 'id'));
-                $this->assertSame($category['cat_uuid'], $controls['fot_cat_id']['defaultValue']);
-            }
-        });
-    }
-
-    /**
-     * Provide child forums with one global or one local category.
-     * @return array<string,array{bool}>
-     */
-    public static function singleForumCategoryScopes(): array
-    {
-        return ['global category' => [true], 'local category' => [false]];
-    }
-
-    /**
-     * Offer and persist a global category when a child organization creates an ordinary role.
-     */
-    public function testChildRoleFormAllowsGlobalCategory(): void
-    {
-        $db = $this->getDatabase();
-        $fixture = new AdmidioTestFixture($db);
-        $childId = $fixture->createAndSaveOrganization('Child organization', 'rolechild', (int)$GLOBALS['gCurrentOrgId'])['org_id'];
-        $fixture->seedDefaultPreferences($childId);
-        $shared = $fixture->createAndSaveCategory('Shared role category', 'ROL');
-        $role = $fixture->createAndSaveRoleWithRights('Role managers', $childId, ['rol_assign_roles' => 1]);
-        $user = $fixture->createAndSaveUser('child-role-manager', 'role-manager@example.local');
-        $fixture->assignUserToRole($user['usr_id'], $role['rol_id']);
-        $manager = $this->loadUserInOrganization($user['usr_id'], $childId);
-
-        $this->withCurrentUser($manager, $childId, true, function () use ($db, $shared): void {
-            $presenter = new GroupsRolesPresenter();
+            $presenter = new ForumTopicPresenter($uuid);
             $presenter->createEditForm();
-            $elements = $presenter->getSmartyTemplate()->getTemplateVars('elements');
-            $this->assertContains($shared['cat_uuid'], array_column($elements['rol_cat_id']['values'], 'id'));
-            $previousPost = $_POST;
-            try {
-                $_POST = [
-                    'adm_csrf_token' => $elements['adm_csrf_token']['value'],
-                    'rol_cat_id' => $shared['cat_uuid'],
-                    'rol_name' => 'Shared group',
-                ];
-                (new RolesService($db))->save();
-            } finally {
-                $_POST = $previousPost;
-            }
-            $this->assertSame($shared['cat_id'], (int)$db->queryPrepared(
-                'SELECT rol_cat_id FROM ' . TBL_ROLES . ' WHERE rol_name = ?',
-                ['Shared group']
-            )->fetchColumn());
+            $this->assertArrayNotHasKey('fot_cat_id', $presenter->getSmartyTemplate()->getTemplateVars('elements'));
         });
     }
 

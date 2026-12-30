@@ -1735,6 +1735,7 @@ class FormPresenter
      *.                                - **arrayKeyIsNotValue** : If set to **true** than the entry of the values-array will be used as
      *                                   option value and not the key of the array
      *                                 - **showSystemCategory** : Show user defined and system categories
+     *                                 - **allowSharedInChild** : Override the default policy for global categories in child organizations.
      *                                 - **helpTextId** : A unique text id from the translation xml files that should be shown
      *                                   e.g. SYS_DATA_CATEGORY_GLOBAL. The text will be shown under the form control.
      *                                   If you need an additional parameter for the text you can add an array. The first entry
@@ -1758,7 +1759,8 @@ class FormPresenter
             'arrayKeyIsNotValue' => false,
             'showContextDependentFirstEntry' => true,
             'multiselect' => false,
-            'showSystemCategory' => true
+            'showSystemCategory' => true,
+            'allowSharedInChild' => null
         ), $options));
 
         // Inventory items keep their own organization even when their category is shared.
@@ -1812,7 +1814,7 @@ class FormPresenter
                 $filterParams[] = 'EVENTS';
             }
         } else {
-            $catIdParams = array_merge(array(0), $gCurrentUser->getAllAssignableCategories($categoryType));
+            $catIdParams = array_merge(array(0), $gCurrentUser->getAllAssignableCategories($categoryType, $optionsAll['allowSharedInChild']));
             $filterParams = array();
         }
 

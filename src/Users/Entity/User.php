@@ -903,23 +903,26 @@ class User extends Entity
      */
     public function getAllEditableCategories(string $categoryType, string $idType = 'id'): array
     {
-        return $this->readEditableCategoryIds($categoryType, $idType);
+        return $this->readEditableCategoryIds($categoryType, $idType, true);
     }
 
     /**
-     * Return assignable local and global categories for the active organization.
+     * Return the categories the current user can assign in the active organization.
      * @param string $categoryType Record category type, or ROL_EVENT for the event role category selector.
+     * @param bool|null $allowSharedInChild Override the default policy for global categories in child organizations.
      * @return array<int,int> Assignable category IDs.
      * @throws Exception
      */
-    public function getAllAssignableCategories(string $categoryType): array
+    public function getAllAssignableCategories(string $categoryType, ?bool $allowSharedInChild = null): array
     {
-        global $gCurrentOrgId;
+        global $gCurrentOrganization, $gCurrentOrgId;
 
         if ($this->organizationId !== (int)$gCurrentOrgId) {
             return array();
         }
 
+        $allowSharedInChild ??= in_array($categoryType, array('USF', 'IVT'), true);
+        $includeShared = $allowSharedInChild || !$gCurrentOrganization->isChildOrganization();
         $eventRoleCategory = match ($categoryType) {
             'ROL' => false,
             'ROL_EVENT' => true,
@@ -929,6 +932,7 @@ class User extends Entity
         return $this->readEditableCategoryIds(
             $categoryType === 'ROL_EVENT' ? 'ROL' : $categoryType,
             'id',
+            $includeShared,
             $eventRoleCategory
         );
     }
@@ -937,11 +941,12 @@ class User extends Entity
      * Read categories with existing edit rights, optionally narrowing their scope for assignment.
      * @param string $categoryType Database category type to query.
      * @param string $idType Whether to return IDs or UUIDs.
+     * @param bool $includeShared Whether to include global categories alongside local categories.
      * @param bool|null $eventRoleCategory Whether to select only event role categories, exclude them, or leave them unrestricted.
      * @return array<int,int|string> Category identifiers allowed by the query.
      * @throws Exception
      */
-    private function readEditableCategoryIds(string $categoryType, string $idType, ?bool $eventRoleCategory = null): array
+    private function readEditableCategoryIds(string $categoryType, string $idType, bool $includeShared, ?bool $eventRoleCategory = null): array
     {
         $queryParams = array($categoryType, $this->organizationId);
 
@@ -974,10 +979,11 @@ class User extends Entity
             $queryParams[] = 'EVENTS';
         }
 
+        $organizationCondition = $includeShared ? '(cat_org_id = ? OR cat_org_id IS NULL)' : 'cat_org_id = ?';
         $sql = 'SELECT cat_id, cat_uuid
                   FROM ' . TBL_CATEGORIES . '
                  WHERE cat_type = ?
-                   AND (cat_org_id = ? OR cat_org_id IS NULL)' . $condition;
+                   AND ' . $organizationCondition . $condition;
         $pdoStatement = $this->db->queryPrepared($sql, $queryParams);
 
         $arrEditableCategories = array();

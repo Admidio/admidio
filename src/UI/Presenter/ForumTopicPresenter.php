@@ -111,14 +111,15 @@ class ForumTopicPresenter extends PagePresenter
     }
 
     /**
-     * Create the forum topic form and show its category even when only one can be assigned.
+     * Create the data for the edit form of a forum topic.
      * @throws Exception
      */
     public function createEditForm(): void
     {
         global $gDb, $gL10n, $gCurrentSession, $gCurrentUser;
 
-        if ($this->topicUUID === '' && $gCurrentUser->getAllAssignableCategories('FOT') === array()) {
+        $assignableCategoryCount = count($gCurrentUser->getAllAssignableCategories('FOT'));
+        if ($this->topicUUID === '' && $assignableCategoryCount === 0) {
             throw new Exception('SYS_NO_FORUM_CATEGORY_AVAILABLE');
         }
         if ($this->topicUUID !== '' && !$this->topic->isEditable()) {
@@ -141,14 +142,16 @@ class ForumTopicPresenter extends PagePresenter
         );
         ChangelogService::displayHistoryButton($this, 'forum', 'forum_topics,forum_posts', $this->topicUUID !== '' && $gCurrentUser->isAdministratorForum(), ['uuid' => $this->topicUUID]);
 
-        $form->addSelectBoxForCategories(
-            'fot_cat_id',
-            $gL10n->get('SYS_CATEGORY'),
-            $gDb,
-            'FOT',
-            FormPresenter::SELECT_BOX_MODUS_EDIT,
-            array('property' => FormPresenter::FIELD_REQUIRED, 'defaultValue' => $this->topic->getValue('cat_uuid'))
-        );
+        if ($this->topicUUID === '' || $assignableCategoryCount > 1) {
+            $form->addSelectBoxForCategories(
+                'fot_cat_id',
+                $gL10n->get('SYS_CATEGORY'),
+                $gDb,
+                'FOT',
+                FormPresenter::SELECT_BOX_MODUS_EDIT,
+                array('property' => FormPresenter::FIELD_REQUIRED, 'defaultValue' => $this->topic->getValue('cat_uuid'))
+            );
+        }
         $form->addInput(
             'fot_title',
             $gL10n->get('SYS_TITLE'),
