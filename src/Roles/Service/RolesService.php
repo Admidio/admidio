@@ -3,7 +3,6 @@ namespace Admidio\Roles\Service;
 
 use Admidio\Categories\Entity\Category;
 use Admidio\Infrastructure\Exception;
-use Admidio\Infrastructure\Language;
 use Admidio\Infrastructure\Database;
 use Admidio\Infrastructure\Utils\FileSystemUtils;
 use Admidio\Roles\Entity\Role;
@@ -230,7 +229,7 @@ class RolesService
      */
     public function save()
     {
-        global $gCurrentOrgId, $gCurrentSession, $gCurrentUserId, $gCurrentUser;
+        global $gCurrentSession, $gCurrentUserId, $gCurrentUser;
 
         if (!$gCurrentUser->isAdministratorRoles()) {
             throw new Exception('SYS_NO_RIGHTS');
@@ -245,39 +244,13 @@ class RolesService
         $groupsRolesEditForm = $gCurrentSession->getFormObject($_POST['adm_csrf_token']);
         $formValues = $groupsRolesEditForm->validate($_POST);
 
-        $categoryId = (int)$this->roleRessource->getValue('rol_cat_id');
         if ($this->eventRole) {
             // Event roles keep the category assigned by the event workflow.
             unset($formValues['rol_cat_id']);
         } elseif ($this->roleRessource->isNewRecord() || array_key_exists('rol_cat_id', $formValues)) {
             $category = new Category($this->db);
             $category->readDataForAssignment($formValues['rol_cat_id'] ?? null, 'ROL');
-            $categoryId = (int)$category->getValue('cat_id');
-            $formValues['rol_cat_id'] = $categoryId;
-        }
-
-        if ($this->roleRessource->getValue('rol_name') !== $_POST['rol_name']) {
-            $nameCandidates = Language::getTranslationCandidates($_POST['rol_name'], array('SYS_ADMINISTRATOR', 'SYS_MEMBER', 'INS_BOARD'));
-            // check if the role already exists
-            $sql = 'SELECT COUNT(*) AS count
-                      FROM ' . TBL_ROLES . '
-                INNER JOIN ' . TBL_CATEGORIES . '
-                        ON cat_id = rol_cat_id
-                     WHERE rol_name IN (' . implode(', ', array_fill(0, count($nameCandidates), '?')) . ')
-                       AND rol_cat_id = ? -- $categoryId
-                       AND rol_id    <> ? -- $role->getValue(\'rol_id\')
-                       AND (  cat_org_id = ? -- $gCurrentOrgId
-                           OR cat_org_id IS NULL )';
-            $queryParams = array_merge($nameCandidates, array(
-                $categoryId,
-                $this->roleRessource->getValue('rol_id'),
-                $gCurrentOrgId
-            ));
-            $pdoStatement = $this->db->queryPrepared($sql, $queryParams);
-
-            if ($pdoStatement->fetchColumn() > 0) {
-                throw new Exception('SYS_ROLE_NAME_EXISTS');
-            }
+            $formValues['rol_cat_id'] = (int)$category->getValue('cat_id');
         }
 
         // ------------------------------------------------

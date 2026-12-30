@@ -5135,13 +5135,18 @@ final class CoreTasks
         return 0;
     }
 
+    /**
+     * Create a group in the selected category and return its identifiers.
+     * @param array $arguments Positional arguments containing the new group name.
+     * @param array $options Group settings, including the category reference and output format.
+     * @return int CLI exit status.
+     */
     public static function groupAdd(array $arguments, array $options): int
     {
         global $gDb;
         $name = CliApplication::requireArgument($arguments, 0, 'name');
         $category = self::resolveCategory(CliApplication::optionString($options, 'category'), 'ROL');
 
-        self::assertRoleNameUnique($name, (int)$category->getValue('cat_id'), 0);
         $role = new Role($gDb);
         $role->setValue('rol_name', $name);
         $role->setValue('rol_cat_id', (int)$category->getValue('cat_id'));
@@ -5156,6 +5161,12 @@ final class CoreTasks
         return 0;
     }
 
+    /**
+     * Apply the supplied group settings to an existing group.
+     * @param array $arguments Positional arguments containing the group reference.
+     * @param array $options Group settings to update and output options.
+     * @return int CLI exit status.
+     */
     public static function groupUpdate(array $arguments, array $options): int
     {
         $role = self::resolveGroup(CliApplication::requireArgument($arguments, 0, 'group'));
@@ -5166,7 +5177,6 @@ final class CoreTasks
         if (array_key_exists('category', $options)) {
             $categoryId = (int)self::resolveCategory(CliApplication::optionString($options, 'category'), 'ROL')->getValue('cat_id');
         }
-        self::assertRoleNameUnique($name, $categoryId, (int)$role->getValue('rol_id'));
 
         if (array_key_exists('name', $options)) {
             $role->setValue('rol_name', $name);
@@ -10367,27 +10377,6 @@ final class CoreTasks
         }
 
         return new Role($gDb, $ids[0]);
-    }
-
-    private static function assertRoleNameUnique(string $name, int $categoryId, int $excludeRoleId): void
-    {
-        global $gDb, $gCurrentOrgId;
-
-        $names = Language::getTranslationCandidates($name, array('SYS_ADMINISTRATOR', 'SYS_MEMBER', 'INS_BOARD'));
-        $count = (int)$gDb->queryPrepared(
-            'SELECT COUNT(*)
-               FROM ' . TBL_ROLES . '
-         INNER JOIN ' . TBL_CATEGORIES . ' ON cat_id = rol_cat_id
-              WHERE rol_name IN (' . implode(', ', array_fill(0, count($names), '?')) . ')
-                AND rol_cat_id = ?
-                AND rol_id <> ?
-                AND (cat_org_id = ? OR cat_org_id IS NULL)',
-            array_merge($names, array($categoryId, $excludeRoleId, $gCurrentOrgId))
-        )->fetchColumn();
-
-        if ($count > 0) {
-            throw new Exception('SYS_ROLE_NAME_EXISTS');
-        }
     }
 
     private static function applyRoleOptions(Role $role, array $options): void

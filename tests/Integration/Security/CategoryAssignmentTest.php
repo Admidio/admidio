@@ -4,11 +4,16 @@ namespace Admidio\Tests\Integration\Security;
 
 use Admidio\Announcements\Service\AnnouncementsService;
 use Admidio\Categories\Entity\Category;
+use Admidio\Events\Entity\Event;
 use Admidio\Events\Service\EventSaveService;
 use Admidio\Forum\Entity\Topic;
+use Admidio\Infrastructure\Cli\CoreTasks;
 use Admidio\Infrastructure\Entity\Entity;
 use Admidio\Infrastructure\Exception;
 use Admidio\Inventory\Service\ItemService;
+use Admidio\Inventory\ValueObjects\ItemsData;
+use Admidio\Roles\Entity\Role;
+use Admidio\Roles\Entity\RolesRights;
 use Admidio\Roles\Service\RolesService;
 use Admidio\Session\Entity\Session;
 use Admidio\Tests\Support\AdmidioTestFixture;
@@ -16,6 +21,7 @@ use Admidio\Tests\Support\AdministratorTestCase;
 use Admidio\Tests\Support\PermissionContext;
 use Admidio\UI\Presenter\FormPresenter;
 use Admidio\UI\Presenter\ForumTopicPresenter;
+use Admidio\UI\Presenter\GroupsRolesPresenter;
 use Admidio\UI\Presenter\InventoryItemPresenter;
 use Admidio\Weblinks\Service\WeblinksService;
 use ReflectionProperty;
@@ -216,15 +222,23 @@ class CategoryAssignmentTest extends AdministratorTestCase
     }
 
     /**
-     * Reject a foreign destination when changing an existing inventory item's category.
+     * An invalid destination must leave the entire inventory edit unapplied.
+     * @param string $destination Whether to try a foreign category or a local category of another type.
+     * @dataProvider invalidInventoryDestinations
      */
-    public function testInventoryItemCannotMoveToForeignCategory(): void
+    public function testInventoryItemCannotMoveToInvalidCategory(string $destination): void
     {
+        global $gCurrentOrgId;
+
         $db = $this->getDatabase();
         $fixture = new AdmidioTestFixture($db);
-        $local = $fixture->createAndSaveCategory('Local inventory', 'IVT', (int)$GLOBALS['gCurrentOrgId']);
-        $otherOrg = $fixture->createAndSaveOrganization('Other organization', 'other');
-        $foreign = $fixture->createAndSaveCategory('Foreign inventory', 'IVT', $otherOrg['org_id']);
+        $local = $fixture->createAndSaveCategory('Local inventory', 'IVT', (int)$gCurrentOrgId);
+        if ($destination === 'foreign') {
+            $otherOrg = $fixture->createAndSaveOrganization('Other organization', 'other');
+            $invalidCategory = $fixture->createAndSaveCategory('Foreign inventory', 'IVT', $otherOrg['org_id']);
+        } else {
+            $invalidCategory = $fixture->createAndSaveCategory('Local calendar', 'EVT', (int)$gCurrentOrgId);
+        }
 
         (new ItemService($db))->saveData(['INF-CATEGORY' => $local['cat_uuid'], 'INF-ITEMNAME' => 'Local item']);
         $uuid = $db->queryPrepared(
@@ -233,9 +247,29 @@ class CategoryAssignmentTest extends AdministratorTestCase
         )->fetchColumn();
         $this->assertIsString($uuid);
 
-        $this->expectException(Exception::class);
-        $this->expectExceptionMessage($GLOBALS['gL10n']->get('SYS_NO_RIGHTS'));
-        (new ItemService($db, $uuid))->saveData(['INF-CATEGORY' => $foreign['cat_uuid']]);
+        try {
+            (new ItemService($db, $uuid))->saveData([
+                'INF-ITEMNAME' => 'Renamed item',
+                'INF-CATEGORY' => $invalidCategory['cat_uuid'],
+            ]);
+            $this->fail('The inventory edit must reject the invalid category.');
+        } catch (Exception $exception) {
+            $this->assertSame('SYS_NO_RIGHTS', $exception->getTranslationId());
+        }
+
+        $items = new ItemsData($db, (int)$gCurrentOrgId);
+        $items->readItemData($uuid);
+        $this->assertSame($local['cat_uuid'], $items->getValue('CATEGORY', 'database'));
+        $this->assertSame('Local item', $items->getValue('ITEMNAME', 'database'));
+    }
+
+    /**
+     * Provide destinations that fail the organization or category type check.
+     * @return array<string,array{string}>
+     */
+    public static function invalidInventoryDestinations(): array
+    {
+        return ['foreign inventory category' => ['foreign'], 'local category of another type' => ['wrong type']];
     }
 
     /**
@@ -283,6 +317,191 @@ class CategoryAssignmentTest extends AdministratorTestCase
         }
 
         $this->fail('The installed event role category must exist and be editable.');
+    }
+
+    /**
+     * Reject a group name already used in another category of the same organization.
+     */
+    public function testGroupNameMustBeUniqueAcrossLocalCategories(): void
+    {
+        global $gCurrentOrgId, $gCurrentSession;
+
+        $db = $this->getDatabase();
+        $fixture = new AdmidioTestFixture($db);
+        $first = $fixture->createAndSaveCategory('First groups', 'ROL', (int)$gCurrentOrgId);
+        $second = $fixture->createAndSaveCategory('Second groups', 'ROL', (int)$gCurrentOrgId);
+        $fixture->createAndSaveRoleInCategory('Coaches', $first['cat_id']);
+
+        $form = new FormPresenter('role_name_scope', 'sys-template-parts/form.filter.tpl');
+        $form->addInput('rol_name', 'Name', '');
+        $form->addSelectBox('rol_cat_id', 'Category', [[$second['cat_uuid'], $second['cat_name']]]);
+        $gCurrentSession->addFormObject($form);
+        $previousPost = $_POST;
+        try {
+            $_POST = ['adm_csrf_token' => $form->getCsrfToken(), 'rol_name' => 'coaches', 'rol_cat_id' => $second['cat_uuid']];
+            $this->expectException(Exception::class);
+            $this->expectExceptionMessage($GLOBALS['gL10n']->get('SYS_ROLE_NAME_EXISTS_IN_ORGANIZATION'));
+            (new RolesService($db))->save();
+        } finally {
+            $_POST = $previousPost;
+        }
+    }
+
+    /**
+     * Keep names independent for local groups, while a global group must be unique in both organizations.
+     */
+    public function testGlobalGroupNameConflictsWithAnotherOrganizationsLocalGroup(): void
+    {
+        $db = $this->getDatabase();
+        $fixture = new AdmidioTestFixture($db);
+        $local = $fixture->createAndSaveCategory('Local groups', 'ROL', (int)$GLOBALS['gCurrentOrgId']);
+        $otherOrg = $fixture->createAndSaveOrganization('Other group organization', 'othergroup');
+        $foreign = $fixture->createAndSaveCategory('Other groups', 'ROL', $otherOrg['org_id']);
+        $global = $fixture->createAndSaveCategory('Shared groups', 'ROL');
+        $fixture->createAndSaveRoleInCategory('Coaches', $foreign['cat_id']);
+        $first = $fixture->createAndSaveRoleInCategory('Coaches', $local['cat_id']);
+        $this->assertGreaterThan(0, $first['rol_id']);
+        $fixture->createAndSaveRoleInCategory('Only in other organization', $foreign['cat_id']);
+
+        $this->expectException(Exception::class);
+        $this->expectExceptionMessage($GLOBALS['gL10n']->get('SYS_ROLE_NAME_EXISTS_IN_ORGANIZATION'));
+        CoreTasks::groupAdd(['Only in other organization'], ['category' => $global['cat_uuid']]);
+    }
+
+    /**
+     * Reject renaming a local group to a name already used by a global group.
+     */
+    public function testCliGroupUpdateRejectsANameUsedByAGlobalGroup(): void
+    {
+        $db = $this->getDatabase();
+        $fixture = new AdmidioTestFixture($db);
+        $local = $fixture->createAndSaveCategory('Local groups', 'ROL', (int)$GLOBALS['gCurrentOrgId']);
+        $global = $fixture->createAndSaveCategory('Shared groups', 'ROL');
+        $localGroup = $fixture->createAndSaveRoleInCategory('Local coaches', $local['cat_id']);
+        $fixture->createAndSaveRoleInCategory('Shared coaches', $global['cat_id']);
+
+        try {
+            CoreTasks::groupUpdate([$localGroup['rol_uuid']], ['name' => 'Shared coaches']);
+            $this->fail('A local group must not take an existing global group name.');
+        } catch (Exception $exception) {
+            $this->assertSame('SYS_ROLE_NAME_EXISTS_IN_ORGANIZATION', $exception->getTranslationId());
+        }
+        $this->assertSame('Local coaches', (new Role($db, $localGroup['rol_id']))->getValue('rol_name', 'database'));
+    }
+
+    /**
+     * Save an allowed event role change even when a value is submitted for the disabled category control.
+     * @param bool $includeCategory Whether the request also supplies an ordinary role category.
+     * @dataProvider eventRoleSubmissions
+     */
+    public function testEditingAnEventRolePreservesItsCategory(bool $includeCategory): void
+    {
+        $db = $this->getDatabase();
+        $categoryId = (int)$db->queryPrepared(
+            'SELECT cat_id FROM ' . TBL_CATEGORIES . ' WHERE cat_name_intern = ? AND cat_org_id = ?',
+            ['EVENTS', $GLOBALS['gCurrentOrgId']]
+        )->fetchColumn();
+        $this->assertGreaterThan(0, $categoryId);
+        $fixture = new AdmidioTestFixture($db);
+        $calendar = $fixture->createAndSaveCategory('Participation calendar', 'EVT', (int)$GLOBALS['gCurrentOrgId']);
+        $role = new Role($db);
+        $role->setType(Role::ROLE_EVENT);
+        $role->setValue('rol_cat_id', $categoryId);
+        $role->setValue('rol_name', 'Event participation role');
+        $role->setValue('rol_view_memberships', Role::VIEW_ROLE_MEMBERS);
+        $role->setValue('rol_leader_rights', 0);
+        $role->save();
+
+        $event = new Event($db);
+        $event->setValue('dat_cat_id', $calendar['cat_id']);
+        $event->setValue('dat_rol_id', $role->getValue('rol_id'));
+        $event->setValue('dat_headline', 'Event with participation role');
+        $event->setValue('dat_begin', '2030-05-01 09:00:00');
+        $event->setValue('dat_end', '2030-05-01 10:00:00');
+        $event->save();
+        (new RolesRights($db, 'event_participation', (int)$event->getValue('dat_id')))
+            ->saveRoles($GLOBALS['gCurrentUser']->getRoleMemberships());
+
+        $presenter = new GroupsRolesPresenter();
+        $presenter->createEditForm($role->getValue('rol_uuid'));
+        $elements = $presenter->getSmartyTemplate()->getTemplateVars('elements');
+        $this->assertSame(FormPresenter::FIELD_DISABLED, $elements['rol_cat_id']['property']);
+
+        $previousPost = $_POST;
+        try {
+            $_POST = [
+                'adm_csrf_token' => $elements['adm_csrf_token']['value'],
+                'rol_name' => $role->getValue('rol_name'),
+                'rol_leader_rights' => '1',
+            ];
+            if ($includeCategory) {
+                $ordinaryCategory = $fixture->createAndSaveCategory('Ordinary roles', 'ROL', (int)$GLOBALS['gCurrentOrgId']);
+                $_POST['rol_cat_id'] = $ordinaryCategory['cat_uuid'];
+            }
+            (new RolesService($db, $role->getValue('rol_uuid')))->save();
+        } finally {
+            $_POST = $previousPost;
+        }
+
+        $savedRole = new Role($db, $role->getValue('rol_id'));
+        $this->assertSame(1, (int)$savedRole->getValue('rol_leader_rights'));
+        $this->assertSame($categoryId, (int)$savedRole->getValue('rol_cat_id'));
+    }
+
+    /**
+     * Provide the normal submission and a submission with a disabled control value.
+     * @return array<string,array{bool}>
+     */
+    public static function eventRoleSubmissions(): array
+    {
+        return ['category omitted' => [false], 'category submitted' => [true]];
+    }
+
+    /**
+     * Moving a child organization's item to a global category preserves its ownership and display.
+     */
+    public function testMovingInventoryItemToSharedCategoryPreservesOrganization(): void
+    {
+        global $gCurrentOrgId, $gCurrentUser;
+
+        $db = $this->getDatabase();
+        $fixture = new AdmidioTestFixture($db);
+        $childId = (int)$gCurrentOrgId;
+        $parentId = $fixture->createAndSaveOrganization('Inventory parent', 'invparent')['org_id'];
+        $db->queryPrepared('UPDATE ' . TBL_ORGANIZATIONS . ' SET org_org_id_parent = NULL WHERE org_id = ?', [$parentId]);
+        $db->queryPrepared('UPDATE ' . TBL_ORGANIZATIONS . ' SET org_org_id_parent = ? WHERE org_id = ?', [$parentId, $childId]);
+        $local = $fixture->createAndSaveCategory('Local inventory category', 'IVT', $childId);
+        $shared = $fixture->createAndSaveCategory('Shared inventory category', 'IVT');
+
+        $this->withCurrentUser($gCurrentUser, $childId, true, function () use ($db, $local, $shared, $childId): void {
+            $this->assertTrue($GLOBALS['gCurrentOrganization']->isChildOrganization());
+            (new ItemService($db))->saveData(['INF-CATEGORY' => $local['cat_uuid'], 'INF-ITEMNAME' => 'Child inventory item']);
+            $uuid = $db->queryPrepared(
+                'SELECT ini_uuid FROM ' . TBL_INVENTORY_ITEMS . ' WHERE ini_cat_id = ?',
+                [$local['cat_id']]
+            )->fetchColumn();
+            $this->assertIsString($uuid);
+
+            (new ItemService($db, $uuid))->saveData(['INF-CATEGORY' => $shared['cat_uuid']]);
+
+            $row = $db->queryPrepared(
+                'SELECT ini_org_id, ini_cat_id FROM ' . TBL_INVENTORY_ITEMS . ' WHERE ini_uuid = ?',
+                [$uuid]
+            )->fetch();
+            $this->assertSame($childId, (int)$row['ini_org_id']);
+            $this->assertSame($shared['cat_id'], (int)$row['ini_cat_id']);
+
+            foreach ([false, true] as $preload) {
+                $items = new ItemsData($db, $childId);
+                if ($preload) {
+                    $items->preloadItemData([$uuid]);
+                }
+                $items->readItemData($uuid);
+                $this->assertSame($shared['cat_uuid'], $items->getValue('CATEGORY', 'database'));
+                $this->assertSame($shared['cat_name'], $items->getValue('CATEGORY'));
+                $this->assertSame($shared['cat_name'], $items->getHtmlValue('CATEGORY', $shared['cat_uuid']));
+            }
+        });
     }
 
     /**

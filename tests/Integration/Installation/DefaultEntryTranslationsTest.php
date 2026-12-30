@@ -127,6 +127,9 @@ class DefaultEntryTranslationsTest extends DatabaseTestCase
         $this->assertSame('SYS_SOCIAL_NETWORK_FIELD_URL_DESC', $field->getValue('usf_description', 'database'));
     }
 
+    /**
+     * Resolve localized CLI references and reject a literal version of a translated role name.
+     */
     public function testCliResolvesLocalizedDefaultNamesAndRejectsDuplicateRoleNames(): void
     {
         $GLOBALS['gL10n'] = new Language('de');
@@ -136,9 +139,13 @@ class DefaultEntryTranslationsTest extends DatabaseTestCase
         $resolveRoom = new \ReflectionMethod(CoreTasks::class, 'resolveRoom');
         $room = $resolveRoom->invoke(null, $GLOBALS['gL10n']->get('INS_CONFERENCE_ROOM'));
         $this->assertSame('INS_CONFERENCE_ROOM', $room->getValue('room_name', 'database'));
-        $uniqueRole = new \ReflectionMethod(CoreTasks::class, 'assertRoleNameUnique');
+        $duplicate = new Role($this->getDatabase());
+        $duplicate->saveChangesWithoutRights();
+        $duplicate->setValue('rol_name', $GLOBALS['gL10n']->get('SYS_MEMBER'));
+        $duplicate->setValue('rol_cat_id', (int)$role->getValue('rol_cat_id'));
         $this->expectException(\Admidio\Infrastructure\Exception::class);
-        $uniqueRole->invoke(null, $GLOBALS['gL10n']->get('SYS_MEMBER'), (int) $role->getValue('rol_cat_id'), 0);
+        $this->expectExceptionMessage($GLOBALS['gL10n']->get('SYS_ROLE_NAME_EXISTS_IN_ORGANIZATION'));
+        $duplicate->save();
     }
 
     public function testAnAdditionalOrganizationUsesIdsAfterChangingLanguage(): void

@@ -126,17 +126,21 @@ class ProfileFieldDefinitionTest extends DatabaseTestCase
     }
 
     /**
-     * Test that internal names stay unique
+     * Equal labels in different categories still get distinct internal names.
      *
-     * @testdox A second profile field with the same name gets a numbered internal name
+     * @testdox Profile fields in different categories get numbered internal names when their labels match
      */
-    public function testSecondProfileFieldWithTheSameNameGetsANumberedInternalName(): void
+    public function testProfileFieldsInDifferentCategoriesGetNumberedInternalNames(): void
     {
         $names = $this->asAdministrator(function () {
+            $fixture = $this->getFixture();
+            $second = $fixture->createAndSaveCategory('Second profile category', 'USF');
+            $third = $fixture->createAndSaveCategory('Third profile category', 'USF');
+
             return array(
                 $this->addField('Nick name', 'TEXT')->getValue('usf_name_intern'),
-                $this->addField('Nick name', 'TEXT')->getValue('usf_name_intern'),
-                $this->addField('Nick name', 'TEXT')->getValue('usf_name_intern')
+                $this->addField('Nick name', 'TEXT', array('usf_cat_id' => $second['cat_id']))->getValue('usf_name_intern'),
+                $this->addField('Nick name', 'TEXT', array('usf_cat_id' => $third['cat_id']))->getValue('usf_name_intern')
             );
         });
 

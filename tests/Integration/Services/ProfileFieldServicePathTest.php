@@ -232,4 +232,43 @@ class ProfileFieldServicePathTest extends AdministratorTestCase
         $this->expectException(Exception::class);
         (new ProfileFieldService($db))->saveData($values);
     }
+    /**
+     * Allow the same label in different categories and reject a move that would make it a duplicate.
+     */
+    public function testMovingProfileFieldRejectsDuplicateNameInDestination(): void
+    {
+        $db = $this->getDatabase();
+        $fixture = new AdmidioTestFixture($db);
+        $source = $fixture->createAndSaveCategory('Source fields', 'USF', (int)$GLOBALS['gCurrentOrgId']);
+        $target = $fixture->createAndSaveCategory('Target fields', 'USF', (int)$GLOBALS['gCurrentOrgId']);
+        foreach ([$source, $target] as $category) {
+            (new ProfileFieldService($db))->saveData([
+                'usf_cat_id' => $category['cat_uuid'],
+                'usf_name' => 'Department',
+                'usf_type' => 'TEXT',
+            ]);
+        }
+        $uuid = $db->queryPrepared(
+            'SELECT usf_uuid FROM ' . TBL_USER_FIELDS . ' WHERE usf_cat_id = ? AND usf_name = ?',
+            [$source['cat_id'], 'Department']
+        )->fetchColumn();
+        $this->assertIsString($uuid);
+
+        try {
+            (new ProfileFieldService($db, $uuid))->saveData(['usf_cat_id' => $target['cat_uuid']]);
+            $this->fail('The destination already contains a field with this label.');
+        } catch (Exception $exception) {
+            $this->assertSame('ORG_FIELD_EXIST', $exception->getTranslationId());
+        }
+
+        $field = new ProfileField($db);
+        $field->readDataForAdministration($uuid);
+        $this->assertSame($source['cat_id'], (int)$field->getValue('usf_cat_id'));
+
+        (new ProfileFieldService($db, $uuid))->saveData(['usf_cat_id' => $target['cat_uuid'], 'usf_name' => 'Team']);
+        $field->readDataForAdministration($uuid);
+        $this->assertSame($target['cat_id'], (int)$field->getValue('usf_cat_id'));
+        $this->assertSame('Team', $field->getValue('usf_name'));
+    }
+
 }

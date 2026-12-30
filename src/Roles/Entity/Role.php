@@ -539,7 +539,27 @@ class Role extends Entity
             throw new Exception('Role could not be saved because you are not allowed to edit roles of this category.');
         }
 
-        $returnValue = parent::save($updateFingerPrint);
+        $checkName = $this->type === self::ROLE_GROUP
+            && ($this->isNewRecord() || $this->columnsInfos['rol_name']['changed'] || $this->columnsInfos['rol_cat_id']['changed']);
+        $ownsTransaction = $checkName && !$this->db->isInTransaction();
+        if ($ownsTransaction) {
+            $this->db->startTransaction();
+        }
+
+        try {
+            if ($checkName) {
+                $this->assertGroupNameAvailable();
+            }
+            $returnValue = parent::save($updateFingerPrint);
+            if ($ownsTransaction) {
+                $this->db->endTransaction();
+            }
+        } catch (\Throwable $exception) {
+            if ($ownsTransaction) {
+                $this->db->rollback();
+            }
+            throw $exception;
+        }
 
         // after saving check if user objects have to be read in again
         if ($fieldsChanged && isset($gCurrentSession)) {
@@ -549,6 +569,45 @@ class Role extends Entity
         }
 
         return $returnValue;
+    }
+
+    /**
+     * Reject a group name already used in any organization that can see the destination category.
+     * The organization locks serialize name checks with concurrent group saves.
+     * @throws Exception
+     */
+    private function assertGroupNameAvailable(): void
+    {
+        $category = new Category($this->db, (int)$this->getValue('rol_cat_id'));
+        if ($category->getValue('cat_name_intern') === 'EVENTS') {
+            return;
+        }
+
+        $organizationId = (int)$category->getValue('cat_org_id');
+        $organizationParams = $organizationId > 0 ? array($organizationId) : array();
+        $this->db->queryPrepared(
+            'SELECT org_id FROM ' . TBL_ORGANIZATIONS
+                . ($organizationId > 0 ? ' WHERE org_id = ?' : '') . ' ORDER BY org_id FOR UPDATE',
+            $organizationParams
+        )->closeCursor();
+
+        $name = $this->getValue('rol_name', 'database');
+        $defaultNames = array('SYS_ADMINISTRATOR', 'SYS_MEMBER', 'INS_BOARD');
+        $displayName = in_array($name, $defaultNames, true) ? Language::translateIfTranslationStrId($name) : $name;
+        $names = Language::getTranslationCandidates($displayName, $defaultNames);
+        $namePlaceholders = implode(', ', array_fill(0, count($names), 'UPPER(?)'));
+        $sql = 'SELECT rol_id
+                  FROM ' . TBL_ROLES . '
+            INNER JOIN ' . TBL_CATEGORIES . ' ON cat_id = rol_cat_id
+                 WHERE UPPER(rol_name) IN (' . $namePlaceholders . ')
+                   AND rol_id <> ?
+                   AND cat_name_intern <> ?'
+                   . ($organizationId > 0 ? ' AND (cat_org_id = ? OR cat_org_id IS NULL)' : '')
+                   . ' LIMIT 1 FOR UPDATE';
+        $params = array_merge($names, array((int)$this->getValue('rol_id'), 'EVENTS'), $organizationParams);
+        if ($this->db->queryPrepared($sql, $params)->fetchColumn() !== false) {
+            throw new Exception('SYS_ROLE_NAME_EXISTS_IN_ORGANIZATION');
+        }
     }
 
     /**

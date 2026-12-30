@@ -78,11 +78,10 @@ class ProfileFieldService
      */
     public function saveData(array $formValues): void
     {
-        $categoryId = (int)$this->profileFieldRessource->getValue('usf_cat_id');
         if (array_key_exists('usf_cat_id', $formValues)) {
             $category = new Category($this->db);
             $category->readDataForAssignment($formValues['usf_cat_id'], 'USF');
-            $categoryId = (int)$category->getValue('cat_id');
+            $formValues['usf_cat_id'] = (int)$category->getValue('cat_id');
         }
 
         // lastname and firstname must always be mandatory fields and visible in registration dialog
@@ -95,21 +94,6 @@ class ProfileFieldService
         // email must always be visible in registration dialog
         if ($this->profileFieldRessource->getValue('usf_name_intern') === 'EMAIL') {
             $formValues['usf_registration'] = 1;
-        }
-
-        if (isset($formValues['usf_name'])
-            && $this->profileFieldRessource->getValue('usf_name') !== $formValues['usf_name']) {
-            // See if the field already exists
-            $sql = 'SELECT COUNT(*) AS count
-                  FROM ' . TBL_USER_FIELDS . '
-                 WHERE usf_name   = ? -- $formValues[\'usf_name\']
-                   AND usf_cat_id = ? -- $categoryId
-                   AND usf_uuid  <> ? -- $this->UUID';
-            $pdoStatement = $this->db->queryPrepared($sql, array($formValues['usf_name'], $categoryId, $this->UUID));
-
-            if ($pdoStatement->fetchColumn() > 0) {
-                throw new Exception('ORG_FIELD_EXIST');
-            }
         }
 
         // write form values in user field object

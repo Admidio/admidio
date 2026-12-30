@@ -171,6 +171,9 @@ class ListConfigurationTest extends DatabaseTestCase
     }
 
     /**
+     * Check that a private list cannot be loaded by another user through the selected read path.
+     * @param string $readMethod How the reader tries to load the list.
+     * @param bool $administrator Whether the reader has full administrator rights.
      * @dataProvider deniedPrivateListReads
      * @testdox Private list configurations are not visible to other users
      */
@@ -180,7 +183,7 @@ class ListConfigurationTest extends DatabaseTestCase
         $fixture = $this->getFixture();
         $user = $fixture->createAndSaveUser('privatereader', 'privatereader@example.local');
         if ($administrator) {
-            $role = $fixture->createAndSaveRoleWithRights('List Administrators', self::ORG_ID, ['rol_administrator' => 1]);
+            $role = $fixture->createAndSaveRoleWithRights('Private list readers', self::ORG_ID, ['rol_administrator' => 1]);
             $fixture->assignUserToRole($user['usr_id'], $role['rol_id']);
         }
         $reader = $this->loadUserInOrganization($user['usr_id'], self::ORG_ID);
