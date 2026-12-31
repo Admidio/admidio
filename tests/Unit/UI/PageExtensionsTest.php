@@ -3,14 +3,15 @@
 namespace Admidio\Tests\Unit\UI;
 
 use Admidio\Hooks\Hooks;
+use Admidio\Menu\ValueObject\MenuNode;
 use Admidio\UI\Component\PageExtensions;
 use PHPUnit\Framework\TestCase;
 use Smarty\Smarty;
 use stdClass;
 
 /**
- * The filters page_header_items, page_user_menu_items and page_notices, and the template part that
- * renders the header items.
+ * The filters page_header_items, page_user_menu_items, page_notices and page_function_items, and the
+ * template parts that render the header items and the buttons below the headline.
  */
 class PageExtensionsTest extends TestCase
 {
@@ -236,5 +237,175 @@ class PageExtensionsTest extends TestCase
         $this->assertSame('', trim($smarty->fetch('sys-template-parts/page.header-items.tpl')), 'a page frame without the variable renders nothing');
         array_map('unlink', glob($compile . '/*') ?: array());
         @rmdir($compile);
+    }
+
+    /**
+     * The buttons of a page as MenuNode::getAllItems() returns them: keyed by their id.
+     * @return array<string,array<string,mixed>>
+     */
+    private function coreButtons(): array
+    {
+        return array(
+            'menu_item_history' => array('id' => 'menu_item_history', 'name' => 'Change history', 'url' => '/history.php?a=1&b=2',
+                'icon' => 'bi bi-clock-history', 'badgeCount' => 0, 'description' => ''),
+            'menu_item_print' => array('id' => 'menu_item_print', 'name' => 'Print', 'url' => 'javascript:void(0);',
+                'icon' => 'bi bi-printer-fill', 'badgeCount' => 0, 'description' => '')
+        );
+    }
+
+    /**
+     * Render the functions menu with the given buttons.
+     * @param array<int,array<string,mixed>> $buttons The buttons as PageExtensions::getFunctionItems() returns them.
+     * @return string
+     */
+    private function renderFunctionsMenu(array $buttons): string
+    {
+        $compile = sys_get_temp_dir() . '/admidio-page-extensions-' . bin2hex(random_bytes(6));
+        $smarty = new Smarty();
+        $smarty->setTemplateDir(dirname(__DIR__, 3) . '/themes/simple/templates');
+        $smarty->setCompileDir($compile);
+        $smarty->registerPlugin('function', 'array_key_exists', 'Admidio\Infrastructure\Plugins\Smarty::arrayKeyExists');
+        $smarty->assign('menuFunctions', $buttons);
+        $smarty->assign('l10n', new class {
+            /**
+             * Return the translation ID itself, the template only needs some text.
+             * @param string $textId The ID of the text.
+             * @return string
+             */
+            public function get(string $textId): string
+            {
+                return $textId;
+            }
+        });
+        $html = $smarty->fetch('sys-template-parts/menu.functions.tpl');
+        array_map('unlink', glob($compile . '/*') ?: array());
+        @rmdir($compile);
+
+        return $html;
+    }
+
+    public function testWithoutFiltersTheButtonsOfThePageStayAsTheyAre(): void
+    {
+        $this->assertSame($this->coreButtons(), PageExtensions::getFunctionItems(new stdClass(), $this->coreButtons()),
+            'a theme can still look up a button by its id');
+    }
+
+    public function testAFilterSeesTheButtonsOfThePageAndMayChangeThem(): void
+    {
+        $page = new stdClass();
+        Hooks::addFilter(PageExtensions::HOOK_FUNCTION_ITEMS, function (array $items, object $received) use ($page): array {
+            $this->assertSame($page, $received);
+            $this->assertSame(array('menu_item_history', 'menu_item_print'), array_column($items, 'id'));
+            $items = array_values(array_filter($items, fn(array $item): bool => $item['id'] !== 'menu_item_print'));
+            array_unshift($items, array('id' => 'myplugin_act', 'name' => 'Act', 'icon' => 'bi-incognito', 'url' => '/act.php',
+                'dataMessage' => 'Sure?', 'dataHref' => "redirectPost('/act.php', {})"));
+            return $items;
+        }, 10, 2);
+
+        $items = PageExtensions::getFunctionItems($page, $this->coreButtons());
+
+        $this->assertSame(array('myplugin_act', 'menu_item_history'), array_keys($items), 'the buttons stay keyed by their id');
+        $this->assertSame('bi bi-incognito', $items['myplugin_act']['icon']);
+        $this->assertSame('yes-no', $items['myplugin_act']['buttons']);
+        $this->assertSame('/history.php?a=1&b=2', $items['menu_item_history']['url'], 'a button of the core keeps its url');
+        $this->assertArrayNotHasKey('dataMessage', $items['menu_item_history']);
+    }
+
+    public function testAFailingFilterKeepsTheButtonsOfThePage(): void
+    {
+        Hooks::addFilter(PageExtensions::HOOK_FUNCTION_ITEMS, function (array $items): array {
+            throw new \RuntimeException('broken plugin');
+        });
+
+        $this->assertSame(array('menu_item_history', 'menu_item_print'),
+            array_column(PageExtensions::getFunctionItems(new stdClass(), $this->coreButtons()), 'id'));
+    }
+
+    public function testAnInvalidButtonDropsOnlyItself(): void
+    {
+        Hooks::addFilter(PageExtensions::HOOK_FUNCTION_ITEMS, fn(array $items): array => array_merge($items, array(
+            array('name' => 'no id'),
+            array('id' => 'noname'),
+            array('id' => 'x" onclick="alert(1)', 'name' => 'Bad id'),
+            array('id' => 'badicon', 'name' => 'Bad icon', 'icon' => '"><script>'),
+            array('id' => 'badbadge', 'name' => 'Badge', 'badgeCount' => 'many'),
+            array('id' => 'nested', 'name' => 'Nested', 'items' => array(array('id' => 'child', 'name' => 'Child', 'items' => array()))),
+            'not an array',
+            array('id' => 'nopopupurl', 'name' => 'Popup', 'popup' => true),
+            array('id' => 'nohref', 'name' => 'Confirm', 'dataMessage' => 'Sure?'),
+            array('id' => 'nomessage', 'name' => 'Confirm', 'dataMessage' => '', 'dataHref' => 'doIt()'),
+            array('id' => 'otherbuttons', 'name' => 'Confirm', 'dataMessage' => 'Sure?', 'dataHref' => 'doIt()', 'buttons' => 'ok'),
+            array('id' => 'menu_item_print', 'name' => 'Second print'),
+            array('id' => 'menu', 'name' => 'Menu', 'url' => '#', 'items' => array(array('id' => 'entry', 'name' => 'Entry', 'url' => '/e')))
+        )));
+
+        $items = PageExtensions::getFunctionItems(new stdClass(), $this->coreButtons());
+
+        $this->assertSame(array('menu_item_history', 'menu_item_print', 'menu'), array_keys($items));
+        $this->assertSame('Print', $items['menu_item_print']['name'], 'a second button with the same id is dropped');
+        $this->assertSame('entry', $items['menu']['items'][0]['id']);
+    }
+
+    public function testTheFunctionsMenuRendersPopupsAndConfirmations(): void
+    {
+        Hooks::addFilter(PageExtensions::HOOK_FUNCTION_ITEMS, fn(array $items): array => array_merge($items, array(
+            array('id' => 'myplugin_dialog', 'name' => 'Dialog', 'url' => '/dialog.php?a=1&b=2', 'popup' => true,
+                'popupClass' => 'modal-lg', 'class' => 'btn-secondary'),
+            array('id' => 'myplugin_act', 'name' => 'Act', 'url' => '#', 'dataMessage' => 'Act as <strong>A & B</strong>?',
+                'dataHref' => "redirectPost('/act.php', {adm_csrf_token: 'x\"y'})"),
+            array('id' => 'myplugin_menu', 'name' => 'Menu', 'url' => '#', 'items' => array(
+                array('id' => 'myplugin_entry', 'name' => 'Entry', 'url' => '/e', 'dataMessage' => 'Sure?', 'dataHref' => 'doIt()')
+            ))
+        )));
+
+        $html = $this->renderFunctionsMenu(PageExtensions::getFunctionItems(new stdClass(), $this->coreButtons()));
+
+        $this->assertMatchesRegularExpression('/id="menu_item_history" class="nav-link btn btn-primary"\s+href="\/history.php\?a=1&amp;b=2"/', $html,
+            'a button of the core is rendered as before, with the url encoded');
+        $this->assertMatchesRegularExpression('/id="myplugin_dialog" class="nav-link btn btn-primary btn-secondary openPopup"\s+'
+            . 'href="javascript:void\(0\);" data-class="modal-lg" data-href="\/dialog.php\?a=1&amp;b=2"/', $html);
+        $this->assertMatchesRegularExpression('/id="myplugin_act" class="nav-link btn btn-primary admidio-messagebox"\s+'
+            . 'href="javascript:void\(0\);" data-buttons="yes-no" data-message="Act as &lt;strong&gt;A &amp; B&lt;\/strong&gt;\?" '
+            . 'data-href="redirectPost\(&#039;\/act.php&#039;, \{adm_csrf_token: &#039;x&quot;y&#039;\}\)"/', $html);
+        $this->assertMatchesRegularExpression('/id="myplugin_entry" class="dropdown-item icon-link admidio-messagebox"\s+href="javascript:void\(0\);"/', $html);
+    }
+
+    public function testADropdownWithAConfirmationBecomesASplitButton(): void
+    {
+        Hooks::addFilter(PageExtensions::HOOK_FUNCTION_ITEMS, fn(array $items): array => array_merge($items, array(
+            array('id' => 'myplugin_confirm', 'name' => 'Confirm', 'class' => 'btn-secondary', 'dataMessage' => 'Sure?',
+                'dataHref' => 'doIt()', 'items' => array(array('id' => 'myplugin_entry', 'name' => 'Entry', 'url' => '/e'))),
+            array('id' => 'myplugin_menu', 'name' => 'Menu', 'class' => 'btn-secondary',
+                'items' => array(array('id' => 'myplugin_other', 'name' => 'Other', 'url' => '/o')))
+        )));
+
+        $html = $this->renderFunctionsMenu(PageExtensions::getFunctionItems(new stdClass(), $this->coreButtons()));
+
+        $this->assertMatchesRegularExpression('/<a id="myplugin_confirm" class="nav-link btn btn-primary btn-secondary admidio-messagebox"\s+'
+            . 'href="javascript:void\(0\);" data-buttons="yes-no" data-message="Sure\?" data-href="doIt\(\)"/', $html,
+            'the button keeps its confirmation, the arrow opens the dropdown');
+        $this->assertStringContainsString('<a id="myplugin_menu" class="nav-link btn btn-primary dropdown-toggle btn-secondary" data-bs-toggle="dropdown"', $html,
+            'a dropdown without an action of its own keeps its classes');
+    }
+
+    public function testACoreButtonOpensAPopupWithoutJavaScriptOfThePage(): void
+    {
+        $menu = new MenuNode('admidio-menu-functions');
+        $menu->addItem('menu_item_profile_tfa', 'Two-factor', 'https://admidio.test/tfa.php?user_uuid=1', 'bi-shield-lock-fill',
+            options: array('popup' => true));
+        $menu->addItem('menu_item_contacts_create_contact', 'Create', 'https://admidio.test/new.php', 'bi-plus-circle-fill',
+            options: array('popup' => true, 'class' => 'btn-secondary', 'unknown' => 'ignored'));
+        Hooks::addFilter(PageExtensions::HOOK_FUNCTION_ITEMS, fn(array $items): array => $items);
+
+        $items = PageExtensions::getFunctionItems(new stdClass(), $menu->getAllItems());
+        $html = $this->renderFunctionsMenu($items);
+
+        $this->assertSame(array_column($menu->getAllItems(), 'url', 'id'), array_column($items, 'url', 'id'),
+            'a filter that changes nothing keeps the buttons of the core');
+        $this->assertTrue($items['menu_item_profile_tfa']['popup']);
+        $this->assertArrayNotHasKey('unknown', $items['menu_item_contacts_create_contact']);
+        $this->assertMatchesRegularExpression('/id="menu_item_profile_tfa" class="nav-link btn btn-primary openPopup"\s+'
+            . 'href="javascript:void\(0\);" data-class="" data-href="https:\/\/admidio.test\/tfa.php\?user_uuid=1"/', $html);
+        $this->assertMatchesRegularExpression('/id="menu_item_contacts_create_contact" class="nav-link btn btn-primary btn-secondary openPopup"/', $html);
     }
 }

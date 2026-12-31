@@ -305,11 +305,15 @@ class PagePresenter
      * @param string $parentMenuItemId The id of the parent item to which this item will be added.
      * @param int $badgeCount If set > 0 than a small badge with the number will be shown after the menu item name
      * @param string $description An optional description of the menu node that could be shown in some output cases
+     * @param array<string,mixed> $options Optional behaviour of the button, with the keys **class**, **popup**,
+     *                                     **popupClass**, **dataMessage**, **dataHref** and **buttons** as
+     *                                     described for the filter **page_function_items** in PageExtensions,
+     *                                     e.g. `array('popup' => true)` to open the url in the modal dialog.
      * @throws Exception
      */
-    public function addPageFunctionsMenuItem(string $id, string $name, string $url, string $icon, string $parentMenuItemId = '', int $badgeCount = 0, string $description = ''): void
+    public function addPageFunctionsMenuItem(string $id, string $name, string $url, string $icon, string $parentMenuItemId = '', int $badgeCount = 0, string $description = '', array $options = array()): void
     {
-        $this->menuNodePageFunctions->addItem($id, $name, $url, $icon, $parentMenuItemId, $badgeCount, $description);
+        $this->menuNodePageFunctions->addItem($id, $name, $url, $icon, $parentMenuItemId, $badgeCount, $description, $options);
     }
 
     /**
@@ -752,8 +756,9 @@ class PagePresenter
         $this->filterText();
         Hooks::doAction('page_before_render', $this);
 
-        // What plugins add to the frame of the page: header bar, profile menu and notices. The
-        // reduced layout has no frame, so the plugins are not asked for it.
+        // What plugins add to the frame of the page: header bar, profile menu and notices (the buttons
+        // below the headline follow further down). The reduced layout has no frame, so the plugins are
+        // not asked for it.
         $hasFrame = !$this->modeInline && !$gLayoutReduced;
         $this->smarty->assign('headerItems', $hasFrame ? PageExtensions::getHeaderItems($this) : array());
         $this->smarty->assign('userMenuItems', $hasFrame && $gValidLogin ? PageExtensions::getUserMenuItems($this) : array());
@@ -781,7 +786,9 @@ class PagePresenter
         $this->smarty->assign('hasPreviousUrl', $hasPreviousUrl);
         $this->smarty->assign('printView', $this->printView);
         $this->smarty->assign('menuNavigation', $gMenu->getAllMenuItems());
-        $this->smarty->assign('menuFunctions', $this->menuNodePageFunctions->getAllItems());
+        $this->smarty->assign('menuFunctions', $hasFrame
+            ? PageExtensions::getFunctionItems($this, $this->menuNodePageFunctions->getAllItems())
+            : $this->menuNodePageFunctions->getAllItems());
         $this->smarty->assign('templateFile', $this->templateFile);
         $this->smarty->assign('content', $this->pageContent);
         // An administrator is told about a new release of Admidio that the last update check found.

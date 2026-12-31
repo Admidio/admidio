@@ -208,10 +208,6 @@ try {
         profileJS.reloadFormerRoleMemberships();
         profileJS.reloadFutureRoleMemberships();
 
-        $("#menu_item_profile_tfa").attr("href", "javascript:void(0);");
-        $("#menu_item_profile_tfa").attr("data-href", "' . SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/profile/two_factor_authentication.php', array('user_uuid' => $getUserUuid)) . '");
-        $("#menu_item_profile_tfa").attr("class", "nav-link btn btn-primary openPopup");
-
         $("body").on("hidden.bs.modal", ".modal", function() {
             $(this).removeData("bs.modal");
             profileJS.reloadRoleMemberships();
@@ -235,7 +231,8 @@ try {
             'menu_item_profile_tfa',
             $gL10n->get('SYS_TFA'),
             SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/profile/two_factor_authentication.php', array('user_uuid' => $getUserUuid)),
-            'bi-shield-lock-fill'
+            'bi-shield-lock-fill',
+            options: array('popup' => true)
         );
     }
 

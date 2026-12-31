@@ -610,9 +610,7 @@ function messageBox(message, title, type, buttons, href, buttonTexts) {
     } else if (type === 'error') {
         $("#adm_modal_messagebox .modal-body").html("<p class=\"alert alert-danger\"><i class=\"bi bi-exclamation-triangle-fill\"  style=\"font-size: 2rem;\"></i>" + message + "</p>");
     }
-    if (typeof buttons === 'undefined') {
-        $("#adm_modal_messagebox .modal-footer").hide();
-    } else if (buttons === 'yes-no') {
+    if (buttons === 'yes-no') {
         // A message shown before this one without buttons has hidden the footer, and the buttons
         // are in it, so the dialog would have nothing to confirm with.
         $("#adm_modal_messagebox .modal-footer").show();
@@ -623,6 +621,10 @@ function messageBox(message, title, type, buttons, href, buttonTexts) {
         // An action may have hidden them while it ran, e.g. the plugin manager.
         $("#adm_messagebox_button_yes, #adm_messagebox_button_no").show();
         $("#adm_messagebox_button_yes").attr('onClick', href);
+    } else {
+        // Without the buttons "yes-no" the message has nothing to confirm. The footer is hidden, so
+        // that the "Yes" button of an earlier dialog cannot run its action for this message.
+        $("#adm_modal_messagebox .modal-footer").hide();
     }
 
     const myModalAlternative = new bootstrap.Modal("#adm_modal_messagebox");
