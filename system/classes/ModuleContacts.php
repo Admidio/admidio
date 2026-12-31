@@ -1,5 +1,6 @@
 <?php
 use Admidio\Infrastructure\Exception;
+use Admidio\Infrastructure\Service\RegistrationService;
 use Admidio\Infrastructure\Utils\SecurityUtils;
 use Admidio\UI\Presenter\PagePresenter;
 use Admidio\Users\Entity\User;
@@ -116,10 +117,12 @@ class ModuleContacts extends PagePresenter
                     // found user is member of this organization
                     if ($similarUser->getValue('usr_login_name') !== '') {
                         // Login data already exists -> Send login data again
-                        $button['description'] = $gL10n->get('SYS_USER_VALID_LOGIN') . '<br />' . $gL10n->get('SYS_REMINDER_SEND_LOGIN');
-                        $button['label'] = $gL10n->get('SYS_SEND_LOGIN_INFORMATION');
-                        $button['icon'] = 'bi-key-fill';
-                        $button['url'] = SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/registration.php', array('user_uuid' => $userUuid, 'user_uuid_assigned' => $similarUser->getValue('usr_uuid'), 'mode' => 'send_login'));
+                        if (RegistrationService::canSendLogin($similarUser)) {
+                            $button['description'] = $gL10n->get('SYS_USER_VALID_LOGIN') . '<br />' . $gL10n->get('SYS_REMINDER_SEND_LOGIN');
+                            $button['label'] = $gL10n->get('SYS_SEND_LOGIN_INFORMATION');
+                            $button['icon'] = 'bi-key-fill';
+                            $button['url'] = SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/registration.php', array('user_uuid' => $userUuid, 'user_uuid_assigned' => $similarUser->getValue('usr_uuid'), 'mode' => 'send_login'));
+                        }
                     } else {
                         // Login data are NOT available -> assign them now
                         $button['description'] = $gL10n->get('SYS_CONTACT_NO_VALID_LOGIN');
@@ -127,7 +130,9 @@ class ModuleContacts extends PagePresenter
                         $button['icon'] = 'bi-person-check-fill';
                         $button['url'] = SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/registration.php', array('user_uuid' => $userUuid, 'user_uuid_assigned' => $similarUser->getValue('usr_uuid'), 'mode' => 'assign_member'));
                     }
-                    $button['csrfToken'] = $gCurrentSession->getCsrfToken();
+                    if ($button !== array()) {
+                        $button['csrfToken'] = $gCurrentSession->getCsrfToken();
+                    }
                 }
             } else {
                 // found user is NOT a member of this organization yet

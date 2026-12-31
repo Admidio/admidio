@@ -229,6 +229,14 @@ class UserRegistration extends User
     }
 
     /**
+     * Check that the loaded user has a pending registration in this organization.
+     */
+    public function isPendingRegistration(): bool
+    {
+        return !$this->getValue('usr_valid') && !$this->tableRegistration->isNewRecord();
+    }
+
+    /**
      * Reads a record out of the table in database selected by the unique uuid column in the table.
      * The name of the column must have the syntax table_prefix, underscore and uuid. E.g. usr_uuid.
      * Per default all columns of the default table will be read and stored in the object.

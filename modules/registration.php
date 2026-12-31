@@ -71,9 +71,10 @@ try {
         $page->show();
     }
 
-    // create user objects
     $registrationUser = new UserRegistration($gDb, $gProfileFields);
-    $registrationUser->readDataByUuid($getUserUUID);
+    if (!$registrationUser->readDataByUuid($getUserUUID) || !$registrationUser->isPendingRegistration()) {
+        throw new Exception('SYS_INVALID_PAGE_VIEW');
+    }
 
     if ($getMode === 'show_similar') {
         // set headline of the script
@@ -130,7 +131,9 @@ try {
         SecurityUtils::validateCsrfToken($_POST['adm_csrf_token']);
 
         $user = new User($gDb, $gProfileFields);
-        $user->readDataByUuid($getUserUUIDAssigned);
+        if (!$user->readDataByUuid($getUserUUIDAssigned) || !RegistrationService::canSendLogin($user)) {
+            throw new Exception('SYS_NO_RIGHTS');
+        }
         $user->sendNewPassword();
 
         // delete the registration because it isn't necessary anymore

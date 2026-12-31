@@ -42,6 +42,21 @@ class RegistrationService
     }
 
     /**
+     * Check whether the current user may send new credentials to an existing member.
+     */
+    public static function canSendLogin(User $user): bool
+    {
+        global $gCurrentUser, $gSettingsManager;
+
+        return $gCurrentUser->isAdministratorRegistration()
+            && $gSettingsManager->getBool('system_notifications_enabled')
+            && $user->getValue('usr_valid')
+            && $user->getValue('usr_login_name', 'database') !== ''
+            && $user->isMemberOfOrganization()
+            && $gCurrentUser->hasRightEditProfile($user);
+    }
+
+    /**
      * User has clicked the link in his registration email, and now check if it's a valid request
      * and then confirm his registration. If manual approval is enabled, notify all authorized members
      * otherwise accept the registration.
