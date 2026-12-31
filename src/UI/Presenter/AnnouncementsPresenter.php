@@ -91,7 +91,7 @@ class AnnouncementsPresenter extends PagePresenter
         }
 
         // create module specific functions menu
-        if (count($gCurrentUser->getAllEditableCategories('ANN')) > 0) {
+        if ($gCurrentUser->getAllAssignableCategories('ANN') !== array()) {
             // show link to create new announcement
             $this->addPageFunctionsMenuItem(
                 'menu_item_announcement_add',
@@ -216,11 +216,8 @@ class AnnouncementsPresenter extends PagePresenter
             if (!$announcement->isEditable()) {
                 throw new Exception('SYS_NO_RIGHTS');
             }
-        } else {
-            // check if the user has the right to edit at least one category
-            if (count($gCurrentUser->getAllEditableCategories('ANN')) === 0) {
-                throw new Exception('SYS_NO_RIGHTS');
-            }
+        } elseif ($gCurrentUser->getAllAssignableCategories('ANN') === array()) {
+            throw new Exception('SYS_NO_RIGHTS');
         }
 
         ChangelogService::displayHistoryButton($this, 'announcements', 'announcements', !empty($getAnnUuid), array('uuid' => $announcementUUID));

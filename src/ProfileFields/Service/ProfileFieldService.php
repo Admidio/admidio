@@ -1,6 +1,7 @@
 <?php
 namespace Admidio\ProfileFields\Service;
 
+use Admidio\Categories\Entity\Category;
 use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\Database;
 use Admidio\ProfileFields\Entity\ProfileField;
@@ -22,8 +23,9 @@ class ProfileFieldService
     protected string $UUID;
 
     /**
+     * Initialize a new profile field or load an existing one for administration.
      * @param Database $database Object of the class Database. This should be the default global object **$gDb**.
-     * @param string $profileFieldUUID UUID if the profile field that should be managed within this class
+     * @param string $profileFieldUUID UUID of the existing profile field to administer, or an empty string for a new field.
      * @throws Exception
      */
     public function __construct(Database $database, string $profileFieldUUID = '')
@@ -33,7 +35,7 @@ class ProfileFieldService
         $this->UUID = $profileFieldUUID;
 
         if ($profileFieldUUID !== '') {
-            $this->profileFieldRessource->readDataByUuid($profileFieldUUID);
+            $this->profileFieldRessource->readDataForAdministration($profileFieldUUID);
         }
     }
 
@@ -69,13 +71,19 @@ class ProfileFieldService
     }
 
     /**
-     * Save already validated profile field data after checking the configured default value against its regular expression.
+     * Save validated profile field data after checking category access and the default value.
      *
      * @param array $formValues Validated profile field values.
      * @throws Exception
      */
     public function saveData(array $formValues): void
     {
+        if (array_key_exists('usf_cat_id', $formValues)) {
+            $category = new Category($this->db);
+            $category->readDataForAssignment($formValues['usf_cat_id'], 'USF');
+            $formValues['usf_cat_id'] = (int)$category->getValue('cat_id');
+        }
+
         // lastname and firstname must always be mandatory fields and visible in registration dialog
         if ($this->profileFieldRessource->getValue('usf_name_intern') === 'LAST_NAME'
             || $this->profileFieldRessource->getValue('usf_name_intern') === 'FIRST_NAME') {
@@ -86,21 +94,6 @@ class ProfileFieldService
         // email must always be visible in registration dialog
         if ($this->profileFieldRessource->getValue('usf_name_intern') === 'EMAIL') {
             $formValues['usf_registration'] = 1;
-        }
-
-        if (isset($formValues['usf_name'])
-            && $this->profileFieldRessource->getValue('usf_name') !== $formValues['usf_name']) {
-            // See if the field already exists
-            $sql = 'SELECT COUNT(*) AS count
-                  FROM ' . TBL_USER_FIELDS . '
-                 WHERE usf_name   = ? -- $formValues[\'usf_name\']
-                   AND usf_cat_id = ? -- $formValues[\'usf_cat_id\']
-                   AND usf_uuid  <> ? -- $this->UUID';
-            $pdoStatement = $this->db->queryPrepared($sql, array($formValues['usf_name'], (int)$formValues['usf_cat_id'], $this->UUID));
-
-            if ($pdoStatement->fetchColumn() > 0) {
-                throw new Exception('ORG_FIELD_EXIST');
-            }
         }
 
         // write form values in user field object

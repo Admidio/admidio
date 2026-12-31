@@ -74,7 +74,7 @@ class EventListPresenter extends PagePresenter
         $calendar = new Category($gDb);
 
         if ($getCatUuid !== '') {
-            $calendar->readDataByUuid($getCatUuid);
+            $calendar->readVisibleDataByUuid($getCatUuid, 'EVT');
         }
 
         $events = new EventRepository($gDb);
@@ -160,7 +160,7 @@ class EventListPresenter extends PagePresenter
             }
 
             // Add new event
-            if (count($gCurrentUser->getAllEditableCategories('EVT')) > 0 && $getEventUuid === '') {
+            if ($getEventUuid === '' && $gCurrentUser->getAllAssignableCategories('EVT') !== array()) {
                 $page->addPageFunctionsMenuItem('menu_item_event_add', $gL10n->get('SYS_CREATE_EVENT'), SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/events.php', array('mode' => 'new')), 'bi-plus-circle-fill');
             }
 

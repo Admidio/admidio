@@ -63,7 +63,11 @@ class EventSaveService
     /**
      * Create or edit an event from already validated event values.
      * This method must not depend on a session, HTTP request or FormPresenter object so CLI tasks can reuse it.
-     * @param array<string,mixed> $formValues
+     * @param string $eventUUID UUID of the event to update or copy, or an empty string to create an event.
+     * @param array<string,mixed> $formValues Validated values for the event and its participation settings.
+     * @param string $userUUID UUID of the participant whose assignment is being updated, if supplied.
+     * @param bool $copy Whether to create an event from the specified source event.
+     * @param string $recurrenceScope Which occurrences to update in a recurring event.
      * @throws Exception
      */
     public function saveData(string $eventUUID, array $formValues, string $userUUID = '', bool $copy = false, string $recurrenceScope = 'this'): Event
@@ -120,8 +124,8 @@ class EventSaveService
             throw new Exception('SYS_FIELD_EMPTY', array('SYS_REGISTRATION_POSSIBLE_FOR'));
         }
 
-        $calendar = new Category($gDb);
-        $calendar->readDataByUuid($formValues['cat_uuid']);
+        $calendar = new Category($this->database);
+        $calendar->readDataForAssignment($formValues['cat_uuid'] ?? null, 'EVT');
         $formValues['dat_cat_id'] = $calendar->getValue('cat_id');
 
         $isAllDay = (string)$formValues['dat_all_day'] === '1';

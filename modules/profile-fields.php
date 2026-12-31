@@ -75,7 +75,7 @@ try {
             SecurityUtils::validateCsrfToken($_POST['adm_csrf_token']);
 
             $profileFields = new ProfileField($gDb);
-            $profileFields->readDataByUuid($getProfileFieldUUID);
+            $profileFields->readDataForAdministration($getProfileFieldUUID);
             $profileFields->delete();
             echo json_encode(array('status' => 'success'));
             break;
@@ -88,7 +88,7 @@ try {
             // check if the option entry has any dependencies in the database
             if ($getOptionID > 0) {
                 $profileFields = new ProfileField($gDb);
-                $profileFields->readDataByUuid($getProfileFieldUUID);
+                $profileFields->readDataForAdministration($getProfileFieldUUID);
 
                 $option = new SelectOptions($gDb, $profileFields->getValue('usf_id'));
                 if ($option->isOptionUsed($getOptionID)) {
@@ -110,7 +110,7 @@ try {
             // check if the option entry has any dependencies in the database
             if ($getOptionID > 0) {
                 $profileFields = new ProfileField($gDb);
-                $profileFields->readDataByUuid($getProfileFieldUUID);
+                $profileFields->readDataForAdministration($getProfileFieldUUID);
 
                 $option = new SelectOptions($gDb, $profileFields->getValue('usf_id'));
                 // delete the option entry
@@ -129,7 +129,7 @@ try {
             SecurityUtils::validateCsrfToken($_POST['adm_csrf_token']);
 
             $profileFields = new ProfileField($gDb);
-            $profileFields->readDataByUuid($getProfileFieldUUID);
+            $profileFields->readDataForAdministration($getProfileFieldUUID);
             if (!empty($getOrder)) {
                 // set new order (drag and drop)
                 $profileFields->setSequence(explode(',', $getOrder));
@@ -140,6 +140,6 @@ try {
             break;
     }
 } catch (Throwable $e) {
-    handleException($e, in_array($getMode, array('save', 'delete')));
+    handleException($e, in_array($getMode, array('save', 'delete', 'check_option_entry_status', 'delete_option_entry', 'sequence'), true));
 }
 

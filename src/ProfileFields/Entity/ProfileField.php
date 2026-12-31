@@ -66,6 +66,25 @@ class ProfileField extends Entity
     }
 
     /**
+     * Load an existing profile field for administration in the current organization.
+     * @param string $uuid UUID of the profile field to administer.
+     * @throws Exception If the field does not exist or belongs to another organization.
+     */
+    public function readDataForAdministration(string $uuid): void
+    {
+        global $gCurrentOrgId;
+
+        if (!$this->readDataByUuid($uuid)) {
+            throw new Exception('SYS_INVALID_PAGE_VIEW');
+        }
+
+        $categoryOrgId = (int)$this->getValue('cat_org_id');
+        if ($categoryOrgId !== 0 && $categoryOrgId !== (int)$gCurrentOrgId) {
+            throw new Exception('SYS_NO_RIGHTS');
+        }
+    }
+
+    /**
      * Additional to the parent method visible roles array and flag will be initialized.
      * @throws Exception
      */
@@ -452,12 +471,29 @@ class ProfileField extends Entity
 
         $fieldsChanged = $this->columnsValueChanged;
 
-        // if new field than generate new name intern, otherwise no change will be made
-        if ($this->newRecord && $this->getValue('usf_name_intern') === '') {
-            $this->setValue('usf_name_intern', $this->getNewNameIntern($this->getValue('usf_name', 'database'), 1));
+        $checkName = $this->isNewRecord() || $this->columnsInfos['usf_name']['changed'] || $this->columnsInfos['usf_cat_id']['changed'];
+        $ownsTransaction = $checkName && !$this->db->isInTransaction();
+        if ($ownsTransaction) {
+            $this->db->startTransaction();
         }
 
-        $returnValue = parent::save($updateFingerPrint);
+        try {
+            if ($checkName) {
+                $this->assertNameAvailableInCategory();
+            }
+            if ($this->newRecord && $this->getValue('usf_name_intern') === '') {
+                $this->setValue('usf_name_intern', $this->getNewNameIntern($this->getValue('usf_name', 'database'), 1));
+            }
+            $returnValue = parent::save($updateFingerPrint);
+            if ($ownsTransaction) {
+                $this->db->endTransaction();
+            }
+        } catch (\Throwable $exception) {
+            if ($ownsTransaction) {
+                $this->db->rollback();
+            }
+            throw $exception;
+        }
 
         if ($fieldsChanged && isset($gCurrentSession)) {
             // all active users must renew their user data because the user field structure has been changed
@@ -465,6 +501,32 @@ class ProfileField extends Entity
         }
 
         return $returnValue;
+    }
+
+    /**
+     * Reject a profile field label already used by another field in the destination category.
+     * The category lock serializes name checks with other saves targeting that category.
+     * @throws Exception
+     */
+    private function assertNameAvailableInCategory(): void
+    {
+        $categoryId = (int)$this->getValue('usf_cat_id');
+        $this->db->queryPrepared(
+            'SELECT cat_id FROM ' . TBL_CATEGORIES . ' WHERE cat_id = ? FOR UPDATE',
+            array($categoryId)
+        )->closeCursor();
+
+        // Compare both labels as translated plain text, before HTML escaping for display.
+        $name = StringUtils::strToUpper(Language::translateIfTranslationStrId($this->getValue('usf_name', 'database')));
+        $statement = $this->db->queryPrepared(
+            'SELECT usf_name FROM ' . TBL_USER_FIELDS . ' WHERE usf_cat_id = ? AND usf_id <> ? FOR UPDATE',
+            array($categoryId, (int)$this->getValue('usf_id'))
+        );
+        foreach ($statement->fetchAll(\PDO::FETCH_COLUMN) as $existingName) {
+            if (StringUtils::strToUpper(Language::translateIfTranslationStrId($existingName)) === $name) {
+                throw new Exception('ORG_FIELD_EXIST');
+            }
+        }
     }
 
     /**

@@ -9,7 +9,11 @@
         <div class="card-body">
             {include 'sys-template-parts/form.input.tpl' data=$elements['rol_name']}
             {include 'sys-template-parts/form.multiline.tpl' data=$elements['rol_description']}
-            {include 'sys-template-parts/form.select.tpl' data=$elements['rol_cat_id']}
+            {if $eventRole}
+                {include 'sys-template-parts/form.input.tpl' data=$elements['rol_cat_id']}
+            {else}
+                {include 'sys-template-parts/form.select.tpl' data=$elements['rol_cat_id']}
+            {/if}
         </div>
     </div>
     <div class="card admidio-field-group">

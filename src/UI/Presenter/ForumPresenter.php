@@ -71,7 +71,7 @@ class ForumPresenter extends PagePresenter
      */
     protected function createSharedHeader(string $view): void
     {
-        global $gCurrentUser, $gL10n, $gDb, $gSettingsManager, $gCurrentOrganization;
+        global $gCurrentUser, $gL10n, $gDb, $gSettingsManager, $gCurrentOrganization, $gValidLogin;
 
         $this->setHeadline($gL10n->get('SYS_FORUM'));
 
@@ -83,15 +83,24 @@ class ForumPresenter extends PagePresenter
             );
         }
 
-        // show link to create new topic
-        $this->addPageFunctionsMenuItem(
-            'menu_item_forum_topic_add',
-            $gL10n->get('SYS_CREATE_TOPIC'),
-            ADMIDIO_URL . FOLDER_MODULES . '/forum.php?mode=topic_edit',
-            'bi-plus-circle-fill'
-        );
+        $hasAssignableCategory = $gValidLogin && $gCurrentUser->getAllAssignableCategories('FOT') !== array();
+        // Keep the sign-in entry point for visitors to a public forum.
+        if (!$gValidLogin || $hasAssignableCategory) {
+            $this->addPageFunctionsMenuItem(
+                'menu_item_forum_topic_add',
+                $gL10n->get('SYS_CREATE_TOPIC'),
+                ADMIDIO_URL . FOLDER_MODULES . '/forum.php?mode=topic_edit',
+                'bi-plus-circle-fill'
+            );
+        }
 
         if ($gCurrentUser->isAdministratorForum()) {
+            if (!$hasAssignableCategory) {
+                $this->smarty->append('infoAlerts', array(
+                    'type' => 'warning',
+                    'value' => $gL10n->get('SYS_NO_FORUM_CATEGORY_AVAILABLE')
+                ));
+            }
             $this->addPageFunctionsMenuItem(
                 'menu_item_forum_categories',
                 $gL10n->get('SYS_EDIT_CATEGORIES'),

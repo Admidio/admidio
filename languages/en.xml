@@ -1411,6 +1411,7 @@
   <string name="SYS_NO_DEFAULT_ROLE_FOR_USER">The role management contains no default role for new users. Please contact an administrator who can edit this setting.</string>
   <string name="SYS_NO_ENTRIES">No entries available.</string>
   <string name="SYS_NO_ENTRY">Requested entry does not exist in the database.</string>
+  <string name="SYS_NO_FORUM_CATEGORY_AVAILABLE">No forum category is available for creating a topic in this organization.</string>
   <string name="SYS_NO_LEADER">No leader</string>
   <string name="SYS_NO_LOGIN_DATA">Don't have a login name and password?</string>
   <string name="SYS_NO_MATCHING_ENTRIES">No matching entries found.</string>
@@ -1822,7 +1823,7 @@
   <string name="SYS_ROLE_MEMBERSHIP_IN_PERIOD">Members in period:</string>
   <string name="SYS_ROLE_MEMBERSHIP_OTHER_ORG">Role memberships of other organizations</string>
   <string name="SYS_ROLE_MEMBERSHIP_TO">to</string>
-  <string name="SYS_ROLE_NAME_EXISTS">A role with this name already exists in this category.</string>
+  <string name="SYS_ROLE_NAME_EXISTS_IN_ORGANIZATION">A role with this name already exists in the organization.</string>
   <string name="SYS_ROLE_PAST">Past role</string>
   <string name="SYS_ROLE_RIGHTS">Role rights</string>
   <string name="SYS_ROLE_SELECTION">Role selection</string>

@@ -9,10 +9,14 @@
 
 namespace Admidio\Tests\Integration\Events;
 
+use Admidio\Categories\Entity\Category;
 use Admidio\Events\Entity\Event;
 use Admidio\Events\Repository\EventRecurrenceRepository;
 use Admidio\Events\Repository\EventRepository;
 use Admidio\Events\Service\EventICalExportService;
+use Admidio\Events\Service\EventService;
+use Admidio\Infrastructure\Exception;
+use Admidio\Tests\Support\AdmidioTestFixture;
 use Admidio\Events\ValueObject\EventRecurrenceRule;
 use Admidio\Tests\Support\AdministratorTestCase;
 use DateTimeImmutable;
@@ -85,6 +89,137 @@ class EventICalExportTest extends AdministratorTestCase
         $service = new EventICalExportService($this->getDatabase(), $timezone);
 
         return (string) $service->createCalendar($events->getDataSet()['recordset']);
+    }
+
+    /**
+     * The export entry point returns a calendar for a visible event or calendar and rejects both after a move.
+     * @param bool $singleEvent Whether to export one event or filter the export by calendar.
+     * @dataProvider exportTargets
+     */
+    public function testExportChecksVisibility(bool $singleEvent): void
+    {
+        global $gCurrentOrgId, $gSettingsManager, $gTimezone;
+
+        $db = $this->getDatabase();
+        $fixture = new AdmidioTestFixture($db);
+        $eventId = $this->createEvent('Visible export event', '2030-05-01 18:00:00', '2030-05-01 20:00:00');
+        $event = new Event($db, $eventId);
+        $category = new Category($db, (int)$event->getValue('dat_cat_id'));
+        $eventUuid = $singleEvent ? $event->getValue('dat_uuid') : '';
+        $categoryUuid = $singleEvent ? '' : $category->getValue('cat_uuid');
+        $otherOrg = $fixture->createAndSaveOrganization('Other organization', 'icalother', (int)$gCurrentOrgId);
+        $previousSetting = $gSettingsManager->getBool('events_ical_export_enabled');
+        $previousTimezone = $gTimezone;
+        $gTimezone = 'UTC';
+        $gSettingsManager->set('events_ical_export_enabled', '1');
+
+        try {
+            $service = new EventService($db);
+            $body = $this->captureCalendarExport($service, $eventUuid, $categoryUuid);
+            $this->assertStringContainsString('BEGIN:VCALENDAR', $body);
+            $this->assertStringContainsString('SUMMARY:Visible export event', $body);
+
+            $category->setValue('cat_org_id', $otherOrg['org_id']);
+            $category->save();
+
+            ob_start();
+            try {
+                $service->exportICal($eventUuid, $categoryUuid, '2030-05-01', '2030-05-02');
+                $this->fail('The export must reject a record outside the active organization.');
+            } catch (Exception $exception) {
+                $this->assertSame('SYS_NO_RIGHTS', $exception->getTranslationId());
+                $this->assertSame('', ob_get_contents());
+            } finally {
+                ob_end_clean();
+            }
+        } finally {
+            $gTimezone = $previousTimezone;
+            $gSettingsManager->set('events_ical_export_enabled', $previousSetting ? '1' : '0');
+        }
+    }
+
+    /**
+     * Capture the export body in CLI PHPUnit after its own output has already sent the headers.
+     * @param EventService $service Entry point responsible for exporting the calendar.
+     * @param string $eventUuid Event to export, or an empty string for a calendar export.
+     * @param string $categoryUuid Calendar to export when no event was selected.
+     * @return string Calendar response body.
+     */
+    private function captureCalendarExport(EventService $service, string $eventUuid, string $categoryUuid): string
+    {
+        $serviceFile = (new \ReflectionClass(EventService::class))->getFileName();
+        $previousHandler = set_error_handler(static function (int $level, string $message, string $file, int $line) use ($serviceFile, &$previousHandler): bool {
+            if ($level === E_WARNING && $file === $serviceFile
+                && str_starts_with($message, 'Cannot modify header information - headers already sent')) {
+                return true;
+            }
+
+            return $previousHandler === null ? false : (bool)$previousHandler($level, $message, $file, $line);
+        });
+        ob_start();
+        try {
+            $service->exportICal($eventUuid, $categoryUuid, '2030-05-01', '2030-05-02');
+            return ob_get_contents();
+        } finally {
+            ob_end_clean();
+            restore_error_handler();
+        }
+    }
+
+    /**
+     * Provide both iCalendar export targets.
+     * @return array<string,array{bool}>
+     */
+    public static function exportTargets(): array
+    {
+        return ['single event' => [true], 'calendar' => [false]];
+    }
+
+    /**
+     * Reject invalid export targets before writing any calendar data.
+     * @param string $target Whether the request names an unknown event, an unknown calendar, or a category of another type.
+     * @dataProvider invalidExportTargets
+     */
+    public function testExportRejectsInvalidTargets(string $target): void
+    {
+        global $gCurrentOrgId, $gSettingsManager;
+
+        $db = $this->getDatabase();
+        $missingUuid = '11111111-1111-4111-8111-111111111111';
+        $eventUuid = $target === 'event' ? $missingUuid : '';
+        $categoryUuid = match ($target) {
+            'calendar' => $missingUuid,
+            'wrong type' => (new AdmidioTestFixture($db))
+                ->createAndSaveCategory('Visible links category', 'LNK', (int)$gCurrentOrgId)['cat_uuid'],
+            default => '',
+        };
+        $previousSetting = $gSettingsManager->getBool('events_ical_export_enabled');
+        $gSettingsManager->set('events_ical_export_enabled', '1');
+
+        ob_start();
+        try {
+            (new EventService($db))->exportICal($eventUuid, $categoryUuid);
+            $this->fail('An invalid export target must be rejected.');
+        } catch (Exception $exception) {
+            $this->assertSame('SYS_NO_RIGHTS', $exception->getTranslationId());
+            $this->assertSame('', ob_get_contents());
+        } finally {
+            ob_end_clean();
+            $gSettingsManager->set('events_ical_export_enabled', $previousSetting ? '1' : '0');
+        }
+    }
+
+    /**
+     * Provide invalid targets for both branches of the export entry point.
+     * @return array<string,array{string}>
+     */
+    public static function invalidExportTargets(): array
+    {
+        return [
+            'unknown event' => ['event'],
+            'unknown calendar' => ['calendar'],
+            'visible category of another type' => ['wrong type'],
+        ];
     }
 
     /**

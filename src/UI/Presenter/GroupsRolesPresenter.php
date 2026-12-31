@@ -374,14 +374,23 @@ class GroupsRolesPresenter extends PagePresenter
             3,
             array('property' => ($eventRole ? FormPresenter::FIELD_READONLY : FormPresenter::FIELD_DEFAULT), 'maxLength' => 4000)
         );
-        $form->addSelectBoxForCategories(
-            'rol_cat_id',
-            $gL10n->get('SYS_CATEGORY'),
-            $gDb,
-            ($eventRole ? 'ROL_EVENT' : 'ROL'),
-            FormPresenter::SELECT_BOX_MODUS_EDIT,
-            array('property' => ($eventRole ? FormPresenter::FIELD_READONLY : FormPresenter::FIELD_REQUIRED), 'defaultValue' => $role->getValue('cat_uuid'))
-        );
+        if ($eventRole) {
+            $form->addInput(
+                'rol_cat_id',
+                $gL10n->get('SYS_CATEGORY'),
+                $role->getValue('cat_name'),
+                array('property' => FormPresenter::FIELD_DISABLED)
+            );
+        } else {
+            $form->addSelectBoxForCategories(
+                'rol_cat_id',
+                $gL10n->get('SYS_CATEGORY'),
+                $gDb,
+                'ROL',
+                FormPresenter::SELECT_BOX_MODUS_EDIT,
+                array('property' => FormPresenter::FIELD_REQUIRED, 'defaultValue' => $role->getValue('cat_uuid'))
+            );
+        }
         if ($gSettingsManager->getInt('mail_module_enabled') > 0) {
             $selectBoxEntries = array(0 => $gL10n->get('SYS_NOBODY'), 1 => $gL10n->get('SYS_ROLE_MEMBERS'), 2 => $gL10n->get('ORG_REGISTERED_USERS'), 3 => $gL10n->get('SYS_ALSO_VISITORS'));
             $form->addSelectBox(

@@ -35,7 +35,7 @@ class ProfileFieldsPresenter extends PagePresenter
      */
     public function createEditForm(string $profileFieldUUID = ''): void
     {
-        global $gCurrentSession, $gL10n, $gCurrentOrgId, $gDb, $gSettingsManager;
+        global $gCurrentSession, $gL10n, $gDb, $gSettingsManager;
 
         // add select2 files for the default value select box
         $this->addCssFile(ADMIDIO_URL . FOLDER_LIBS . '/select2/css/select2.css');
@@ -47,19 +47,13 @@ class ProfileFieldsPresenter extends PagePresenter
         $userField = new ProfileField($gDb);
 
         if ($profileFieldUUID !== '') {
-            $userField->readDataByUuid($profileFieldUUID);
+            $userField->readDataForAdministration($profileFieldUUID);
 
             // hidden must be 0, if the flag should be set
             if ($userField->getValue('usf_hidden') == 1) {
                 $userField->setValue('usf_hidden', 0);
             } else {
                 $userField->setValue('usf_hidden', 1);
-            }
-
-            // Check whether the field belongs to the current organization
-            if ($userField->getValue('cat_org_id') > 0
-                && (int)$userField->getValue('cat_org_id') !== $gCurrentOrgId) {
-                throw new Exception('SYS_NO_RIGHTS');
             }
         } else {
             // default values for a new field
@@ -266,7 +260,10 @@ class ProfileFieldsPresenter extends PagePresenter
                 $gDb,
                 'USF',
                 FormPresenter::SELECT_BOX_MODUS_EDIT,
-                array('property' => FormPresenter::FIELD_REQUIRED, 'defaultValue' => $userField->getValue('cat_uuid'))
+                array(
+                    'property' => FormPresenter::FIELD_REQUIRED,
+                    'defaultValue' => $userField->getValue('cat_uuid')
+                )
             );
         }
         $userFieldText = array(

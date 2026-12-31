@@ -10,6 +10,9 @@ use Admidio\UI\Component\CollapsibleHtml;
 use Admidio\Weblinks\Entity\Weblink;
 use Admidio\Weblinks\Service\WeblinksService;
 
+/**
+ * Render the weblink overview, edit form and redirect page.
+ */
 class WeblinksPresenter extends PagePresenter
 {
     /**
@@ -26,7 +29,7 @@ class WeblinksPresenter extends PagePresenter
         $headline = $gL10n->get('SYS_WEBLINKS');
         $category = new Category($gDb);
         if ($categoryUUID !== '') {
-            $category->readDataByUuid($categoryUUID);
+            $category->readVisibleDataByUuid($categoryUUID, 'LNK');
             $headline .= ' - ' . $category->getValue('cat_name');
         }
         $this->setHeadline($headline);
@@ -45,7 +48,7 @@ class WeblinksPresenter extends PagePresenter
         }
 
         if ($linkUUID === '') {
-            if (count($gCurrentUser->getAllEditableCategories('LNK')) > 0) {
+            if ($gCurrentUser->getAllAssignableCategories('LNK') !== array()) {
                 $this->addPageFunctionsMenuItem('menu_item_links_add', $gL10n->get('SYS_CREATE_WEBLINK'),
                     SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/weblinks.php', array('mode' => 'edit')), 'bi-plus-circle-fill');
             }
@@ -130,6 +133,11 @@ class WeblinksPresenter extends PagePresenter
         $this->addHtmlByTemplate('modules/weblinks.cards.tpl');
     }
 
+    /**
+     * Edit an existing weblink or create one when a category can be assigned.
+     * @param string $uuid UUID of the weblink to edit, or an empty string for a new link.
+     * @throws Exception
+     */
     public function createEditForm(string $uuid): void
     {
         global $gDb, $gCurrentUser, $gCurrentSession, $gL10n;
@@ -139,7 +147,7 @@ class WeblinksPresenter extends PagePresenter
             if (!$link->readDataByUuid($uuid) || !$link->isEditable()) {
                 throw new Exception('SYS_NO_RIGHTS');
             }
-        } elseif (count($gCurrentUser->getAllEditableCategories('LNK')) === 0) {
+        } elseif ($gCurrentUser->getAllAssignableCategories('LNK') === array()) {
             throw new Exception('SYS_NO_RIGHTS');
         }
 

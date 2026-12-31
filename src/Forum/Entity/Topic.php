@@ -3,7 +3,6 @@
 namespace Admidio\Forum\Entity;
 
 use Admidio\Categories\Entity\Category;
-use Admidio\Categories\Service\CategoryService;
 use Admidio\Infrastructure\Database;
 use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\Entity\Entity;
@@ -308,13 +307,14 @@ class Topic extends Entity
      */
     public function save(bool $updateFingerPrint = true): bool
     {
+        global $gCurrentUser;
+
         if ($this->newRecord && empty($this->getValue('fot_cat_id'))) {
-            // if only one category is available, then set this category as default
-            $categoryServices = new CategoryService($this->db, 'FOT');
-            $categories = $categoryServices->getVisibleCategories();
-            if (count($categories) === 1) {
-                $this->setValue('fot_cat_id', $categories[0]['cat_id']);
+            $categoryIds = $gCurrentUser->getAllAssignableCategories('FOT');
+            if (count($categoryIds) !== 1) {
+                throw new Exception('SYS_NO_RIGHTS');
             }
+            $this->setValue('fot_cat_id', $categoryIds[0]);
         }
 
         $this->db->startTransaction();
@@ -346,23 +346,12 @@ class Topic extends Entity
      */
     public function setValue(string $columnName, mixed $newValue, bool $checkValue = true): bool
     {
-        global $gCurrentUser;
-
         if (str_starts_with($columnName, 'fop_')) {
             return $this->firstPost->setValue($columnName, $newValue, $checkValue);
         } elseif ($columnName === 'fot_cat_id') {
-            if (is_int($newValue)) {
-                if (!in_array($newValue, $gCurrentUser->getAllEditableCategories('FOT'))) {
-                    throw new Exception('You are not allowed to create a post in this category.');
-                }
-            } else {
-                if (!in_array($newValue, $gCurrentUser->getAllEditableCategories('FOT', 'uuid'))) {
-                    throw new Exception('You are not allowed to create a post in this category.');
-                }
-                $category = new Category($this->db);
-                $category->readDataByUuid($newValue);
-                $newValue = $category->getValue('cat_id');
-            }
+            $category = new Category($this->db);
+            $category->readDataForAssignment($newValue, 'FOT');
+            $newValue = (int)$category->getValue('cat_id');
         }
 
         return parent::setValue($columnName, $newValue, $checkValue);

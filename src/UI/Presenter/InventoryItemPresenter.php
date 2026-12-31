@@ -255,7 +255,7 @@ class InventoryItemPresenter extends PagePresenter
                             )
                         );
                     } elseif ($categoryService->count() > 0) {
-                        if (!empty($categoryService->getEditableCategories())) {
+                        if (!empty($gCurrentUser->getAllAssignableCategories('IVT'))) {
                             $form->addSelectBoxForCategories(
                                 'INF-' . $infNameIntern,
                                 $gL10n->get('SYS_CATEGORY'),
@@ -264,7 +264,7 @@ class InventoryItemPresenter extends PagePresenter
                                 FormPresenter::SELECT_BOX_MODUS_EDIT,
                                 array(
                                     'property' => FormPresenter::FIELD_REQUIRED,
-                                    'defaultValue' => $items->getValue($infNameIntern, 'database'),
+                                    'defaultValue' => $items->getValue($infNameIntern, 'database')
                                 )
                             );
                         } else {
@@ -601,7 +601,7 @@ class InventoryItemPresenter extends PagePresenter
                         );
 
                     } elseif ($categoryService->count() > 0) {
-                        if (!empty($gCurrentUser->getAllEditableCategories('IVT'))) {
+                        if (!empty($gCurrentUser->getAllAssignableCategories('IVT'))) {
                             $form->addSelectBoxForCategories(
                                 'INF-' . $infNameIntern,
                                 $gL10n->get('SYS_CATEGORY'),
@@ -615,21 +615,13 @@ class InventoryItemPresenter extends PagePresenter
                                 )
                             );
                         } else {
-                            $categories = array();
-                            foreach ($categoryService->getVisibleCategories() as $category) {
-                                $categories[$category['cat_uuid']] = $category['cat_name'];
-                            }
-
-                            $form->addSelectBox(
+                            $form->addInput(
                                 'INF-' . $infNameIntern,
                                 $gL10n->get('SYS_CATEGORY'),
-                                $categories,
-                                array(
-                                    'property' => FormPresenter::FIELD_REQUIRED,
-                                    'defaultValue' => $items->getValue($infNameIntern, 'database'),
-                                    'toggleable' => true
-                                )
+                                $items->getValue($infNameIntern),
+                                array('type' => 'text', 'property' => FormPresenter::FIELD_DISABLED)
                             );
+                            $this->smarty->append('infoAlerts', array('type' => 'warning', 'value' => $gL10n->get('SYS_INVENTORY_NO_EDITABLE_CATEGORIES')));
                         }
                     }
                     break;
