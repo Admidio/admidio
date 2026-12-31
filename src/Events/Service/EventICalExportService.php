@@ -111,7 +111,8 @@ final class EventICalExportService
     }
 
     /**
-     * Create an iCalendar document from the authorized event records and optional recurrence rules.
+     * Create an iCalendar document, expanding only series that stay within the export scope.
+     * Export the supplied occurrences of other series as standalone events.
      *
      * @param array<int,array<string,mixed>> $eventRecords Database records of the events to export.
      * @param array<int,int> $visibleCategoryIds Category IDs visible to the owner of the export.
@@ -512,9 +513,9 @@ final class EventICalExportService
     }
 
     /**
-     * Reads the recurrence rules of all events that belong to a recurrence. The master record of
-     * each recurrence is read independently of the given event records, but remains restricted to
-     * the visible event categories and optional calendar scope of the export.
+     * Read recurrence rules whose master and all stored occurrences are within the export's calendar
+     * scope. Check even cancelled occurrences and those outside the requested date range, because
+     * clients can generate those slots from the rule.
      * @param array<int,array<string,mixed>> $eventRecords Database records of the exported events.
      * @param array<int,int> $visibleCategoryIds Category IDs visible to the export owner.
      * @param string $categoryUuid Optional calendar UUID that restricts the export scope.
@@ -538,6 +539,7 @@ final class EventICalExportService
             return array();
         }
 
+        $categoryPlaceholders = Database::getQmForValues($visibleCategoryIds);
         $sql = 'SELECT dat.*, evr.*
                   FROM ' . TBL_EVENT_RECURRENCES . ' AS evr
             INNER JOIN ' . TBL_EVENTS . ' AS dat
@@ -545,12 +547,20 @@ final class EventICalExportService
             INNER JOIN ' . TBL_CATEGORIES . ' AS cat
                     ON cat.cat_id = dat.dat_cat_id
                  WHERE evr.evr_id IN (' . Database::getQmForValues($recurrenceIds) . ')
-                   AND dat.dat_cat_id IN (' . Database::getQmForValues($visibleCategoryIds) . ')';
+                   AND dat.dat_cat_id IN (' . $categoryPlaceholders . ')';
         $queryParams = array_merge(array_values($recurrenceIds), $visibleCategoryIds);
         if ($categoryUuid !== '') {
             $sql .= ' AND cat.cat_uuid = ?';
             $queryParams[] = $categoryUuid;
+            $outsideScope = 'occurrence.dat_cat_id <> dat.dat_cat_id';
+        } else {
+            $outsideScope = 'occurrence.dat_cat_id NOT IN (' . $categoryPlaceholders . ')';
+            $queryParams = array_merge($queryParams, $visibleCategoryIds);
         }
+        $sql .= ' AND NOT EXISTS (SELECT 1
+                                  FROM ' . TBL_EVENTS . ' AS occurrence
+                                 WHERE occurrence.dat_evr_id = evr.evr_id
+                                   AND ' . $outsideScope . ')';
         $statement = $this->database->queryPrepared($sql, $queryParams);
 
         $recurrenceRepository = new EventRecurrenceRepository($this->database);
