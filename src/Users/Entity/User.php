@@ -1842,10 +1842,11 @@ class User extends Entity
     /**
      * Checks if this user is a member of the organization. The organization is the current organization of
      * the session or the organization that was set to this object by setOrganization().
+     * @param bool $requireActiveAccount Also check the current account status in the database.
      * @return bool Return true if user is member of the organization.
      * @throws Exception
      */
-    public function isMemberOfOrganization(): bool
+    public function isMemberOfOrganization(bool $requireActiveAccount = false): bool
     {
         // Check if user is currently member of a role of an organisation
         $validMembership = Membership::getSqlValidCondition();
@@ -1859,14 +1860,15 @@ class User extends Entity
                    AND rol_valid  = true
                    AND ' . $validMembership['sql'] . '
                    AND cat_org_id = ? -- $this->organizationId';
+        if ($requireActiveAccount) {
+            $sql .= '
+                   AND EXISTS (SELECT 1 FROM ' . TBL_USERS . '
+                                 WHERE usr_id = mem_usr_id AND usr_valid = true)';
+        }
         $queryParams = array((int)$this->getValue('usr_id'), ...$validMembership['params'], $this->organizationId);
         $pdoStatement = $this->db->queryPrepared($sql, $queryParams);
 
-        if ($pdoStatement->rowCount() > 0) {
-            return true;
-        }
-
-        return false;
+        return $pdoStatement->fetchColumn() !== false;
     }
 
     /**

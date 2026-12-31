@@ -110,6 +110,10 @@ if (array_key_exists('gCurrentSession', $_SESSION)) {
         unset($_SESSION['gCurrentSession']);
     } else {
         $gCurrentSession->refresh();
+        if ($gCurrentSession->wasRestoredByAutoLogin()) {
+            // The token supplies the user and organization for the restored session.
+            $gCurrentSession->initializeObjects();
+        }
     }
 }
 
@@ -210,35 +214,20 @@ if ($gCurrentSession->hasObject('gCurrentUser')) {
      * @var User $gCurrentUser The current user object of the registered user. For visitors, there will be no data loaded.
      */
     $gCurrentUser  =& $gCurrentSession->getObject('gCurrentUser');
-    /**
-     * @var int $gCurrentUserId The ID of the current registered user or 0 if it's a visitor.
-     */
-    $gCurrentUserId = $gCurrentUser->getValue('usr_id');
-    $gCurrentUserUUID = $gCurrentUser->getValue('usr_uuid');
-
-    // checks if user in database session is the same as in php session
-    if ($gCurrentUserId !== $sesUsrId) {
-        $gCurrentUser->clear();
-        $gCurrentSession->setValue('ses_usr_id', '');
+    if ($gCurrentUser->getValue('usr_id') === $sesUsrId && $sesUsrId > 0
+        && ($_SESSION['gCurrentUserDate'] ?? '') !== DATE_NOW) {
+        // Reload the user and all derived permissions at the membership date boundary.
+        $gCurrentUser->readDataById($sesUsrId);
     }
 } else {
     // create an object with current user field structure und user object
     $gProfileFields = new ProfileFields($gDb, $gCurrentOrgId);
     $gCurrentUser   = new User($gDb, $gProfileFields, $sesUsrId);
-    $gCurrentUserId = $gCurrentUser->getValue('usr_id');
-    $gCurrentUserUUID = $gCurrentUser->getValue('usr_uuid');
-
-    // if a session is created with auto login then update user login data
-    // if a user object is created and session has usr_id then this is an auto login,
-    // and we should update the login data and count logins
-    if ($sesUsrId > 0) {
-        $gCurrentUser->updateLoginData();
-    }
-
     // save all data in session
     $gCurrentSession->addObject('gProfileFields', $gProfileFields);
     $gCurrentSession->addObject('gCurrentUser', $gCurrentUser);
 }
+$_SESSION['gCurrentUserDate'] = DATE_NOW;
 
 // create a global menu object that reads the menu structure only once
 if ($gCurrentSession->hasObject('gMenu')) {
@@ -252,12 +241,25 @@ if ($gCurrentSession->hasObject('gMenu')) {
     $gCurrentSession->addObject('gMenu', $gMenu);
 }
 
-// check session if user login is valid
+// Validate the login before modules can use the user or cached permissions.
 if ($sesUsrId > 0) {
-    if ($gCurrentSession->isValidLogin($gCurrentUserId)) {
+    if ($gCurrentSession->isValidLogin($gCurrentUser->getValue('usr_id'))
+        && $gCurrentUser->isMemberOfOrganization(requireActiveAccount: true)) {
         $gValidLogin = true;
     } else {
-        $gCurrentUser->clear();
+        $gCurrentSession->revokeLogin();
+    }
+} elseif ($gCurrentUser->getValue('usr_id') > 0) {
+    $gCurrentUser->clear();
+}
+
+$gCurrentUserId = $gCurrentUser->getValue('usr_id');
+$gCurrentUserUUID = $gCurrentUser->getValue('usr_uuid');
+
+if ($gValidLogin) {
+    $gCurrentSession->completeAutoLogin();
+    if ($gCurrentSession->wasRestoredByAutoLogin()) {
+        $gCurrentUser->updateLoginData();
     }
 }
 

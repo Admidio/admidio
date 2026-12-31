@@ -60,6 +60,8 @@ class Session extends Entity
      * @var AutoLogin|null Object of table auto login that will handle an auto login
      */
     protected ?AutoLogin $mAutoLogin;
+    private bool $restoredByAutoLogin = false;
+    private bool $autoLoginNeedsRefresh = false;
     /**
      * @var string
      */
@@ -308,24 +310,79 @@ class Session extends Entity
     {
         global $gSettingsManager;
 
-        if ($userId > 0) {
-            if ((int)$this->getValue('ses_usr_id') === $userId) {
-                // session has a user assigned -> check if login is still valid
-                $timeGap = time() - strtotime($this->getValue('ses_timestamp', 'Y-m-d H:i:s'));
-
-                // Check how long the user was inactive. If time range is too long -> logout
-                // if user has auto login than session is also valid
-                if (isset($this->mAutoLogin) || $timeGap < $gSettingsManager->getInt('logout_minutes') * 60) {
-                    return true;
-                }
-            }
-
-            // user was inactive -> clear user data and remove him from session
-            // something is wrong -> clear user data
-            $this->clearUserData();
+        if ($userId <= 0 || (int)$this->getValue('ses_usr_id') !== $userId) {
+            return false;
         }
 
-        return false;
+        $timeGap = time() - strtotime($this->getValue('ses_timestamp', 'Y-m-d H:i:s'));
+        return isset($this->mAutoLogin) || $timeGap < $gSettingsManager->getInt('logout_minutes') * 60;
+    }
+
+    /**
+     * Remove an invalid login while keeping the session available to the guest.
+     * @throws Exception
+     */
+    public function revokeLogin(): void
+    {
+        $this->clearUserData();
+        $this->setValue('ses_authentication_time', null);
+        $this->setValue('ses_authentication_methods', null);
+        $this->setValue('ses_external_session_id', null);
+        $this->revokeAutoLogin();
+    }
+
+    /**
+     * Delete the persistent login for this session and expire its browser cookie.
+     * @throws Exception
+     */
+    private function revokeAutoLogin(): void
+    {
+        if (isset($this->mAutoLogin)) {
+            $this->mAutoLogin->delete();
+            $this->mAutoLogin = null;
+            self::setCookie($this->cookieAutoLoginId, '', 1);
+            unset($_COOKIE[$this->cookieAutoLoginId]);
+        }
+    }
+
+    /**
+     * Return whether a persistent login restored the session's identity in this request.
+     */
+    public function wasRestoredByAutoLogin(): bool
+    {
+        return $this->restoredByAutoLogin;
+    }
+
+    /**
+     * Complete auto login after the session user has passed the login checks.
+     * @throws Exception
+     */
+    public function completeAutoLogin(): void
+    {
+        if (!isset($this->mAutoLogin) || (!$this->autoLoginNeedsRefresh && !$this->restoredByAutoLogin)) {
+            return;
+        }
+
+        if ($this->autoLoginNeedsRefresh) {
+            $this->rotateAutoLoginCookie();
+        }
+        $this->markAutoLoginAuthentication();
+    }
+
+    /**
+     * Rotate the submitted persistent login token and send its replacement cookie.
+     * @throws Exception
+     */
+    private function rotateAutoLoginCookie(): void
+    {
+        $autoLoginId = $this->mAutoLogin->generateAutoLoginId((int)$this->getValue('ses_usr_id'));
+        $this->mAutoLogin->setValue('atl_auto_login_id', $autoLoginId);
+        $this->mAutoLogin->setValue('atl_session_id', $this->getValue('ses_session_id'));
+        $this->mAutoLogin->save();
+        $this->autoLoginNeedsRefresh = false;
+
+        $expiry = (new \DateTimeImmutable())->add(new \DateInterval('P1Y'));
+        self::setCookie($this->cookieAutoLoginId, $autoLoginId, $expiry->getTimestamp());
     }
 
     /**
@@ -341,14 +398,7 @@ class Session extends Entity
         $this->setValue('ses_usr_id', '');
         $this->save();
 
-        if (isset($this->mAutoLogin)) {
-            // remove auto login cookie from users browser by setting expired timestamp to 0
-            self::setCookie($this->cookieAutoLoginId, $this->mAutoLogin->getValue('atl_auto_login_id'));
-
-            // delete auto login and remove all data
-            $this->mAutoLogin->delete();
-            $this->mAutoLogin = null;
-        }
+        $this->revokeAutoLogin();
 
         $this->db->endTransaction();
 
@@ -386,9 +436,8 @@ class Session extends Entity
     }
 
     /**
-     * Reload auto login data from database table adm_auto_login. if cookie PREFIX_AUTO_LOGIN_ID
-     * is set then there could be an auto login the auto login must be done here because after
-     * that the corresponding organization must be set.
+     * Load the persistent login from the cookie to determine the candidate user and organization.
+     * Cookie rotation and authentication metadata are deferred until the login checks pass.
      * @throws Exception
      */
     public function refreshAutoLogin()
@@ -399,21 +448,10 @@ class Session extends Entity
 
             // valid AutoLogin found
             if ($this->mAutoLogin->getValue('atl_id') > 0) {
-                $autoLoginId = $this->mAutoLogin->generateAutoLoginId((int)$this->getValue('ses_usr_id'));
-                $this->mAutoLogin->setValue('atl_auto_login_id', $autoLoginId);
-                $this->mAutoLogin->setValue('atl_session_id', $this->getValue('ses_session_id'));
-                $this->mAutoLogin->save();
-
-                $this->setValue('ses_usr_id', (int)$this->mAutoLogin->getValue('atl_usr_id'));
-                $this->markAutoLoginAuthentication();
-
-                // save cookie for autologin
-                $currDateTime = new \DateTime();
-                $oneYearDateInterval = new \DateInterval('P1Y');
-                $oneYearAfterDateTime = $currDateTime->add($oneYearDateInterval);
-                $timestampExpired = $oneYearAfterDateTime->getTimestamp();
-
-                self::setCookie($this->cookieAutoLoginId, $this->mAutoLogin->getValue('atl_auto_login_id'), $timestampExpired);
+                $autoLoginUserId = (int)$this->mAutoLogin->getValue('atl_usr_id');
+                $this->restoredByAutoLogin = (int)$this->getValue('ses_usr_id') !== $autoLoginUserId;
+                $this->setValue('ses_usr_id', $autoLoginUserId);
+                $this->autoLoginNeedsRefresh = true;
             } else {
                 // an invalid AutoLogin should make the current AutoLogin unusable
                 $this->mAutoLogin = null;
@@ -440,12 +478,15 @@ class Session extends Entity
 
     /**
      * Reload session data from database table adm_sessions. If IP address check is activated than check if the IP
-     * address has changed. Refresh AutoLogin with new auto_login_id.
+     * address has changed. Load any persistent login that can restore the session.
      * @throws Exception
      */
     public function refresh()
     {
         global $gCurrentSession, $gCheckIpAddress;
+
+        $this->restoredByAutoLogin = false;
+        $this->autoLoginNeedsRefresh = false;
 
         // read session data from database to update the reload flag
         if (!$this->readDataById((int)$this->getValue('ses_id'))) {
@@ -481,7 +522,7 @@ class Session extends Entity
         if (isset($this->mAutoLogin)) {
             if ((int)$this->getValue('ses_usr_id') === 0) {
                 $this->setValue('ses_usr_id', (int)$this->mAutoLogin->getValue('atl_usr_id'));
-                $this->markAutoLoginAuthentication();
+                $this->restoredByAutoLogin = true;
             }
         } elseif (array_key_exists($this->cookieAutoLoginId, $_COOKIE)) {
             $this->refreshAutoLogin();
