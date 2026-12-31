@@ -55,7 +55,7 @@ class PluginsPresenter extends PagePresenter
     );
 
     /**
-     * Create the list of all plugins with the operations that each of them allows.
+     * Create the list of all plugins with the operations available to the current organization.
      * @return void
      * @throws Exception
      */
@@ -67,20 +67,22 @@ class PluginsPresenter extends PagePresenter
         $this->setHeadline($gL10n->get('SYS_PLUGIN_MANAGER'));
         $this->setContentFullWidth();
 
-        // Adding a plugin is a different question from managing the ones that are here: from the
-        // plugin directory, or from a file the administrator already has. Each has a page of its own.
-        $this->addPageFunctionsMenuItem(
-            'plugin_add',
-            $gL10n->get('SYS_PLUGIN_ADD_FROM_DIRECTORY'),
-            SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/plugins.php', array('mode' => 'add')),
-            'bi-box-seam'
-        );
-        $this->addPageFunctionsMenuItem(
-            'plugin_upload',
-            $gL10n->get('SYS_PLUGIN_UPLOAD_FILE'),
-            SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/plugins.php', array('mode' => 'upload_form')),
-            'bi-upload'
-        );
+        if (PluginInstaller::canManageInstallation()) {
+            // Adding a plugin is a different question from managing the ones that are here: from the
+            // plugin directory, or from a file the administrator already has. Each has a page of its own.
+            $this->addPageFunctionsMenuItem(
+                'plugin_add',
+                $gL10n->get('SYS_PLUGIN_ADD_FROM_DIRECTORY'),
+                SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/plugins.php', array('mode' => 'add')),
+                'bi-box-seam'
+            );
+            $this->addPageFunctionsMenuItem(
+                'plugin_upload',
+                $gL10n->get('SYS_PLUGIN_UPLOAD_FILE'),
+                SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/plugins.php', array('mode' => 'upload_form')),
+                'bi-upload'
+            );
+        }
 
         $this->addJavascript('
             $(document).on("click", ".admidio-open-close-caret", function() {
@@ -116,6 +118,9 @@ class PluginsPresenter extends PagePresenter
         $this->smarty->assign('list', $this->getGroups());
         $this->smarty->assign('failures', PluginLoader::getFailures());
         $this->smarty->assign('crashedPlugins', self::getCrashNotices());
+        $rootOrganization = PluginInstaller::canManageInstallation() ? null : PluginInstaller::getRootOrganization();
+        $this->smarty->assign('pluginAdministrationNotice', $rootOrganization === null ? ''
+            : $gL10n->get('SYS_PLUGINS_MANAGED_BY_ORGANIZATION', array($rootOrganization->getValue('org_longname'))));
         $this->smarty->assign('l10n', $gL10n);
 
         try {
@@ -130,8 +135,8 @@ class PluginsPresenter extends PagePresenter
      * per crashed plugin, with the plugins that are kept out because they require it, and the
      * address that tries it again. Template: sys-template-parts/plugins.crashed.tpl.
      *
-     * The plugin administration and the overview show it. Nobody but an administrator can do
-     * anything about a crash, so everybody else gets nothing.
+     * The plugin administration and the overview show the notices to administrators. Only
+     * administrators of a root organization can retry the failed plugins.
      * @return array<int,array{message: string, dependants: string, location: string, time: string, retryUrl: string, csrfToken: string}>
      * @throws Exception
      */
@@ -143,6 +148,7 @@ class PluginsPresenter extends PagePresenter
             return array();
         }
 
+        $canRetry = PluginInstaller::canManageInstallation();
         $crashes = PluginCrashGuard::getActive();
         if ($crashes === array()) {
             return array();
@@ -171,11 +177,11 @@ class PluginsPresenter extends PagePresenter
                 'location' => SecurityUtils::encodeHTML($crash['file'] . ($crash['line'] > 0 ? ':' . $crash['line'] : '')),
                 'time' => $time === false ? SecurityUtils::encodeHTML($crash['time'])
                     : $time->format($gSettingsManager->getString('system_date') . ' ' . $gSettingsManager->getString('system_time')),
-                'retryUrl' => SecurityUtils::encodeUrl(
+                'retryUrl' => $canRetry ? SecurityUtils::encodeUrl(
                     ADMIDIO_URL . FOLDER_MODULES . '/plugins.php',
                     array('mode' => 'retry', 'plugin' => $id)
-                ),
-                'csrfToken' => $gCurrentSession->getCsrfToken()
+                ) : '',
+                'csrfToken' => $canRetry ? $gCurrentSession->getCsrfToken() : ''
             );
         }
 
@@ -281,23 +287,28 @@ class PluginsPresenter extends PagePresenter
          * The catalogue is read from the cache, so this costs nothing on most requests. When it
          * cannot be read the page says so and offers a refresh instead of showing an empty table
          * that looks like a store with nothing in it.
+         *
+         * Everything the catalogue says comes from a server on the internet, so each text is
+         * escaped here and the link and the icon must have the expected form - the template prints
+         * them as they are. The name is escaped before it goes into the confirmation message as
+         * well, because the message box shows that message as HTML.
          */
         $store = array();
         foreach (PluginStore::getPlugins() as $entry) {
-            $name = Language::translateIfTranslationStrId((string)($entry['name'] ?? $entry['id']));
+            $name = SecurityUtils::encodeHTML(Language::translateIfTranslationStrId((string)($entry['name'] ?? $entry['id'])));
 
             $row = array(
                 'id' => (string)$entry['id'],
                 'uuid' => (string)$entry['id'],
                 'name' => $name,
-                'description' => Language::translateIfTranslationStrId(PluginStore::getDescription($entry)),
-                'author' => (string)($entry['author'] ?? ''),
-                'url' => (string)($entry['url'] ?? ''),
-                'icon' => (string)($entry['icon'] ?? 'bi-puzzle'),
-                'version' => (string)$entry['release']['version'],
+                'description' => SecurityUtils::encodeHTML(Language::translateIfTranslationStrId(PluginStore::getDescription($entry))),
+                'author' => SecurityUtils::encodeHTML((string)($entry['author'] ?? '')),
+                'url' => $this->getStoreUrl((string)($entry['url'] ?? '')),
+                'icon' => preg_match('/^bi-[a-z0-9-]+$/', (string)($entry['icon'] ?? '')) === 1 ? (string)$entry['icon'] : 'bi-puzzle',
+                'version' => SecurityUtils::encodeHTML((string)$entry['release']['version']),
                 'prereleaseLabel' => $this->getPrereleaseLabel(PluginStore::getReleaseStatus($entry['release'])),
                 'installed' => (bool)$entry['installed'],
-                'installedVersion' => (string)$entry['installedVersion']
+                'installedVersion' => SecurityUtils::encodeHTML((string)$entry['installedVersion'])
             );
 
             // A plugin this installation already has is shown, but there is nothing to do to it here
@@ -807,6 +818,21 @@ class PluginsPresenter extends PagePresenter
     }
 
     /**
+     * The homepage link of a catalogue entry, ready to be printed into an href attribute.
+     *
+     * Only web addresses are accepted: the catalogue comes from a server on the internet, and a
+     * javascript: or data: link in it would run in the administrator's session when clicked.
+     * @param string $url The link as the catalogue gives it.
+     * @return string The escaped link, or an empty string when it is not an http or https address.
+     */
+    private function getStoreUrl(string $url): string
+    {
+        $scheme = strtolower((string)parse_url($url, PHP_URL_SCHEME));
+
+        return in_array($scheme, array('http', 'https'), true) ? SecurityUtils::encodeHTML($url) : '';
+    }
+
+    /**
      * The translated badge label of a prerelease, or an empty string for a stable release.
      */
     private function getPrereleaseLabel(string $prerelease): string
@@ -844,6 +870,8 @@ class PluginsPresenter extends PagePresenter
             PluginLoader::registerLanguages($plugin);
         }
 
+        $versionState = $this->getVersionState($id, $plugin, $state);
+
         return array(
             'id' => $id,
             'uuid' => $id,
@@ -853,10 +881,10 @@ class PluginsPresenter extends PagePresenter
             'author' => $plugin?->author ?? '',
             'url' => $homepage,
             'urlHost' => $homepage === '' ? '' : (string)(parse_url($homepage, PHP_URL_HOST) ?? $homepage),
-            'version' => $plugin?->version ?? '',
+            'version' => $this->getVersion($id, $plugin),
             'prereleaseLabel' => $this->getPrereleaseLabel($plugin?->prerelease ?? ''),
-            'installedVersion' => PluginRegistry::getInstalledVersion($id),
-            'versionState' => $this->getVersionState($id, $plugin, $state),
+            'versionState' => $versionState,
+            'versionHint' => $this->getVersionHint($id, $versionState),
             'toggle' => $this->getStateToggle($id, $plugin, $state),
             'diagnostics' => $this->getDiagnostics($plugin, $state),
             'notes' => $this->getNotes($plugin),
@@ -865,7 +893,8 @@ class PluginsPresenter extends PagePresenter
     }
 
     /**
-     * The switch of the state column, which shows whether the plugin is enabled and flips it.
+     * The switch of the state column, which shows and changes the plugin's activation state.
+     * The switch is only available to a root organization while the plugin is awaiting installation.
      *
      * It shows the state the plugin is in, not the operation a click performs, so that the column
      * can be read at a glance like a row of switches.
@@ -884,12 +913,8 @@ class PluginsPresenter extends PagePresenter
     {
         global $gL10n;
 
-        /*
-         * An orphan has no files left to load and a broken plugin cannot be loaded, so neither has
-         * a switch. Everything else has one, whether or not it has been prepared in the database:
-         * switching on a plugin that is only on disk is what prepares it.
-         */
-        if ($plugin === null || !$plugin->isValid()) {
+        if ($plugin === null || !$plugin->isValid()
+            || (!PluginInstaller::canManageInstallation() && !PluginRegistry::isInstalled($id))) {
             return null;
         }
 
@@ -906,15 +931,35 @@ class PluginsPresenter extends PagePresenter
     }
 
     /**
-     * How the installed version of a plugin relates to the version its files declare.
+     * The version the list shows for a plugin: the version its files declare, because that is the
+     * code that runs.
      *
-     * The registry has already answered this in the state, so the list must not compare the two
-     * version strings again: a plugin whose files are gone has no declared version to compare with,
-     * and one whose manifest is broken may have none either.
+     * Only when the files have nothing to say - an orphan whose files are gone, or a plugin whose
+     * manifest is broken - does the list fall back to the version recorded in the database.
+     * @param string $id ID of the plugin.
+     * @param Plugin|null $plugin The plugin, or **null** for an orphan whose files are gone.
+     * @return string The version, or an empty string if neither the files nor the database know one.
+     * @throws Exception
+     */
+    private function getVersion(string $id, ?Plugin $plugin): string
+    {
+        $version = $plugin?->version ?? '';
+
+        return $version !== '' ? $version : PluginRegistry::getInstalledVersion($id);
+    }
+
+    /**
+     * Whether the version of a plugin is current, or what is newer than it.
+     *
+     * The registry has already decided whether the database lags behind the files, so the list must
+     * not compare those two version strings again: a plugin whose files are gone has no declared
+     * version to compare with, and one whose manifest is broken may have none either. What the
+     * registry does not know is whether the store offers newer files, so that is asked here.
      * @param string $id ID of the plugin.
      * @param Plugin|null $plugin The plugin, or **null** for an orphan whose files are gone.
      * @param string $state One of the PluginRegistry STATE_* constants.
-     * @return string **not_installed**, **update**, **current** or **unknown**.
+     * @return string **not_installed**, **update** (the database lags behind the files),
+     *                **store_update** (the store offers newer files), **current** or **unknown**.
      * @throws Exception
      */
     private function getVersionState(string $id, ?Plugin $plugin, string $state): string
@@ -925,11 +970,41 @@ class PluginsPresenter extends PagePresenter
         if ($state === PluginRegistry::STATE_UPDATE) {
             return 'update';
         }
-        if ($plugin === null || $plugin->version === '') {
+        // A plugin that cannot run is not up to date, whatever version its files claim.
+        if ($plugin === null || !$plugin->isValid() || $plugin->version === '') {
             return 'unknown';
+        }
+        if (PluginStore::getNewerRelease($id) !== null) {
+            return 'store_update';
         }
 
         return 'current';
+    }
+
+    /**
+     * The line under the version that says what is newer than it, so that the administrator sees
+     * why the list offers an update without having to compare version numbers.
+     * @param string $id ID of the plugin.
+     * @param string $versionState What getVersionState() returned for the plugin.
+     * @return string The translated hint as HTML, or an empty string when the version needs no comment.
+     * @throws Exception
+     */
+    private function getVersionHint(string $id, string $versionState): string
+    {
+        global $gL10n;
+
+        if ($versionState === 'update') {
+            return PluginRegistry::isUpdateCompleted($id)
+                ? $gL10n->get('SYS_PLUGIN_DATABASE_VERSION', array(PluginRegistry::getInstalledVersion($id)))
+                : $gL10n->get('SYS_PLUGIN_UPDATE_INCOMPLETE');
+        }
+        if ($versionState === 'store_update') {
+            $release = PluginStore::getNewerRelease($id);
+
+            return $release === null ? '' : $gL10n->get('SYS_VERSION_AVAILABLE', array(SecurityUtils::encodeHTML((string)$release['version'])));
+        }
+
+        return '';
     }
 
     /**
@@ -1054,7 +1129,7 @@ class PluginsPresenter extends PagePresenter
     }
 
     /**
-     * The operations a plugin allows in its current state.
+     * The operations available for a plugin in its current state and organization.
      * @param string $id ID of the plugin.
      * @param Plugin|null $plugin The plugin, or **null** for an orphan whose files are gone.
      * @param string $state One of the PluginRegistry STATE_* constants.
@@ -1082,25 +1157,32 @@ class PluginsPresenter extends PagePresenter
             );
         }
 
-        /*
-         * There are two reasons a plugin can need updating - its files are newer than its
-         * database, or the store offers newer files - and an administrator should not have to
-         * know which. One action covers both, and the route does whatever is actually needed.
-         */
-        $release = PluginRegistry::isInstalled($id) ? PluginStore::getNewerRelease($id) : null;
-        if ($state === PluginRegistry::STATE_UPDATE || $release !== null) {
-            $action = $this->action($id, 'update', 'bi bi-arrow-clockwise', 'SYS_PLUGIN_UPDATE', 'SYS_WANT_UPDATE_PLUGIN');
-            if ($release !== null ? PluginStore::getReleaseStatus($release) !== 'stable' : ($plugin?->prerelease ?? '') !== '') {
-                $action = $this->withPrereleaseWarning($action, 'SYS_PLUGIN_UPDATE');
+        $canManageInstallation = PluginInstaller::canManageInstallation();
+        if ($canManageInstallation) {
+            /*
+             * There are two reasons a plugin can need updating - its files are newer than its
+             * database, or the store offers newer files - and an administrator should not have to
+             * know which. One action covers both, and the route does whatever is actually needed.
+             * The update is pinned, so that the list shows it next to the settings instead of hiding
+             * it in the menu.
+             */
+            $release = PluginRegistry::isInstalled($id) ? PluginStore::getNewerRelease($id) : null;
+            if ($state === PluginRegistry::STATE_UPDATE || $release !== null) {
+                $action = $this->action($id, 'update', 'bi bi-arrow-clockwise', 'SYS_PLUGIN_UPDATE', 'SYS_WANT_UPDATE_PLUGIN');
+                if ($release !== null ? PluginStore::getReleaseStatus($release) !== 'stable' : ($plugin?->prerelease ?? '') !== '') {
+                    $action = $this->withPrereleaseWarning($action, 'SYS_PLUGIN_UPDATE');
+                }
+                $action['pinned'] = true;
+                $actions[] = $action;
+            } elseif ($plugin?->errorCode === Plugin::ERROR_NO_MANIFEST && ($entry = PluginStore::getEntry($id)) !== null) {
+                // The version for the plugin system replaces the old folder and is installed at once.
+                $action = $this->action($id, 'store_install', 'bi bi-arrow-clockwise', 'SYS_PLUGIN_LEGACY_UPDATE', 'SYS_WANT_UPDATE_LEGACY_PLUGIN');
+                if (PluginStore::getReleaseStatus($entry['release']) !== 'stable') {
+                    $action = $this->withPrereleaseWarning($action, 'SYS_PLUGIN_UPDATE');
+                }
+                $action['pinned'] = true;
+                $actions[] = $action;
             }
-            $actions[] = $action;
-        } elseif ($plugin?->errorCode === Plugin::ERROR_NO_MANIFEST && ($entry = PluginStore::getEntry($id)) !== null) {
-            // The version for the plugin system replaces the old folder and is installed at once.
-            $action = $this->action($id, 'store_install', 'bi bi-arrow-clockwise', 'SYS_PLUGIN_LEGACY_UPDATE', 'SYS_WANT_UPDATE_LEGACY_PLUGIN');
-            if (PluginStore::getReleaseStatus($entry['release']) !== 'stable') {
-                $action = $this->withPrereleaseWarning($action, 'SYS_PLUGIN_UPDATE');
-            }
-            $actions[] = $action;
         }
 
         /*
@@ -1135,7 +1217,7 @@ class PluginsPresenter extends PagePresenter
                 'icon' => 'bi bi-shield-lock',
                 'tooltip' => $gL10n->get('SYS_PLUGIN_BUILT_IN')
             );
-        } else {
+        } elseif ($canManageInstallation) {
             /*
              * Removing reaches every organization, so the question names the ones that are still
              * using the plugin - including those this administrator does not administrate.

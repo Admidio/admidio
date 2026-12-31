@@ -281,7 +281,7 @@ try {
         $form->addMultilineTextInput(
             'msg_body',
             $gL10n->get('SYS_MESSAGE'),
-            $message->getContent('database'),
+            SecurityUtils::encodeHTML($message->getContent('database')),
             10,
             array('maxLength' => 254, 'property' => FormPresenter::FIELD_REQUIRED)
         );
@@ -507,8 +507,10 @@ try {
 
         if ($gCurrentUserId > 0) {
             if ($gSettingsManager->getInt('mail_sender_mode') === 1 || $gSettingsManager->getInt('mail_sender_mode') === 2) {
-                $email = new Email();
-                $senderInfo = $email->getSender();
+                $senderInfo = array(
+                    'name' => $gSettingsManager->getString('mail_sender_name'),
+                    'email' => $gSettingsManager->getString('mail_sender_email')
+                );
             } else {
                 $senderInfo = array('name' => $gCurrentUser->getValue('FIRST_NAME') . ' ' . $gCurrentUser->getValue('LAST_NAME'), 'email' => '');
             }
@@ -622,7 +624,7 @@ try {
             $form->addMultilineTextInput(
                 'msg_body',
                 $gL10n->get('SYS_TEXT'),
-                $message->getContent('database'),
+                SecurityUtils::encodeHTML($message->getContent('database')),
                 10,
                 array('property' => FormPresenter::FIELD_REQUIRED)
             );

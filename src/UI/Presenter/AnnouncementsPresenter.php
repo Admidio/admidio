@@ -108,7 +108,7 @@ class AnnouncementsPresenter extends PagePresenter
                 'menu_item_announcement_categories',
                 $gL10n->get('SYS_EDIT_CATEGORIES'),
                 SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/categories.php', array('type' => 'ANN')),
-                'bi-hdd-stack-fill'
+                'bi-tags-fill'
             );
         }
 

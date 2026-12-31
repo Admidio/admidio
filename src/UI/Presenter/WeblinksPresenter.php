@@ -51,7 +51,7 @@ class WeblinksPresenter extends PagePresenter
             }
             if ($gCurrentUser->isAdministratorWeblinks()) {
                 $this->addPageFunctionsMenuItem('menu_item_links_maintain_categories', $gL10n->get('SYS_EDIT_CATEGORIES'),
-                    SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/categories.php', array('type' => 'LNK')), 'bi-hdd-stack-fill');
+                    SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/categories.php', array('type' => 'LNK')), 'bi-tags-fill');
             }
             ChangelogService::displayHistoryButton($this, 'weblinks', 'links');
 

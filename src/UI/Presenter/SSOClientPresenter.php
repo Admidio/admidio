@@ -8,6 +8,7 @@ use Admidio\SSO\Entity\SAMLClient;
 use Admidio\SSO\Entity\OIDCClient;
 use Admidio\SSO\Service\SAMLService;
 use Admidio\SSO\Service\OIDCService;
+use Admidio\SSO\Service\SSORoleScope;
 use Admidio\Infrastructure\Utils\SecurityUtils;
 use Admidio\Changelog\Service\ChangelogService;
 use Admidio\Roles\Entity\RolesRights;
@@ -42,74 +43,69 @@ class SSOClientPresenter extends PagePresenter
         parent::__construct($objectUUID);
     }
 
-    protected function createSSOEditFormJS(array $available, array $config = [], $type = "fieldsmap") {
+    /**
+     * Build the JavaScript for editing SSO field or role mappings.
+     * @param array $available Selectable entries, each with an ID, label and category.
+     * @param array $config Saved field mappings or a list of role-mapping pairs.
+     * @param string $type Prefix identifying the field or role mapping table.
+     * @return array{js: string, jsInit: string}
+     */
+    protected function createSSOEditFormJS(array $available, array $config = [], string $type = 'fieldsmap'): array
+    {
         global $gL10n;
 
-        $jsInit = '';
+        $encodeJs = static fn($value): string => json_encode(
+            $value,
+            JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR
+        );
         $js = '$("#' . $type . '_tbody").sortable();';
-
-        $jsInit .= '
-            function createArray_' . $type . '() {
-                var entries = new Array(); ';
-
-        // create an array for all columns with the necessary data
-        foreach ($available as $key => $value) {
-            $jsInit .= '
-                    entries[' . $key . '] 			= new Object();
-                    entries[' . $key . ']["id"]   	= "' . $available[$key][0] . '";
-                    entries[' . $key . ']["data"]   	= "' . $available[$key][1] . '";
-                    entries[' . $key . ']["cat_name"] = "' . $available[$key][2] . '";
-                    ';
-        }
-        $jsInit .= '
-            return entries;
-        }
-        ';
-
-        $jsInit .= '
-            var arr_' . $type . ' = createArray_' . $type . '();
+        $jsInit = '
+            var arr_' . $type . ' = ' . $encodeJs($available) . ';
             var fieldNumberIntern_' . $type . '  = 0;
 
             // Function adds a new row for assigning columns to the list
             function addColumn_' . $type . '(ssoField = "", admidioField = "")
             {
-                var category = "";
                 var table = document.getElementById("' . $type . '_tbody");
                 var newTableRow = table.insertRow(-1);
-                newTableRow.setAttribute("id", "row" + (fieldNumberIntern_' . $type . '))
+                newTableRow.id = "row" + fieldNumberIntern_' . $type . ';
 
                 // New column for selecting the field
-                var newCellAdmidio = newTableRow.insertCell(-1);
-                htmlAdmidioValues = "<select class=\"form-control admidio-field-select\"  size=\"1\" id=\"' . $type . '_admidio" + fieldNumberIntern_' . $type . ' + "\" class=\"List_' . $type . '\" name=\"' . $type . '_Admidio[]\">";
-                for(var counter = 0; counter < arr_' . $type . '.length; counter++) {
-                    if(category !=  arr_' . $type . '[counter]["cat_name"]) {
-                        if(category.length > 0) {
-                            htmlAdmidioValues += "</optgroup>";
+                var select = document.createElement("select");
+                select.className = "form-control admidio-field-select";
+                select.size = 1;
+                select.id = "' . $type . '_admidio" + fieldNumberIntern_' . $type . ';
+                select.name = "' . $type . '_Admidio[]";
+                var category = "";
+                var optionParent = select;
+                for (const [id, label, categoryName] of arr_' . $type . ') {
+                    if (category !== categoryName) {
+                        category = categoryName;
+                        optionParent = select;
+                        if (category !== "") {
+                            optionParent = document.createElement("optgroup");
+                            optionParent.label = category;
+                            select.append(optionParent);
                         }
-                        htmlAdmidioValues += "<optgroup label=\"" +  arr_' . $type . '[counter]["cat_name"] + "\">";
-                        category =  arr_' . $type . '[counter]["cat_name"];
                     }
-
-                    var selected = "";
-                    if( arr_' . $type . '[counter]["id"] == admidioField){
-                        selected = " selected=\"selected\" ";
-                    }
-                     htmlAdmidioValues += "<option value=\"" +  arr_' . $type . '[counter]["id"] + "\" " + selected + ">" +  arr_' . $type . '[counter]["data"] + "</option>";
+                    optionParent.append(new Option(label, id, false, String(id) === admidioField));
                 }
-                if(category.length > 0) {
-                    htmlAdmidioValues += "</optgroup>";
-                }
-                htmlAdmidioValues += "</select>";
-                newCellAdmidio.innerHTML = htmlAdmidioValues;
+                newTableRow.insertCell(-1).append(select);
 
-                // New column for selecting the mapped name
-                var newCellSAML = newTableRow.insertCell(-1);
-                htmlMappedName = "<input type=\"text\" class=\"form-control sso-field-input\" id=\"' . $type . '_sso" + fieldNumberIntern_' . $type . ' + "\" name=\"' . $type . '_sso[]\" value=\"" + ssoField + "\" size=\"30\" maxlength=\"250\">";
-                newCellSAML.innerHTML = htmlMappedName;
+                // New column for entering the mapped name
+                var input = document.createElement("input");
+                input.type = "text";
+                input.className = "form-control sso-field-input";
+                input.id = "' . $type . '_sso" + fieldNumberIntern_' . $type . ';
+                input.name = "' . $type . '_sso[]";
+                input.value = ssoField;
+                input.size = 30;
+                input.maxLength = 250;
+                newTableRow.insertCell(-1).append(input);
 
                 var newCellButtons = newTableRow.insertCell(-1);
                 newCellButtons.classList.add("text-nowrap", "align-middle", "px-0");
-                htmlMoveButtons = ' . json_encode($this->smarty->createTemplate('sys-template-parts/list.move.tpl', array('moveActions' => array(array('direction' => 'FREE', 'label' => $gL10n->get('SYS_MOVE_VAR'), 'class' => 'admidio-move-row'))))->fetch(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) . ' +
+                htmlMoveButtons = ' . json_encode($this->smarty->fetch($this->smarty->createTemplate('sys-template-parts/list.move.tpl', array('moveActions' => array(array('direction' => 'FREE', 'label' => $gL10n->get('SYS_MOVE_VAR'), 'class' => 'admidio-move-row'))))), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) . ' +
                         "<a class=\"admidio-icon-link admidio-delete\">" +
                         "        <i class=\"bi bi-trash\" data-bs-toggle=\"tooltip\" title=\"' . $gL10n->get('SYS_DELETE') . '\"></i></a>";
                 newCellButtons.innerHTML = htmlMoveButtons;
@@ -122,48 +118,54 @@ class SSOClientPresenter extends PagePresenter
         // Add a row for each configured field / role. The field mapping is passed in as an array
         // keyed by the SSO field name, the role mapping as a list of [SSO role, Admidio role] pairs,
         // because the same SSO role name may be assigned to several Admidio roles.
-        $js .= '';
         foreach ($config as $ssoField => $admidioField) {
             if (is_array($admidioField)) {
                 list($ssoField, $admidioField) = $admidioField;
             }
             $js .= '
-            addColumn_' . $type . '(' . json_encode((string) $ssoField) . ', ' . json_encode((string) $admidioField) . ');';
+            addColumn_' . $type . '(' . $encodeJs((string)$ssoField) . ', ' . $encodeJs((string)$admidioField) . ');';
         }
 
         return array('js' => $js, 'jsInit' => $jsInit);
     }
 
-    protected function getAvailableRoles(): array {
-        global $gDb, $gL10n;
-        // Access restrictions by role/group are handled through role rights
-        $sqlRoles = 'SELECT rol_id, rol_name, org_shortname, cat_name
-                       FROM ' . TBL_ROLES . '
-                 INNER JOIN ' . TBL_CATEGORIES . '
-                         ON cat_id = rol_cat_id
-                 INNER JOIN ' . TBL_ORGANIZATIONS . '
-                         ON org_id = cat_org_id
-                      WHERE rol_valid  = true
-                        AND rol_system = false
-                        AND cat_name_intern <> \'EVENTS\'
-                   ORDER BY cat_name, rol_name';
-        $allRolesStatement = $gDb->queryPrepared($sqlRoles);
+    /**
+     * Collect the roles that the edit form of a client offers, together with the role mapping and
+     * the access roles of the client. Only roles that the client may use are offered. A stored
+     * assignment of any other role is left out of the form, so it is removed when the client is
+     * saved; the number of such assignments is passed to the template as **ssoUnavailableRoleCount**.
+     * @param SSOClient $client The client whose edit form is created, a new record for a new client.
+     * @return array{roles:array<int,array{0:int,1:string,2:string}>,mapping:array<int,array{0:string,1:int}>,access:array<int,int>}
+     *         The selectable roles (leaders with negative IDs), the role mapping and the access role IDs of the client.
+     * @throws Exception
+     */
+    protected function getRoleConfiguration(SSOClient $client): array
+    {
+        global $gDb, $gL10n, $gCurrentOrgId;
+
+        $prefix = $client->getColumnPrefix();
+        $roleScope = new SSORoleScope($gDb, (int) ($client->getValue($prefix . '_org_id') ?: $gCurrentOrgId));
+
         $allRolesSet = array();
-        while ($rowViewRoles = $allRolesStatement->fetch()) {
-            // Each role is now added to this array
-            $allRolesSet[] = array(
-                $rowViewRoles['rol_id'], // ID
-                Language::translateIfTranslationStrId($rowViewRoles['rol_name']) . ' (' . $rowViewRoles['org_shortname'] . ')', // Value
-                $rowViewRoles['cat_name'] // Group
-            );
+        foreach ($roleScope->getAvailableRoles() as $role) {
+            $roleName = Language::translateIfTranslationStrId($role['rol_name']) . ' (' . $role['org_shortname'] . ')';
+            $allRolesSet[] = array($role['rol_id'], $roleName, $role['cat_name']);
             // Leader has the role ID with negative sign!
-            $allRolesSet[] = array(
-                -$rowViewRoles['rol_id'], // ID
-                Language::translateIfTranslationStrId($rowViewRoles['rol_name']) . ' (' . $rowViewRoles['org_shortname'] . ') - ' . $gL10n->get('SYS_LEADER'), // Value
-                $rowViewRoles['cat_name'] // Group
-            );
+            $allRolesSet[] = array(-$role['rol_id'], $roleName . ' - ' . $gL10n->get('SYS_LEADER'), $role['cat_name']);
         }
-        return $allRolesSet;
+
+        $mapping = $client->getRoleMappingList();
+        $allowedMapping = $roleScope->filterRoleMapping($mapping);
+
+        $accessIds = array_map('intval', $client->getAccessRolesIds());
+        $allowedAccessIds = $roleScope->filterAllowedRoleIds($accessIds);
+
+        $this->assignSmartyVariable(
+            'ssoUnavailableRoleCount',
+            count($mapping) - count($allowedMapping) + count($accessIds) - count($allowedAccessIds)
+        );
+
+        return array('roles' => $allRolesSet, 'mapping' => $allowedMapping, 'access' => $allowedAccessIds);
     }
 
     /**
@@ -190,7 +192,8 @@ class SSOClientPresenter extends PagePresenter
         }
         $this->assignSmartyVariable('isNewClient', $this->objectUUID === '');
 
-        $allRolesSet = $this->getAvailableRoles();
+        $roleConfiguration = $this->getRoleConfiguration($client);
+        $allRolesSet = $roleConfiguration['roles'];
 
         ChangelogService::displayHistoryButton($this, 'saml-client', 'saml_clients', !empty($this->objectUUID), array('uuid' => $this->objectUUID));
 
@@ -365,8 +368,8 @@ class SSOClientPresenter extends PagePresenter
         foreach ($gProfileFields->getProfileFields() as $field) {
             if ($field->getValue('usf_hidden') == 0) {
                 $fieldId = $field->getValue('usf_name_intern');
-                $fieldValue = addslashes($field->getValue('usf_name')) . ' - ' . strtolower($fieldId);
-                $fieldCat = $gL10n->translateIfTranslationStrId($field->getValue('cat_name'));
+                $fieldValue = html_entity_decode($field->getValue('usf_name'), ENT_QUOTES | ENT_HTML5, 'UTF-8') . ' - ' . strtolower($fieldId);
+                $fieldCat = html_entity_decode($field->getValue('cat_name'), ENT_QUOTES | ENT_HTML5, 'UTF-8');
                 $userFields[] =  [$fieldId, $fieldValue, $fieldCat];
             }
         }
@@ -389,7 +392,7 @@ class SSOClientPresenter extends PagePresenter
         );
 
 
-        $js = $this->createSSOEditFormJS($allRolesSet, $client->getRoleMappingList(), "rolesmap");
+        $js = $this->createSSOEditFormJS($allRolesSet, $roleConfiguration['mapping'], "rolesmap");
         $this->addJavascript($js['jsInit'], false);
         $this->addJavascript($js['js'], true);
         $this->addJavascript('$("#rolesmap_tbody").sortable({cancel: ".nosort, input, select, .admidio-move-row-up, .admidio-move-row-down"});', true);
@@ -437,7 +440,7 @@ class SSOClientPresenter extends PagePresenter
             array_filter($allRolesSet, function($role) { return $role[0] > 0; } ),
             array(
                 'property' => FormPresenter::FIELD_DEFAULT,
-                'defaultValue' => $client->getAccessRolesIds(),
+                'defaultValue' => $roleConfiguration['access'],
                 'multiselect' => true,
                 'helpTextId' => 'SYS_SSO_ROLES_DESC'
             )
@@ -611,10 +614,11 @@ class SSOClientPresenter extends PagePresenter
         }
         $this->setHtmlID('adm_sso_client_oidc_edit');
 
-        $allRolesSet = $this->getAvailableRoles();
         if ($this->objectUUID !== '' && $client->isNewRecord()) {
             throw new Exception('SYS_SSO_INVALID_CLIENT');
         }
+        $roleConfiguration = $this->getRoleConfiguration($client);
+        $allRolesSet = $roleConfiguration['roles'];
 
         ChangelogService::displayHistoryButton($this, 'oidc-client', 'oidc_clients', !empty($this->objectUUID), array('uuid' => $this->objectUUID));
 
@@ -820,8 +824,8 @@ class SSOClientPresenter extends PagePresenter
         foreach ($gProfileFields->getProfileFields() as $field) {
             if ($field->getValue('usf_hidden') == 0) {
                 $fieldId = $field->getValue('usf_name_intern');
-                $fieldValue = addslashes($field->getValue('usf_name')) . ' - ' . strtolower($fieldId);
-                $fieldCat = $gL10n->translateIfTranslationStrId($field->getValue('cat_name'));
+                $fieldValue = html_entity_decode($field->getValue('usf_name'), ENT_QUOTES | ENT_HTML5, 'UTF-8') . ' - ' . strtolower($fieldId);
+                $fieldCat = html_entity_decode($field->getValue('cat_name'), ENT_QUOTES | ENT_HTML5, 'UTF-8');
                 $userFields[] =  [$fieldId, $fieldValue, $fieldCat];
             }
         }
@@ -876,7 +880,7 @@ class SSOClientPresenter extends PagePresenter
         );
 
 
-        $js = $this->createSSOEditFormJS($allRolesSet, $client->getRoleMappingList(), "rolesmap");
+        $js = $this->createSSOEditFormJS($allRolesSet, $roleConfiguration['mapping'], "rolesmap");
         $this->addJavascript($js['jsInit'], false);
         $this->addJavascript($js['js'], true);
         $this->addJavascript('$("#rolesmap_tbody").sortable({cancel: ".nosort, input, select, .admidio-move-row-up, .admidio-move-row-down"});', true);
@@ -921,10 +925,10 @@ class SSOClientPresenter extends PagePresenter
         $form->addSelectBox(
             'sso_roles_access',
             $gL10n->get('SYS_SSO_ROLES'),
-            $allRolesSet,
+            array_filter($allRolesSet, function($role) { return $role[0] > 0; } ),
             array(
                 'property' => FormPresenter::FIELD_DEFAULT,
-                'defaultValue' => $client->getAccessRolesIds(),
+                'defaultValue' => $roleConfiguration['access'],
                 'multiselect' => true,
                 'helpTextId' => 'SYS_SSO_ROLES_DESC'
             )
@@ -967,7 +971,7 @@ class SSOClientPresenter extends PagePresenter
         $template = $this->smarty->createTemplate('sys-template-parts/list.action.tpl');
         $template->assign('actionItem', $action);
         $template->assign('actionClass', 'admidio-icon-link');
-        return $template->fetch();
+        return $this->smarty->fetch($template);
     }
 
     /**
@@ -1079,7 +1083,7 @@ class SSOClientPresenter extends PagePresenter
             $actionsTemplate = $this->smarty->createTemplate('sys-template-parts/list.functions.tpl');
             $actionsTemplate->assign('data', array('uuid' => $clientUUID, 'actions' => $actions));
             $actionsTemplate->assign('listId', 'sso-clients-saml');
-            $templateClient[] = $actionsTemplate->fetch();
+            $templateClient[] = $this->smarty->fetch($actionsTemplate);
 
             $columnValues[] = array(
                 'id' => 'adm_saml_client_' . $clientUUID,
@@ -1148,7 +1152,7 @@ class SSOClientPresenter extends PagePresenter
             $actionsTemplate = $this->smarty->createTemplate('sys-template-parts/list.functions.tpl');
             $actionsTemplate->assign('data', array('uuid' => $clientUUID, 'actions' => $actions));
             $actionsTemplate->assign('listId', 'sso-clients-oidc');
-            $templateClient[] = $actionsTemplate->fetch();
+            $templateClient[] = $this->smarty->fetch($actionsTemplate);
 
             $columnValues[] = array(
                 'id' => 'adm_oidc_client_' . $clientUUID,

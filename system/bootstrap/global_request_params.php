@@ -27,7 +27,11 @@ if ($gDebug) {
 
 // remove HTML & PHP-Code from all parameters
 $_GET    = StringUtils::strStripSpecialTags($_GET);
-$_POST   = StringUtils::strStripSpecialTags($_POST);
+// Account passwords must reach verification and hashing exactly as submitted.
+$_POST   = StringUtils::strStripSpecialTags($_POST, array(
+    'usr_password', 'plg_usr_password', 'old_password', 'new_password', 'new_password_confirm',
+    'adm_password_confirm', 'adm_password'
+));
 $_COOKIE = StringUtils::strStripSpecialTags($_COOKIE);
 
 if ($gDebug) {

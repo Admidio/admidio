@@ -38,7 +38,7 @@
   <string name="INS_INFO_3RD_PARTY_PLUGINS_HAVE_BEEN_MOVED">Einige Plugins von Drittanbietern wurden in den neuen Plugin-Ordner #VAR1_BOLD# verschoben. Bitte überprüfe nach dem Update die Funktionalität dieser Plugins.</string>
   <string name="INS_INSTALLATION">Installation</string>
   <string name="INS_INSTALLATION_EXISTS">In der Datenbank existiert bereits eine Admidio Installation. Eine erneute Installation ist nicht möglich.</string>
-  <string name="INS_INSTALLATION_VERSION">Installation Version #VAR1#</string>
+  <string name="INS_INSTALLATION_VERSION">Installationsversion #VAR1#</string>
   <string name="INS_INSTALL_ADMIDIO">Admidio installieren</string>
   <string name="INS_INTERN">Intern</string>
   <string name="INS_LANGUAGE_NOT_CHOSEN">Es wurde keine Sprache ausgewählt.</string>
@@ -219,7 +219,6 @@
   <string name="SYS_ADMIDIO">Admidio</string>
   <string name="SYS_ADMIDIO_DOWNLOAD_PAGE">Gehe zur Admidio-Downloadseite</string>
   <string name="SYS_ADMIDIO_HEADLINE_DESC">Die Überschrift wird in der Navigationsleiste von Admidio angezeigt. Hier kann auch der Name eines Übersetzungsstrings angegeben werden. (Voreinstellung: SYS_ONLINE_MEMBERSHIP_ADMINISTRATION)</string>
-  <string name="SYS_ADMIDIO_SHORT_DESC">Das Online-Verwaltungssystem für Vereine, Gruppen und Organisationen</string>
   <string name="SYS_ADMIDIO_VERSION">Admidio-Version</string>
   <string name="SYS_ADMINISTRATION">Administration</string>
   <string name="SYS_ADMINISTRATOR">Administrator</string>
@@ -490,6 +489,7 @@
   <string name="SYS_CORE_UPDATE_CHECK_SPACE_MISSING">Das Update benötigt etwa #VAR1# MB freien Speicherplatz, frei sind aber nur #VAR2# MB.</string>
   <string name="SYS_CORE_UPDATE_CHECK_SPACE_UNKNOWN">Der freie Speicherplatz konnte nicht ermittelt werden. Das Update benötigt etwa #VAR1# MB.</string>
   <string name="SYS_CORE_UPDATE_CHECK_SYMLINK">Diese Pfade sind symbolische Links und können nicht ersetzt werden: #VAR1#</string>
+  <string name="SYS_CORE_UPDATE_CHECK_THEME_TEMPLATES">Folgende Vorlagen deiner eigenen Themes ersetzen Standardvorlagen, die dieses Update ändert, hinzufügt oder entfernt. Prüfe sie nach dem Update und passe sie an die neue Version an, sonst können die Seiten, die sie verwenden, fehlschlagen:</string>
   <string name="SYS_CORE_UPDATE_CHECK_VERSION">Update von Version #VAR1# auf #VAR2#.</string>
   <string name="SYS_CORE_UPDATE_CHECK_WITHOUT_UPDATER">Diese Version enthält das automatische Update nicht. Der installierte Updater installiert ihre Dateien und bleibt erhalten; danach aktualisierst du die Datenbank selbst mit install/update.php. Danach kann das Update nicht mehr rückgängig gemacht werden.</string>
   <string name="SYS_CORE_UPDATE_CHECK_WRITABLE">Alle Dateien von Admidio können ersetzt werden.</string>
@@ -605,6 +605,7 @@
   <string name="SYS_CORE_UPDATE_STEP_RESTORE">Vorherige Version wiederherstellen</string>
   <string name="SYS_CORE_UPDATE_STEP_REVIEW">Änderungen prüfen</string>
   <string name="SYS_CORE_UPDATE_SUCCESSFUL">Admidio wurde auf Version #VAR1# aktualisiert.</string>
+  <string name="SYS_CORE_UPDATE_SWITCH_ORGANIZATION">Wechsle zu einer übergeordneten Organisation, in der du Administratorrechte hast, um das Update zu starten oder fortzusetzen.</string>
   <string name="SYS_CORE_UPDATE_TARGET">Neue Version</string>
   <string name="SYS_CORE_UPDATE_TITLE">Admidio-Update</string>
   <string name="SYS_CORE_UPDATE_UPDATER_MISSING">Das Update-Paket enthält den Updater nicht. Das Update wurde nicht installiert.</string>
@@ -620,7 +621,6 @@
   <string name="SYS_COUNT_INDIVIDUAL_RECIPIENT" description="Singular">#VAR1# individuelle empfangende Person</string>
   <string name="SYS_COUNT_INDIVIDUAL_RECIPIENTS" description="Plural">#VAR1# individuelle Empfangende</string>
   <string name="SYS_CP1252">CP1252</string>
-  <string name="SYS_CREATE">Anlegen</string>
   <string name="SYS_CREATED">Erstellt</string>
   <string name="SYS_CREATED_AT">Angelegt am</string>
   <string name="SYS_CREATED_AT_VAR">Erstellt am #VAR1#</string>
@@ -710,6 +710,7 @@
   <string name="SYS_DEFAULT_REPORT_DESC">Wähle den Report, der beim Aufruf des Kategorienreports für diese Organisation angezeigt wird.</string>
   <string name="SYS_DEFAULT_VALUE">Standardwert</string>
   <string name="SYS_DEFAULT_VALUE_DESC">Du kannst einen Standardwert für dieses Profilfeld hinterlegen. Dieser Wert wird bei einem neuen Mitglied in dem Profilfeld direkt vorbelegt. Trage dazu den Wert in das Feld ein, den du auch im Profil selber bei dem Feld hinterlegen würdest.\n\nBei dem Datentyp Checkbox kannst du 1 für aktiviert und 0 für deaktiviert hinterlegen.</string>
+  <string name="SYS_DEFAULT_VALUE_INVALID_REGEX">Der Standardwert entspricht nicht dem regulären Ausdruck für dieses Profilfeld. Prüfe den Standardwert und den regulären Ausdruck.</string>
   <string name="SYS_DEFAULT_VALUE_SELECT_OPTIONS_DESC">Du kannst einen Standardwert für dieses Profilfeld festlegen. Dieser Wert wird bei neuen Profilen direkt im Feld voreingestellt. Wähle dazu den Wert aus, den du auch im Profil selbst auswählen würdest.</string>
   <string name="SYS_DEFAULT_VAR">Standard-#VAR1#</string>
   <string name="SYS_DEFAULT_VIEW">Standard-Darstellung</string>
@@ -959,6 +960,7 @@
   <string name="SYS_FOLDER_NO_RIGHTS">Du besitzt keine Rechte, den gewählten Ordner zu sehen.</string>
   <string name="SYS_FOLDER_RENAME_ERROR">Beim Umbenennen des Ordners #VAR1# ist ein Fehler aufgetreten.</string>
   <string name="SYS_FOLDER_TREE">Ordnerbaum</string>
+  <string name="SYS_FOLDER_TREE_WIDTH">Breite des Ordnerbaums ändern</string>
   <string name="SYS_FOLDER_WRITE_ACCESS" description="Var2 und Var3 erzeugen den MailTo-Link">Der Ordner #VAR1_BOLD# kann nicht mit Schreibrechten angelegt werden.\n\nWende dich bitte an einen #VAR2#Administrator#VAR3#, damit er die Schreibrechte (über FTP die Dateiattribute auf 0777 bzw. drwxrwxrwx setzen) prüft.</string>
   <string name="SYS_FONT">Schriftart</string>
   <string name="SYS_FONT_SIZE">Schriftgröße</string>
@@ -1520,6 +1522,7 @@
   <string name="SYS_PIPE">Pipe (|)</string>
   <string name="SYS_PLEASE_CHOOSE">Bitte wählen</string>
   <string name="SYS_PLEASE_WAIT">Bitte warten...</string>
+  <string name="SYS_PLUGINS_MANAGED_BY_ORGANIZATION">Die Administration von #VAR1_BOLD# installiert, aktualisiert und entfernt Plugins für diese Installation.</string>
   <string name="SYS_PLUGIN_ADD_FROM_DIRECTORY">Aus dem Plugin-Verzeichnis hinzufügen</string>
   <string name="SYS_PLUGIN_ALREADY_EXISTS">Das Plugin #VAR1# ist bereits vorhanden. Seine Dateien werden nur ersetzt, wenn dies ausdrücklich angefordert wurde.</string>
   <string name="SYS_PLUGIN_ALREADY_INSTALLED">Das Plugin #VAR1# ist bereits installiert.</string>
@@ -1531,6 +1534,7 @@
   <string name="SYS_PLUGIN_CRASHED_INFO">Das Plugin bleibt aktiviert, wird aber erst wieder geladen, wenn du es erneut versuchst. Eine neue Version des Plugins oder von Admidio wird automatisch wieder versucht.</string>
   <string name="SYS_PLUGIN_CRASHED_PAGE">Das Plugin #VAR1# wird nicht geladen, weil es abgestürzt ist. Bitte informiere einen Administrator.</string>
   <string name="SYS_PLUGIN_CRASHED_RETRY">Erneut versuchen</string>
+  <string name="SYS_PLUGIN_DATABASE_VERSION">Die Datenbank ist noch auf Version #VAR1#.</string>
   <string name="SYS_PLUGIN_DIRECTORY">Admidio-Plugin-Verzeichnis</string>
   <string name="SYS_PLUGIN_DISABLE">Plugin deaktivieren</string>
   <string name="SYS_PLUGIN_DISABLED">Das Plugin wurde erfolgreich deaktiviert.</string>
@@ -1599,7 +1603,9 @@
   <string name="SYS_PLUGIN_STORE_VERSION_MISMATCH">Der Katalog hat für das Plugin #VAR1# die Version #VAR2# angekündigt, aber das heruntergeladene Archiv enthält die Version #VAR3#. Der Download wurde abgelehnt.</string>
   <string name="SYS_PLUGIN_UNINSTALL_SCRIPT_FAILED">Das Aufräumskript des Plugins #VAR1_BOLD# ist fehlgeschlagen: #VAR2#\n\nBisher wurde nichts entfernt. Du kannst das Plugin ohne sein Aufräumskript entfernen. Seine Daten werden dann endgültig gelöscht, aber was das Skript hätte aufräumen sollen, etwa Dateien oder Konten auf anderen Systemen, bleibt möglicherweise zurück und kann vom Plugin nicht mehr aufgeräumt werden.</string>
   <string name="SYS_PLUGIN_UPDATE">Plugin aktualisieren</string>
+  <string name="SYS_PLUGIN_UPDATE_INCOMPLETE">Das letzte Update wurde nicht abgeschlossen.</string>
   <string name="SYS_PLUGIN_UPDATE_REQUIRED">Das Plugin #VAR1_BOLD# muss vor der Verwendung aktualisiert werden. #VAR2#Plugin-Manager öffnen#VAR3#.</string>
+  <string name="SYS_PLUGIN_UPDATE_REQUIRED_CONTACT_ORGANIZATION">Das Plugin #VAR1_BOLD# muss vor der Verwendung aktualisiert werden. Bitte wende dich an die Administration von #VAR2_BOLD#.</string>
   <string name="SYS_PLUGIN_UPDATE_REQUIRED_NO_ACCESS">Das Plugin #VAR1_BOLD# muss vor der Verwendung aktualisiert werden. Bitte wende dich an eine administrierende Person.</string>
   <string name="SYS_PLUGIN_UPDATED_TO">Das Plugin wurde erfolgreich auf Version #VAR1# aktualisiert.</string>
   <string name="SYS_PLUGIN_UPLOAD_FILE">Plugin-Datei hochladen</string>
@@ -1734,6 +1740,7 @@
   <string name="SYS_REPLIES_VAR">#VAR1# Antworten</string>
   <string name="SYS_REPLY_TO">Antwort an</string>
   <string name="SYS_REQUEST_FAILED">Die Anfrage konnte nicht abgeschlossen werden. Bitte prüfe deine Internetverbindung und versuche es erneut.</string>
+  <string name="SYS_REQUEST_TOO_LARGE">Die Upload-Anfrage überschreitet die vom Server zugelassene Gesamtgröße von #VAR1# MB.</string>
   <string name="SYS_REQUIRED_INPUT">Erforderliche Eingabe</string>
   <string name="SYS_RESET_PW_AREADY_LOGGED_IN">Du bist bereits im System angemeldet. Das Anfordern eines neuen Passworts ist nicht notwendig.</string>
   <string name="SYS_RESIZE_IMAGE">Bildgröße ändern</string>
@@ -1942,7 +1949,7 @@
   <string name="SYS_SON">Sohn</string>
   <string name="SYS_SPOUSE">Ehepartner/-in</string>
   <string name="SYS_SSO">Single-Sign-On</string>
-  <string name="SYS_SSO_ACS_URL">ACS URL</string>
+  <string name="SYS_SSO_ACS_URL">URL des Assertion Consumer Service (ACS)</string>
   <string name="SYS_SSO_ACS_URL_DESC">URLs, an die der Service Provider die SAML-Antwort nach der Anmeldung erhält. Eine URL pro Zeile. Die erste ist die Standard-URL, an die geantwortet wird, wenn die Anfrage keine nennt; eine Anfrage kann jede der anderen nennen.</string>
   <string name="SYS_SSO_ACS_URL_INVALID">„#VAR1#“ ist keine gültige ACS-URL. Gib eine http- oder https-Adresse ein.</string>
   <string name="SYS_SSO_ADVANCED_PROPERTIES">Erweiterte Einstellungen</string>
@@ -1961,27 +1968,27 @@
   <string name="SYS_SSO_CERTIFICATE_MISSING">Das Zertifikat fehlt.</string>
   <string name="SYS_SSO_CERTIFICATE_NOT_YET_VALID">Das Zertifikat ist noch nicht gültig.</string>
   <string name="SYS_SSO_CERTIFICATE_SETTINGS">Zertifikat-Einstellungen</string>
-  <string name="SYS_SSO_CERT_COMMON_NAME">Common Name (CN)</string>
+  <string name="SYS_SSO_CERT_COMMON_NAME">Allgemeiner Name (CN)</string>
   <string name="SYS_SSO_CERT_ORGANIZATION_UNIT">Organisationseinheit (OU)</string>
   <string name="SYS_SSO_CERT_STATE">Bundesland/Region</string>
-  <string name="SYS_SSO_CLIENTS_OIDC">OIDC Clients</string>
-  <string name="SYS_SSO_CLIENTS_SAML">SAML 2.0 Clients</string>
+  <string name="SYS_SSO_CLIENTS_OIDC">OIDC-Clients</string>
+  <string name="SYS_SSO_CLIENTS_SAML">SAML-2.0-Clients</string>
   <string name="SYS_SSO_CLIENT_ADD_OIDC">Neuer OIDC-Client</string>
   <string name="SYS_SSO_CLIENT_ADD_SAML">Neuer SAML 2.0 Client</string>
-  <string name="SYS_SSO_CLIENT_ADMIN">Single-Sign-On Clients</string>
+  <string name="SYS_SSO_CLIENT_ADMIN">Clients für Single Sign-on</string>
   <string name="SYS_SSO_CLIENT_ADMIN_DESC">Nutze Admidio als Anmeldeanbieter für andere Anwendungen, sodass eine Anmeldung mit dem Admidio-Konto auch dort möglich ist. Füge jede Anwendung als OIDC- oder SAML-Client hinzu und übertrage anschließend die Admidio-Verbindungsdaten in die Anwendung.</string>
   <string name="SYS_SSO_CLIENT_DELETE">SSO Client löschen</string>
-  <string name="SYS_SSO_CLIENT_ID">Client ID</string>
+  <string name="SYS_SSO_CLIENT_ID">Client-ID</string>
   <string name="SYS_SSO_CLIENT_ID_DESC">Eindeutige Kennung des Clients. Sie muss dort exakt mit dem eingetragenen Wert übereinstimmen. Üblicherweise die URL des Clients oder eine zufällige Zeichenfolge.</string>
   <string name="SYS_SSO_CLIENT_ID_EXISTS">Die Client ID #VAR1# wird bereits vom Client „#VAR2#“ verwendet. Bitte gib eine andere Client ID ein.</string>
   <string name="SYS_SSO_CLIENT_NAME">Anwendungsname</string>
   <string name="SYS_SSO_CLIENT_NAME_DESC">Beschreibender Name, der nur in Admidio angezeigt wird.</string>
-  <string name="SYS_SSO_CLIENT_OIDC">OIDC Client</string>
+  <string name="SYS_SSO_CLIENT_OIDC">OIDC-Client</string>
   <string name="SYS_SSO_CLIENT_SAML">SAML 2.0-Client</string>
   <string name="SYS_SSO_CLIENT_SCOPES">Zulässige Bereiche</string>
   <string name="SYS_SSO_CLIENT_SCOPES_DESC">Benutzerdaten-Scopes, die dieser Client anfordern darf. Der Scope openid ist immer aktiviert und wird automatisch hinzugefügt.</string>
   <string name="SYS_SSO_CLIENT_SCOPES_INVALID">Die ausgewählten OIDC-Berechtigungen sind ungültig: #VAR1#</string>
-  <string name="SYS_SSO_CLIENT_SECRET">Client Secret</string>
+  <string name="SYS_SSO_CLIENT_SECRET">Client-Geheimnis</string>
   <string name="SYS_SSO_CLIENT_SECRET_DESC">Geheimnis, mit dem sich die Anwendung bei Admidio authentifiziert. Kopiere es beim Erstellen; nach dem Speichern zeigt Admidio es nicht erneut an.</string>
   <string name="SYS_SSO_CLIENT_SECRET_HIDDEN">Wird nach dem Speichern nicht erneut angezeigt.</string>
   <string name="SYS_SSO_CLIENT_SECRET_RECREATE">Neu generieren</string>
@@ -2064,7 +2071,7 @@
   <string name="SYS_SSO_OIDC_AUTHORIZATION_FAILED">Die Anmeldeanfrage der Anwendung konnte nicht verarbeitet werden: #VAR1#</string>
   <string name="SYS_SSO_OIDC_BACKCHANNEL_LOGOUT_URI">Back-Channel-Abmelde-URL</string>
   <string name="SYS_SSO_OIDC_BACKCHANNEL_LOGOUT_URI_DESC">Abmeldemeldung von Server zu Server mit signiertem Token. Optional.</string>
-  <string name="SYS_SSO_OIDC_CLAIM">OIDC claim</string>
+  <string name="SYS_SSO_OIDC_CLAIM">OIDC-Claim</string>
   <string name="SYS_SSO_OIDC_CLIENT_UNKNOWN">Die Anwendung, die dich hierher geschickt hat, ist in Admidio nicht registriert (Client-ID #VAR1#). Eine Anmeldung ist nicht möglich. Bitte informiere den Administrator der Anwendung.</string>
   <string name="SYS_SSO_OIDC_CONSENTS">OIDC-Zugriffszustimmungen</string>
   <string name="SYS_SSO_OIDC_CONSENT_DESC">#VAR1# möchte auf dein Admidio-Konto zugreifen.</string>
@@ -2131,6 +2138,8 @@
   <string name="SYS_SSO_ROLESMAP_DESC">Wähle die Rollen aus, die an den Client übermittelt werden. Optional kann ein abweichender Rollenname angegeben werden; sonst wird der Admidio-Rollenname verwendet.</string>
   <string name="SYS_SSO_ROLES_ALLOTHER">Alle übrigen Rollen mit unverändertem Admidio-Rollennamen einbeziehen</string>
   <string name="SYS_SSO_ROLES_DESC">Nur Personen mit einer ausgewählten Rolle dürfen sich über Single-Sign-On anmelden. Ohne Auswahl sind alle gültigen Admidio-Konten zugelassen.</string>
+  <string name="SYS_SSO_ROLES_UNAVAILABLE">#VAR1# gespeicherte Rollenzuordnungen verweisen auf Rollen, die dieser Client nicht verwenden darf, zum Beispiel auf Rollen einer anderen Organisation. Sie werden nicht mehr an den Client übermittelt und gewähren keinen Zugriff mehr. Beim Speichern werden sie entfernt. Bleibt keine Zugriffsrolle übrig, sind alle gültigen Admidio-Konten zur Anmeldung an diesem Client zugelassen.</string>
+  <string name="SYS_SSO_ROLE_NOT_AVAILABLE">Eine der ausgewählten Rollen darf von diesem Client nicht verwendet werden. Es können nur Rollen der Organisation des Clients und verbundener Organisationen, die ihre Rollen teilen, ausgewählt werden.</string>
   <string name="SYS_SSO_RSA_KEY_REQUIRED">Für diese Einstellung ist ein RSA-Schlüssel erforderlich.</string>
   <string name="SYS_SSO_SAML">Single-Sign-On mit SAML 2.0</string>
   <string name="SYS_SSO_SAML_ALLOWED_CLOCK_SKEW">Zulässige Zeitabweichung</string>
@@ -2176,6 +2185,8 @@
   <string name="SYS_SSO_SAML_WANT_REQUESTS_SIGNED">Signierte Authentifizierungsanfragen verlangen, sofern vom Client unterstützt</string>
   <string name="SYS_SSO_SAML_WANT_REQUESTS_SIGNED_DESC">Gilt für alle Clients mit hinterlegtem Zertifikat. Clients ohne Zertifikat sind nicht betroffen und können unsignierte Anfragen senden.</string>
   <string name="SYS_SSO_SELECTED_KEY_INVALID">Bisher ausgewählter Schlüssel – nicht mehr verwendbar</string>
+  <string name="SYS_SSO_SHARE_ROLES">Rollen mit verbundenen Organisationen teilen</string>
+  <string name="SYS_SSO_SHARE_ROLES_DESC">Erlaubt den Single-Sign-On-Clients der übergeordneten Organisation und der untergeordneten Organisationen, die Rollen dieser Organisation zu verwenden. Deren Administratoren sehen dann die Namen der Rollen dieser Organisation, können diese Rollen an ihre Clients übermitteln und den Zugriff auf ihre Clients auf diese Rollen einschränken. Aktiviere das nur, wenn du den Administratoren dieser Organisationen vertraust.</string>
   <string name="SYS_SSO_SIGNING_KEY">Schlüssel für Signaturen</string>
   <string name="SYS_SSO_SIGN_ASSERTIONS">SAML-Antworten zusätzlich signieren</string>
   <string name="SYS_SSO_SLO_URL">Single-Logout-Endpunkt (optional)</string>
@@ -2239,8 +2250,9 @@
   <string name="SYS_SYSTEM_USER_MISSING">Der Systembenutzer dieser Installation wurde nicht gefunden, daher kann keine Organisation angelegt werden. Führe das Datenbank-Update aus, um ihn zu reparieren.</string>
   <string name="SYS_TAB">Tabulator</string>
   <string name="SYS_TABLE">Tabelle</string>
-  <string name="SYS_TEMPLATE">Template</string>
+  <string name="SYS_TEMPLATE">Vorlage</string>
   <string name="SYS_TEMPLATE_DESC">Lege die Vorlage fest, die bei der Erstellung der E-Card vorausgewählt wird. (Standard: Postkarte)</string>
+  <string name="SYS_TEMPLATE_ERROR">Diese Seite kann wegen eines Fehlers in einer Vorlage nicht angezeigt werden.</string>
   <string name="SYS_TEMPLATE_FOLDER_OPEN">Template-Ordner konnte nicht geöffnet/gelesen werden.</string>
   <string name="SYS_TENANT_ID_NOT_INITIALIZED">Die Installations-ID wurde noch nicht initialisiert.</string>
   <string name="SYS_TEST_MAIL">Testmail</string>
@@ -2260,6 +2272,15 @@
   <string name="SYS_TFA_SETUP_INSTRUCTIONS_STEP_3">Bestätigen: Sende den Code, um die Einrichtung abzuschließen.</string>
   <string name="SYS_TFA_SETUP_SUCCESSFUL">Zwei-Faktor-Authentifizierung erfolgreich eingerichtet.</string>
   <string name="SYS_TFA_TOTP_CODE_MISSING">Du hast die Zwei-Faktor-Authentifizierung für dein Konto aktiviert. Bitte gib den Authentifizierungscode aus deiner Authenticator-App ein.</string>
+  <string name="SYS_THEME_CHECK">Theme prüfen</string>
+  <string name="SYS_THEME_CHECK_DESC">Prüft, ob alle Vorlagen des Themes mit dieser Version von Admidio funktionieren. Vorlagen, die nicht funktionieren, werden durch die Vorlagen des Fallback-Themes ersetzt, bis sie angepasst sind. Die Prüfung läuft auch nach jedem Update und beim Speichern der Design-Einstellungen.</string>
+  <string name="SYS_THEME_CHECK_FAILED">Die Vorlagen des Themes #VAR1_BOLD# konnten nicht geprüft werden, daher bleibt das Ergebnis der vorherigen Prüfung bestehen. Grund: #VAR2#</string>
+  <string name="SYS_THEME_CHECK_IN_PREFERENCES">Theme in den Einstellungen prüfen</string>
+  <string name="SYS_THEME_NOT_CHECKED">Die Vorlagen des Themes #VAR1_BOLD# wurden noch nicht geprüft.</string>
+  <string name="SYS_THEME_TEMPLATES_NOT_REPLACED">Folgende Vorlagen des Themes #VAR1_BOLD# funktionieren mit dieser Version von Admidio nicht und können nicht ersetzt werden, weil das Fallback-Theme keine Vorlage mit demselben Namen hat. Seiten, die sie verwenden, schlagen fehl, bis sie angepasst sind:</string>
+  <string name="SYS_THEME_TEMPLATES_OK">Alle Vorlagen des Themes #VAR1_BOLD# funktionieren mit dieser Version von Admidio.</string>
+  <string name="SYS_THEME_TEMPLATES_REPLACED">Folgende Vorlagen des Themes #VAR1_BOLD# funktionieren mit dieser Version von Admidio nicht. Bis sie angepasst sind, werden stattdessen die Vorlagen des Fallback-Themes verwendet:</string>
+  <string name="SYS_THEME_TEMPLATE_INCOMPATIBLE">Diese Seite kann nicht angezeigt werden, weil die Vorlage #VAR1_BOLD# des Themes #VAR2_BOLD# nicht mit dieser Admidio-Version funktioniert. Ein Administrator muss diese Datei im Ordner themes/#VAR2#/templates anpassen oder entfernen oder in den Einstellungen ein anderes Theme auswählen.</string>
   <string name="SYS_THUMBNAILS_PER_PAGE">Vorschaubilder pro Seite</string>
   <string name="SYS_THUMBNAILS_PER_PAGE_DESC">Mit dieser Option legst du fest, wie viele Miniaturvorschauen auf jeder Seite angezeigt werden sollen. Wenn es mehr Bilder in diesem Album gibt, wird automatisch eine Seitennavigation hinzugefügt. (Standard: #VAR1#)</string>
   <string name="SYS_THUMBNAIL_SCALING">Skalierung Vorschaubild</string>
@@ -2308,7 +2329,6 @@
   <string name="SYS_USER_ID_NOT_FOUND">Zu der übergebenen ID wurde kein Konto gefunden!</string>
   <string name="SYS_USER_NO_EMAIL">Im Profil von #VAR1_BOLD# ist keine gültige E-Mail-Adresse hinterlegt.</string>
   <string name="SYS_USER_NO_MEMBERSHIP">Diese Person ist noch kein Mitglied der Organisation #VAR1#.</string>
-  <string name="SYS_USER_NO_MEMBERSHIP_LOGIN">Die gefundene Person ist noch kein Mitglied der Organisation #VAR1#, besitzt aber bereits Zugangsdaten. Möchtest du die neuen Zugangsdaten sowie die entsprechenden Rollen dieser Person zuordnen?</string>
   <string name="SYS_USER_NO_MEMBERSHIP_NO_LOGIN">Die gefundene Person ist noch kein Mitglied der Organisation #VAR1# und hat auch noch keine Zugangsdaten. Möchtest du die Zugangsdaten sowie die entsprechenden Rollen dieser Person zuordnen?</string>
   <string name="SYS_USER_RELATION">Beziehung</string>
   <string name="SYS_USER_RELATIONS">Beziehungen</string>
@@ -2331,6 +2351,7 @@
   <string name="SYS_VENUE">Veranstaltungsort</string>
   <string name="SYS_VENUE_LINK">Wenn genügend Informationen (Stadt, Straße, Treffpunkt) über den Veranstaltungsort eingegeben werden, kann ein Link oder eine Route über Google Maps erstellt werden.</string>
   <string name="SYS_VERSION">Version</string>
+  <string name="SYS_VERSION_AVAILABLE">Version #VAR1# ist verfügbar.</string>
   <string name="SYS_VERSION_TO_OLD">Deine aktuelle Datenbankversion ist #VAR1#. Mit dieser Version ist ein Update auf #VAR2# leider nicht möglich.\n\nBitte installiere zuerst Admidio 4.1 und führe anschließend ein Update auf Admidio #VAR2# durch.</string>
   <string name="SYS_VERY_LARGE">Sehr groß</string>
   <string name="SYS_VIDEO_URL">YouTube- oder Vimeo-URL</string>

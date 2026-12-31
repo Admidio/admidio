@@ -9,11 +9,15 @@
                     {if $crashedPlugin.dependants neq ''}<br />{$crashedPlugin.dependants}{/if}
                     <br /><small><code>{$crashedPlugin.location}</code> &ndash; {$crashedPlugin.time}</small>
                 </div>
-                <button class="btn btn-sm btn-primary ms-3 admidio-send-csrf-token" data-url="{$crashedPlugin.retryUrl}"
-                    data-csrf-token="{$crashedPlugin.csrfToken}"><i class="bi bi-arrow-clockwise"></i> {$l10n->get('SYS_PLUGIN_CRASHED_RETRY')}</button>
+                {if $crashedPlugin.retryUrl neq ''}
+                    <button class="btn btn-sm btn-primary ms-3 admidio-send-csrf-token" data-url="{$crashedPlugin.retryUrl}"
+                        data-csrf-token="{$crashedPlugin.csrfToken}"><i class="bi bi-arrow-clockwise"></i> {$l10n->get('SYS_PLUGIN_CRASHED_RETRY')}</button>
+                {/if}
             </div>
         {/foreach}
-        <hr />
-        <small>{$l10n->get('SYS_PLUGIN_CRASHED_INFO')}</small>
+        {if $crashedPlugins[0].retryUrl neq ''}
+            <hr />
+            <small>{$l10n->get('SYS_PLUGIN_CRASHED_INFO')}</small>
+        {/if}
     </div>
 {/if}

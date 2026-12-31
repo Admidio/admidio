@@ -13,6 +13,10 @@ use Admidio\Users\Entity\User;
 /** Displays the reservation queue for inventory administrators. */
 class InventoryReservationPresenter extends PagePresenter
 {
+    /**
+     * Render inventory reservations the current user can view, including their status and available actions.
+     * @throws Exception
+     */
     public function createList(): void
     {
         global $gCurrentSession, $gCurrentOrgId, $gCurrentUser, $gCurrentUserId, $gDb, $gL10n, $gProfileFields, $gSettingsManager, $gValidLogin;
@@ -162,8 +166,8 @@ class InventoryReservationPresenter extends PagePresenter
             $buttonIcon = match ($row['ivr_status']) {
                 Reservation::STATUS_APPROVED => 'bi-check-circle-fill text-success',
                 Reservation::STATUS_REQUESTED => 'bi-hourglass-split text-secondary',
-                Reservation::STATUS_BORROWED => 'bi-box-arrow-up-right text-primary',
-                Reservation::STATUS_RETURNED => 'bi-box-arrow-in-down-left text-success',
+                Reservation::STATUS_BORROWED => 'bi-box-arrow-up text-primary',
+                Reservation::STATUS_RETURNED => 'bi-box-arrow-in-down text-success',
                 default => 'bi-x-circle-fill text-danger',
             };
             $templateData['rows'][] = [

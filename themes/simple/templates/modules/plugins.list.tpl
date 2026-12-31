@@ -2,6 +2,9 @@
    it after an AJAX enable/disable without reloading the page. A plugin with a menu entry reloads
    the page outright instead, since the menu is not part of this fragment. *}
 <div id="adm_plugins_list">
+{if $pluginAdministrationNotice neq ''}
+    <div class="alert alert-info">{$pluginAdministrationNotice}</div>
+{/if}
 {* The plugins that threw while they were loaded. Without this they would merely be absent. *}
 {if count($failures) > 0}
     <div class="alert alert-danger" id="adm_plugins_failures">
@@ -24,15 +27,14 @@
                     <th style="width: 1%;">&nbsp;</th> {* the enabled switch *}
                     <th style="width: 20%; white-space: nowrap;">{$l10n->get('SYS_NAME')}</th>
                     <th>{$l10n->get('SYS_DESCRIPTION')}</th>
-                    <th>{$l10n->get('SYS_PLUGIN_VERSION')}</th>
-                    <th>{$l10n->get('SYS_INSTALLED_VERSION')}</th>
+                    <th class="text-nowrap">{$l10n->get('SYS_VERSION')}</th>
                     <th>&nbsp;</th> {* actions *}
                 </tr>
             </thead>
             {foreach $list as $pluginNode}
                 <tbody>
                     <tr class="admidio-group-heading">
-                        <td id="adm_plugin_group_{$pluginNode.id}" colspan="6">
+                        <td id="adm_plugin_group_{$pluginNode.id}" colspan="5">
                             <a id="adm_plugin_caret_{$pluginNode.id}" class="admidio-icon-link admidio-open-close-caret" data-target="adm_plugin_entries_{$pluginNode.id}">
                                 <i class="bi bi-caret-down-fill"></i>
                             </a> {$pluginNode.name}
@@ -70,20 +72,7 @@
                                 {/foreach}
                             </td>
                             <td>
-                                {$pluginEntry.version}
-                                {if $pluginEntry.prereleaseLabel}<span class="badge bg-warning text-dark ms-1">{$pluginEntry.prereleaseLabel|escape:'html'}</span>{/if}
-                            </td>
-                            <td>
-                                {if $pluginEntry.versionState === 'update'}
-                                    <i class="bi bi-exclamation-triangle-fill me-1 text-warning"
-                                       role="img" aria-label="{$l10n->get('SYS_UPDATE_AVAILABLE')}"
-                                       data-bs-toggle="tooltip" title="{$l10n->get('SYS_UPDATE_AVAILABLE')}"></i>
-                                {elseif $pluginEntry.versionState === 'current'}
-                                    <i class="bi bi-check-circle-fill me-1 text-success"
-                                       role="img" aria-label="{$l10n->get('SYS_UP_TO_DATE')}"
-                                       data-bs-toggle="tooltip" title="{$l10n->get('SYS_UP_TO_DATE')}"></i>
-                                {/if}
-                                {if $pluginEntry.versionState === 'not_installed'}&ndash;{else}{$pluginEntry.installedVersion}{/if}
+                                {include 'modules/plugins.version.tpl' data=$pluginEntry}
                             </td>
                             <td class="text-end">
                                 {include 'sys-template-parts/list.functions.tpl' listId='plugins' data=$pluginEntry}
@@ -137,28 +126,8 @@
                                 {/foreach}
                             </div>
                             <div id="adm_plugin_card_entry_{$pluginEntry.id}_version">
-                                <strong>{$l10n->get('SYS_PLUGIN_VERSION')}:</strong>
-                                <p>{$pluginEntry.version}
-                                    {if $pluginEntry.prereleaseLabel}<span class="badge bg-warning text-dark ms-1">{$pluginEntry.prereleaseLabel|escape:'html'}</span>{/if}
-                                </p>
-                            </div>
-                            <div id="adm_plugin_card_entry_{$pluginEntry.id}_installed_version">
-                                <strong>{$l10n->get('SYS_INSTALLED_VERSION')}:</strong>
-                                {if $pluginEntry.versionState === 'not_installed'}
-                                    <p>&ndash;</p>
-                                {elseif $pluginEntry.versionState === 'update'}
-                                    <p><i class="bi bi-exclamation-triangle-fill me-1 text-warning"
-                                          role="img" aria-label="{$l10n->get('SYS_UPDATE_AVAILABLE')}"
-                                          data-bs-toggle="tooltip" title="{$l10n->get('SYS_UPDATE_AVAILABLE')}"></i>
-                                        {$pluginEntry.installedVersion} ({$l10n->get('SYS_UPDATE_AVAILABLE')})</p>
-                                {elseif $pluginEntry.versionState === 'current'}
-                                    <p><i class="bi bi-check-circle-fill me-1 text-success"
-                                          role="img" aria-label="{$l10n->get('SYS_UP_TO_DATE')}"
-                                          data-bs-toggle="tooltip" title="{$l10n->get('SYS_UP_TO_DATE')}"></i>
-                                        {$pluginEntry.installedVersion} ({$l10n->get('SYS_UP_TO_DATE')})</p>
-                                {else}
-                                    <p>{$pluginEntry.installedVersion}</p>
-                                {/if}
+                                <strong>{$l10n->get('SYS_VERSION')}:</strong>
+                                <div>{include 'modules/plugins.version.tpl' data=$pluginEntry}</div>
                             </div>
                         </div>
                     </div>

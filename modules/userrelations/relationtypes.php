@@ -121,7 +121,7 @@ try {
         $actionsTemplate = $page->getSmartyTemplate()->createTemplate('sys-template-parts/list.functions.tpl');
         $actionsTemplate->assign('data', array('uuid' => $relationType1->getValue('urt_uuid'), 'actions' => $actions));
         $actionsTemplate->assign('listId', 'relation-types');
-        $relationtypeAdministration = $actionsTemplate->fetch();
+        $relationtypeAdministration = $page->getSmartyTemplate()->fetch($actionsTemplate);
 
         // create array with all column values
         $columnValues = array(

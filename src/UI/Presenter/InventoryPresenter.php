@@ -439,7 +439,7 @@ class InventoryPresenter extends PagePresenter
                 'menu_item_inventory_borrowings',
                 $gL10n->get('SYS_BORROWINGS'),
                 SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/inventory.php', ['mode' => 'borrow_list']),
-                'bi-box-arrow-up-right',
+                'bi-box-arrow-up',
             );
         }
 
@@ -1190,11 +1190,11 @@ class InventoryPresenter extends PagePresenter
                             // check if the item is in inventory
                             if (!$this->itemsData->isBorrowed()) {
                                 $item_borrowed = false;
-                                $icon = 'bi bi-box-arrow-right';
+                                $icon = 'bi bi-box-arrow-up';
                                 $tooltip = $gL10n->get('SYS_INVENTORY_ITEM_BORROW');
                             } else {
                                 $item_borrowed = true;
-                                $icon = 'bi bi-box-arrow-in-left';
+                                $icon = 'bi bi-box-arrow-in-down';
                                 $tooltip = $gL10n->get('SYS_INVENTORY_ITEM_RETURN');
                             }
                             array_unshift($rowValues['actions'], array(
@@ -1209,30 +1209,31 @@ class InventoryPresenter extends PagePresenter
                         $rowValues['actions'][] = array(
                             'id' => 'copy',
                             'url' => SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/inventory.php', array('mode' => 'item_edit', 'item_uuid' => $item['ini_uuid'], 'copy' => true)),
-                            'icon' => 'bi bi-file-earmark-plus',
+                            'icon' => 'bi bi-copy',
                             'tooltip' => $gL10n->get('SYS_INVENTORY_ITEM_COPY')
                         );
                     } else {
                         $dataMessage = ($this->isKeeperAuthorizedToEdit((int)$this->itemsData->getValue('KEEPER', 'database'))) ? $gL10n->get('SYS_INVENTORY_KEEPER_ITEM_REINSTATE_DESC', array('SYS_INVENTORY_KEEPER_ITEM_DELETE_DESC', 'SYS_INVENTORY_ITEM_REINSTATE_CONFIRM')) : $gL10n->get('SYS_INVENTORY_ITEM_REINSTATE_CONFIRM');
                         // Add reinstate action
-                        $rowValues['actions'][] = array(
+                        $rowValues['actions'] ??= array();
+                        array_unshift($rowValues['actions'], array(
                             'id' => 'reinstate',
                             'dataHref' => 'callUrlHideElement(\'adm_inventory_item_' . $item['ini_uuid'] . '\', \'' . SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/inventory.php', array('mode' => 'item_reinstate', 'item_uuid' => $item['ini_uuid'], 'item_retired' => $this->itemsData->isRetired())) . '\', \'' . $gCurrentSession->getCsrfToken() . '\'' . (($this->getFilterStatus === 0) ? ', \'refreshInventoryTable\'' : '') . ');',
                             'dataMessage' => $dataMessage,
-                            'icon' => 'bi bi-eye',
+                            'icon' => 'bi bi-arrow-counterclockwise',
                             'tooltip' => $gL10n->get('SYS_INVENTORY_ITEM_REINSTATE')
-                        );
+                        ));
                     }
 
                     if (!$gCurrentUser->isAdministratorInventory() && $this->isKeeperAuthorizedToEdit((int)$this->itemsData->getValue('KEEPER', 'database'))) {
                         if (!$this->itemsData->isRetired()) {
                             // Add retire action
                             $rowValues['actions'][] = array(
-                                'id' => 'delete',
+                                'id' => 'retire',
                                 'popup' => true,
                                 'dataHref' => SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/inventory.php', array('mode' => 'item_delete_keeper_explain_msg', 'item_uuid' => $item['ini_uuid'])),
-                                'icon' => 'bi bi-trash',
-                                'tooltip' => $gL10n->get('SYS_INVENTORY_ITEM_DELETE')
+                                'icon' => 'bi bi-archive',
+                                'tooltip' => $gL10n->get('SYS_INVENTORY_ITEM_RETIRE')
                             );
                         }
                     } elseif ($gCurrentUser->isAdministratorInventory()) {
@@ -1420,11 +1421,11 @@ class InventoryPresenter extends PagePresenter
                         // check if the item is in inventory
                         if (!$itemsData->isBorrowed()) {
                             $item_borrowed = false;
-                            $icon = 'bi bi-box-arrow-right';
+                            $icon = 'bi bi-box-arrow-up';
                             $tooltip = $gL10n->get('SYS_INVENTORY_ITEM_BORROW');
                         } else {
                             $item_borrowed = true;
-                            $icon = 'bi bi-box-arrow-in-left';
+                            $icon = 'bi bi-box-arrow-in-down';
                             $tooltip = $gL10n->get('SYS_INVENTORY_ITEM_RETURN');
                         }
                         array_unshift($rowValues['actions'], array(
@@ -1439,30 +1440,31 @@ class InventoryPresenter extends PagePresenter
                     $rowValues['actions'][] = array(
                         'id' => 'copy',
                         'url' => SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/inventory.php', array('mode' => 'item_edit', 'item_uuid' => $item['ini_uuid'], 'copy' => true)),
-                        'icon' => 'bi bi-file-earmark-plus',
+                        'icon' => 'bi bi-copy',
                         'tooltip' => $gL10n->get('SYS_INVENTORY_ITEM_COPY')
                     );
                 } else {
                     $dataMessage = ($this->isKeeperAuthorizedToEdit((int)$itemsData->getValue('KEEPER', 'database'))) ? $gL10n->get('SYS_INVENTORY_KEEPER_ITEM_REINSTATE_DESC', array('SYS_INVENTORY_KEEPER_ITEM_DELETE_DESC', 'SYS_INVENTORY_ITEM_REINSTATE_CONFIRM')) : $gL10n->get('SYS_INVENTORY_ITEM_REINSTATE_CONFIRM');
                     // Add reinstate action
-                    $rowValues['actions'][] = array(
+                    $rowValues['actions'] ??= array();
+                    array_unshift($rowValues['actions'], array(
                         'id' => 'reinstate',
                         'dataHref' => 'callUrlHideElement(\'adm_inventory_item_' . $item['ini_uuid'] . '\', \'' . SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/inventory.php', array('mode' => 'item_reinstate', 'item_uuid' => $item['ini_uuid'], 'item_retired' => $itemsData->isRetired())) . '\', \'' . $gCurrentSession->getCsrfToken() . '\')',
                         'dataMessage' => $dataMessage,
-                        'icon' => 'bi bi-eye',
+                        'icon' => 'bi bi-arrow-counterclockwise',
                         'tooltip' => $gL10n->get('SYS_INVENTORY_ITEM_REINSTATE')
-                    );
+                    ));
                 }
 
                 if (!$gCurrentUser->isAdministratorInventory() && $this->isKeeperAuthorizedToEdit((int)$itemsData->getValue('KEEPER', 'database'))) {
                     if (!$itemsData->isRetired()) {
                         // Add retire action
                         $rowValues['actions'][] = array(
-                            'id' => 'delete',
+                            'id' => 'retire',
                             'popup' => true,
                             'dataHref' => SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/inventory.php', array('mode' => 'item_delete_keeper_explain_msg', 'item_uuid' => $item['ini_uuid'])),
-                            'icon' => 'bi bi-trash',
-                            'tooltip' => $gL10n->get('SYS_INVENTORY_ITEM_DELETE')
+                            'icon' => 'bi bi-archive',
+                            'tooltip' => $gL10n->get('SYS_INVENTORY_ITEM_RETIRE')
                         );
                     }
                 } elseif ($gCurrentUser->isAdministratorInventory()) {

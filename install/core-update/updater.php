@@ -3,8 +3,8 @@
  * The self-contained Admidio core updater in the browser. index.php loads it: the installed one, or
  * during phase B the unpacked updater of the new release (see entry.php).
  *
- * Only an administrator gets past this file. As long as no file of Admidio has been changed, that
- * is the Admidio login: the updater runs inside the installed Admidio, whatever 5.x release it is.
+ * Only administrators of organizations without a parent can use the updater. Until the updater
+ * changes files, authentication uses the installed Admidio release.
  * From the maintenance mode on Admidio cannot be used, so the browser that started the
  * installation carries the updater cookie, and the updater's own login is the fallback for another
  * device or a lost cookie. Every request that changes something is a POST with the CSRF token of
@@ -66,12 +66,15 @@ try {
         include $rootPath . '/adm_my_files/config.php';
         require_once $rootPath . U\admidioPath($rootPath, 'system/common.php');
 
-        if (!$gValidLogin || !$gCurrentUser->isAdministrator()) {
+        if (!$gValidLogin || $gCurrentOrganization->isChildOrganization() || !$gCurrentUser->isAdministrator()) {
+            $switchOrganization = $gValidLogin && $gCurrentOrganization->isChildOrganization();
+            $message = $switchOrganization ? 'SYS_CORE_UPDATE_SWITCH_ORGANIZATION' : 'SYS_CORE_UPDATE_ADMIDIO_LOGIN';
             coreUpdatePage(
                 $texts,
                 null,
-                coreUpdateAlert('info', U\h(U\text($texts, 'SYS_CORE_UPDATE_ADMIDIO_LOGIN'))),
-                coreUpdateLink(U\loginPageUrl($config), 'bi-box-arrow-in-right', U\text($texts, 'SYS_CORE_UPDATE_LOGIN'))
+                coreUpdateAlert('info', U\h(U\text($texts, $message))),
+                $switchOrganization ? coreUpdateOpenAdmidio($config, $texts)
+                    : coreUpdateLink(U\loginPageUrl($config), 'bi-box-arrow-in-right', U\text($texts, 'SYS_CORE_UPDATE_LOGIN'))
             );
             exit;
         }
@@ -833,9 +836,10 @@ function coreUpdateCancelForm(string $csrf, array $texts): string
 }
 
 /**
- * The result of the checks, each with its icon.
- * @param array<int,array{status: string, text: string, params: array<int,string>}> $checks
- * @param array{language: string, texts: array<string,string>} $texts
+ * The result of the checks, each with its icon. The items of a check, such as the files it names,
+ * follow its text as a bullet list.
+ * @param array<int,array{status: string, text: string, params: array<int,string>, items?: array<int,string>}> $checks The checks to show.
+ * @param array{language: string, texts: array<string,string>} $texts The texts of the updater's language.
  */
 function coreUpdateCheckList(array $checks, array $texts): string
 {
@@ -847,7 +851,10 @@ function coreUpdateCheckList(array $checks, array $texts): string
             default => 'bi-x-circle-fill text-danger'
         };
         $list .= '<li class="d-flex gap-2 mb-1"><i class="bi ' . $icon . '" aria-hidden="true"></i><span>'
-            . U\h(U\text($texts, $check['text'], $check['params'])) . '</span></li>';
+            . U\h(U\text($texts, $check['text'], $check['params']))
+            . (empty($check['items']) ? '' : '<ul class="mb-0">'
+                . implode('', array_map(static fn(string $item): string => '<li>' . U\h($item) . '</li>', $check['items'])) . '</ul>')
+            . '</span></li>';
     }
 
     return '<ul class="list-unstyled mb-0">' . $list . '</ul>';

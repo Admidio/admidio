@@ -216,7 +216,6 @@
   <string name="SYS_ADMIDIO">Admidio</string>
   <string name="SYS_ADMIDIO_DOWNLOAD_PAGE">Go to the Admidio download page</string>
   <string name="SYS_ADMIDIO_HEADLINE_DESC">The headline is displayed in the navigation bar of Admidio. Here you can also enter the name of a translation string. (Default: SYS_ONLINE_MEMBERSHIP_ADMINISTRATION)</string>
-  <string name="SYS_ADMIDIO_SHORT_DESC">The online management system for associations, groups and organizations</string>
   <string name="SYS_ADMIDIO_VERSION">Admidio version</string>
   <string name="SYS_ADMINISTRATION">Administration</string>
   <string name="SYS_ADMINISTRATOR">Administrator</string>
@@ -491,6 +490,7 @@
   <string name="SYS_CORE_UPDATE_CHECK_SPACE_MISSING">The update needs about #VAR1# MB of free disk space, but only #VAR2# MB are free.</string>
   <string name="SYS_CORE_UPDATE_CHECK_SPACE_UNKNOWN">The free disk space could not be determined. The update needs about #VAR1# MB.</string>
   <string name="SYS_CORE_UPDATE_CHECK_SYMLINK">These paths are symbolic links and cannot be replaced: #VAR1#</string>
+  <string name="SYS_CORE_UPDATE_CHECK_THEME_TEMPLATES">The following templates of your own themes replace standard templates that this update changes, adds or removes. Check them after the update and adapt them to the new version, otherwise the pages that use them may fail:</string>
   <string name="SYS_CORE_UPDATE_CHECK_VERSION">Update from version #VAR1# to #VAR2#.</string>
   <string name="SYS_CORE_UPDATE_CHECK_WITHOUT_UPDATER">This version does not contain the automatic update. The installed updater installs its files and stays; afterwards update the database yourself with install/update.php. The update cannot be undone after that.</string>
   <string name="SYS_CORE_UPDATE_CHECK_WRITABLE">All files of Admidio can be replaced.</string>
@@ -606,6 +606,7 @@
   <string name="SYS_CORE_UPDATE_STEP_RESTORE">Restore previous version</string>
   <string name="SYS_CORE_UPDATE_STEP_REVIEW">Review changes</string>
   <string name="SYS_CORE_UPDATE_SUCCESSFUL">Admidio has been updated to version #VAR1#.</string>
+  <string name="SYS_CORE_UPDATE_SWITCH_ORGANIZATION">Switch to a top-level organization where you are an administrator to start or continue the update.</string>
   <string name="SYS_CORE_UPDATE_TARGET">New version</string>
   <string name="SYS_CORE_UPDATE_TITLE">Admidio update</string>
   <string name="SYS_CORE_UPDATE_UPDATER_MISSING">The update package does not contain the updater. The update was not installed.</string>
@@ -621,7 +622,6 @@
   <string name="SYS_COUNT_INDIVIDUAL_RECIPIENT" description="Singular">#VAR1# individual recipient</string>
   <string name="SYS_COUNT_INDIVIDUAL_RECIPIENTS" description="Plural">#VAR1# individual recipients</string>
   <string name="SYS_CP1252">CP1252</string>
-  <string name="SYS_CREATE">Create</string>
   <string name="SYS_CREATED">Created</string>
   <string name="SYS_CREATED_AT">Created at</string>
   <string name="SYS_CREATED_AT_VAR">Created at #VAR1#</string>
@@ -711,6 +711,7 @@
   <string name="SYS_DEFAULT_REPORT_DESC">Choose the report shown by default when opening the category report for this organization.</string>
   <string name="SYS_DEFAULT_VALUE">Default value</string>
   <string name="SYS_DEFAULT_VALUE_DESC">Set the default value for this profile field when a new user is created. Enter the value as you would in the profile itself.\n\nFor checkbox fields, enter 1 for selected or 0 for unselected.</string>
+  <string name="SYS_DEFAULT_VALUE_INVALID_REGEX">The default value does not match the regular expression for this profile field. Check the default value and the regular expression.</string>
   <string name="SYS_DEFAULT_VALUE_SELECT_OPTIONS_DESC">Select the default value for this profile field when a new user is created. Choose the value as you would in the profile itself.</string>
   <string name="SYS_DEFAULT_VAR">Default #VAR1#</string>
   <string name="SYS_DEFAULT_VIEW">Default view</string>
@@ -732,6 +733,7 @@
   <string name="SYS_DELETE_MESSAGE">Should message #VAR1_BOLD# be removed now?</string>
   <string name="SYS_DELETE_NO_DEFAULT_ROLE">You cannot delete role #VAR1_BOLD#. At least one role requires the #VAR2_BOLD# setting.</string>
   <string name="SYS_DELETE_ORGANIZATION">Do you really want to delete the organization #VAR1_BOLD#?\n\nAll data (announcements, documents, events, memberships, photos, roles and web links) of this organization will be irretrievably deleted.</string>
+  <string name="SYS_DELETE_ORGANIZATION_WITH_CHILDREN">This organization cannot be deleted while it has sub-organizations.</string>
   <string name="SYS_DELETE_PROFILE_PICTURE">Delete profile picture</string>
   <string name="SYS_DELETE_REPORT">Delete the selected report?</string>
   <string name="SYS_DELETE_ROLE">Delete role</string>
@@ -960,6 +962,7 @@
   <string name="SYS_FOLDER_NO_RIGHTS">You do not have permission to view the selected folder.</string>
   <string name="SYS_FOLDER_RENAME_ERROR">An error occurred while renaming the folder #VAR1#.</string>
   <string name="SYS_FOLDER_TREE">Folder tree</string>
+  <string name="SYS_FOLDER_TREE_WIDTH">Change the width of the folder tree</string>
   <string name="SYS_FOLDER_WRITE_ACCESS" description="Var2 und Var3 erzeugen den MailTo-Link">The folder #VAR1_BOLD# could not be created with the required write permissions.\n\nPlease ask an #VAR2#administrator#VAR3# to check the permissions (use FTP to set the permissions to 0777 or drwxrwxrwx).</string>
   <string name="SYS_FONT">Font</string>
   <string name="SYS_FONT_SIZE">Font size</string>
@@ -1536,6 +1539,7 @@
   <string name="SYS_PIPE">Pipe (|)</string>
   <string name="SYS_PLEASE_CHOOSE">Select option</string>
   <string name="SYS_PLEASE_WAIT">Please wait...</string>
+  <string name="SYS_PLUGINS_MANAGED_BY_ORGANIZATION">The administrators of #VAR1_BOLD# install, update and remove plugins for this installation.</string>
   <string name="SYS_PLUGIN_ADD_FROM_DIRECTORY">Add from plugin directory</string>
   <string name="SYS_PLUGIN_ALREADY_EXISTS">The plugin #VAR1# already exists. Its files are replaced only if replacement was explicitly requested.</string>
   <string name="SYS_PLUGIN_ALREADY_INSTALLED">The plugin #VAR1# is already installed.</string>
@@ -1547,6 +1551,7 @@
   <string name="SYS_PLUGIN_CRASHED_INFO">The plugin stays enabled, but it is not loaded until you try it again. A new version of the plugin or of Admidio is tried automatically.</string>
   <string name="SYS_PLUGIN_CRASHED_PAGE">The plugin #VAR1# is not loaded because it crashed. Please inform an administrator.</string>
   <string name="SYS_PLUGIN_CRASHED_RETRY">Try again</string>
+  <string name="SYS_PLUGIN_DATABASE_VERSION">The database is still at version #VAR1#.</string>
   <string name="SYS_PLUGIN_DIRECTORY">Admidio plugin directory</string>
   <string name="SYS_PLUGIN_DISABLE">Disable plugin</string>
   <string name="SYS_PLUGIN_DISABLED">Plugin successfully disabled.</string>
@@ -1616,7 +1621,9 @@
   <string name="SYS_PLUGIN_UNINSTALL_SCRIPT_FAILED">The cleanup script of the plugin #VAR1_BOLD# failed: #VAR2#\n\nNothing has been removed yet. You can remove the plugin without its cleanup script. Its data will then be permanently deleted, but what the script should have cleaned up, such as files or accounts on other systems, may stay behind, and the plugin can no longer clean it up.</string>
   <string name="SYS_PLUGIN_UPDATE">Update plugin</string>
   <string name="SYS_PLUGIN_UPDATED_TO">Plugin successfully updated to version #VAR1#.</string>
+  <string name="SYS_PLUGIN_UPDATE_INCOMPLETE">The last update did not finish.</string>
   <string name="SYS_PLUGIN_UPDATE_REQUIRED">The plugin #VAR1_BOLD# must be updated before it can be used. #VAR2#Open Plugin Manager#VAR3#.</string>
+  <string name="SYS_PLUGIN_UPDATE_REQUIRED_CONTACT_ORGANIZATION">The plugin #VAR1_BOLD# must be updated before it can be used. Please contact an administrator of #VAR2_BOLD#.</string>
   <string name="SYS_PLUGIN_UPDATE_REQUIRED_NO_ACCESS">The plugin #VAR1_BOLD# must be updated before it can be used. Please contact an administrator.</string>
   <string name="SYS_PLUGIN_UPLOAD_FILE">Upload plugin file</string>
   <string name="SYS_PLUGIN_VERSION">Plugin version</string>
@@ -1754,6 +1761,7 @@
   <string name="SYS_REQUESTER">Requested by</string>
   <string name="SYS_REQUEST_AGAIN">Request again</string>
   <string name="SYS_REQUEST_FAILED">The request could not be completed. Please check your internet connection and try again.</string>
+  <string name="SYS_REQUEST_TOO_LARGE">The total upload request exceeds the maximum size of #VAR1# MB allowed by the server.</string>
   <string name="SYS_REQUIRED_INPUT">Required input</string>
   <string name="SYS_RESERVATIONS">Reservations</string>
   <string name="SYS_RESERVATIONS_ENABLED">Enable reservation requests</string>
@@ -2177,6 +2185,8 @@
   <string name="SYS_SSO_ROLESMAP_DESC">Select the roles that should be sent to the client. Each Admidio role can be mapped to a different client-side role name. If the target name is empty, the Admidio role name is used.</string>
   <string name="SYS_SSO_ROLES_ALLOTHER">Include all remaining roles with Admidio's role name unchanged</string>
   <string name="SYS_SSO_ROLES_DESC">Only users with one of the selected roles may log in to this client through single sign-on. If no roles are selected, all valid Admidio users may log in.</string>
+  <string name="SYS_SSO_ROLES_UNAVAILABLE">#VAR1# stored role assignments refer to roles that this client may not use, for example roles of another organization. They are no longer sent to the client and no longer grant access. They will be removed when you save. If no access role remains, all valid Admidio users may log in to this client.</string>
+  <string name="SYS_SSO_ROLE_NOT_AVAILABLE">One of the selected roles may not be used by this client. Only roles of the client's organization and of related organizations that share their roles can be selected.</string>
   <string name="SYS_SSO_RSA_KEY_REQUIRED">This setting requires an RSA key.</string>
   <string name="SYS_SSO_SAML">Single sign-on with SAML 2.0</string>
   <string name="SYS_SSO_SAML_ALLOWED_CLOCK_SKEW">Allowed clock skew</string>
@@ -2222,6 +2232,8 @@
   <string name="SYS_SSO_SAML_WANT_REQUESTS_SIGNED">Require signed authentication requests, if the client supports it</string>
   <string name="SYS_SSO_SAML_WANT_REQUESTS_SIGNED_DESC">If a client supports signing and a certificate is entered in the client configuration, all requests must be signed. Clients without a certificate are not affected and do not require signatures.</string>
   <string name="SYS_SSO_SELECTED_KEY_INVALID">Previously selected key — no longer usable</string>
+  <string name="SYS_SSO_SHARE_ROLES">Share roles with related organizations</string>
+  <string name="SYS_SSO_SHARE_ROLES_DESC">Allows the single sign-on clients of the parent organization and of the child organizations to use the roles of this organization. Their administrators can then see the names of the roles of this organization, send these roles to their clients and restrict the access to their clients to them. Only enable this if you trust the administrators of these organizations.</string>
   <string name="SYS_SSO_SIGNING_KEY">Key for signatures</string>
   <string name="SYS_SSO_SIGN_ASSERTIONS">Also sign SAML responses</string>
   <string name="SYS_SSO_SLO_URL">Single Logout endpoint (optional)</string>
@@ -2292,6 +2304,7 @@
   <string name="SYS_TABLE">Table</string>
   <string name="SYS_TEMPLATE">Template</string>
   <string name="SYS_TEMPLATE_DESC">Set the template that is preselected when creating the e-card. (Default: postcard)</string>
+  <string name="SYS_TEMPLATE_ERROR">This page cannot be displayed because of an error in a template.</string>
   <string name="SYS_TEMPLATE_FOLDER_OPEN">Template folder could not be opened/read.</string>
   <string name="SYS_TENANT_ID_NOT_INITIALIZED">The installation ID has not been initialized.</string>
   <string name="SYS_TEST_MAIL">Test mail</string>
@@ -2311,6 +2324,15 @@
   <string name="SYS_TFA_SETUP_INSTRUCTIONS_STEP_3">Confirm: Submit the code to complete the setup.</string>
   <string name="SYS_TFA_SETUP_SUCCESSFUL">Two-factor authentication was set up successfully.</string>
   <string name="SYS_TFA_TOTP_CODE_MISSING">You have enabled two-factor authentication for your account. Please enter the code from your authenticator app.</string>
+  <string name="SYS_THEME_CHECK">Check theme</string>
+  <string name="SYS_THEME_CHECK_DESC">Checks whether all templates of the theme work with this version of Admidio. Templates that do not work are replaced by the templates of the fallback theme until they are adapted. The check also runs after every update and when the preferences of the design are saved.</string>
+  <string name="SYS_THEME_CHECK_FAILED">The templates of the theme #VAR1_BOLD# could not be checked, so the result of the previous check stays in place. Reason: #VAR2#</string>
+  <string name="SYS_THEME_CHECK_IN_PREFERENCES">Check the theme in the preferences</string>
+  <string name="SYS_THEME_NOT_CHECKED">The templates of the theme #VAR1_BOLD# have not been checked yet.</string>
+  <string name="SYS_THEME_TEMPLATES_NOT_REPLACED">The following templates of the theme #VAR1_BOLD# do not work with this version of Admidio and cannot be replaced, because the fallback theme has no template with the same name. Pages that use them fail until they are adapted:</string>
+  <string name="SYS_THEME_TEMPLATES_OK">All templates of the theme #VAR1_BOLD# work with this version of Admidio.</string>
+  <string name="SYS_THEME_TEMPLATES_REPLACED">The following templates of the theme #VAR1_BOLD# do not work with this version of Admidio. Until they are adapted, the templates of the fallback theme are used instead:</string>
+  <string name="SYS_THEME_TEMPLATE_INCOMPATIBLE">This page cannot be displayed because the template #VAR1_BOLD# of the theme #VAR2_BOLD# does not work with this version of Admidio. An administrator must update or remove this file in the folder themes/#VAR2#/templates or select another theme in the preferences.</string>
   <string name="SYS_THUMBNAILS_PER_PAGE">Thumbnails per page</string>
   <string name="SYS_THUMBNAILS_PER_PAGE_DESC">The number of thumbnail previews displayed on each page. If the album contains more images, page navigation is added automatically. (Default: #VAR1#)</string>
   <string name="SYS_THUMBNAIL_SCALING">Thumbnail scaling</string>
@@ -2359,7 +2381,6 @@
   <string name="SYS_USER_ID_NOT_FOUND">No user could be found with this ID!</string>
   <string name="SYS_USER_NO_EMAIL">The user #VAR1_BOLD# has no valid email address in their profile.</string>
   <string name="SYS_USER_NO_MEMBERSHIP">This user is not a member of organization #VAR1# yet.</string>
-  <string name="SYS_USER_NO_MEMBERSHIP_LOGIN">This person is not yet a member of the organization #VAR1#, but already has login credentials. Do you want to assign the new credentials and the corresponding roles to this person?</string>
   <string name="SYS_USER_NO_MEMBERSHIP_NO_LOGIN">This person is not yet a member of the organization #VAR1# and has no login credentials. Do you want to assign the credentials and the corresponding roles to this person?</string>
   <string name="SYS_USER_RELATION">Relationship</string>
   <string name="SYS_USER_RELATIONS">Relationships</string>
@@ -2382,6 +2403,7 @@
   <string name="SYS_VENUE">Venue</string>
   <string name="SYS_VENUE_LINK">If enough information (city, street, location) about the venue is entered, a link or route can be created via Google Maps.</string>
   <string name="SYS_VERSION">Version</string>
+  <string name="SYS_VERSION_AVAILABLE">Version #VAR1# is available.</string>
   <string name="SYS_VERSION_TO_OLD">Your current database version is #VAR1#. Unfortunately, it is not possible to update to #VAR2# with this version.\n\nPlease install Admidio 4.1 first and then update to Admidio #VAR2#.</string>
   <string name="SYS_VERY_LARGE">Very large</string>
   <string name="SYS_VIDEO_URL">YouTube or Vimeo URL</string>

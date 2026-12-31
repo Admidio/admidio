@@ -3,8 +3,8 @@
 namespace Admidio\Infrastructure\Plugins;
 
 use Admidio\Infrastructure\Exception;
+use Admidio\Infrastructure\InstallationSettings;
 use Admidio\Infrastructure\Utils\SecurityUtils;
-use Admidio\Preferences\Service\PreferenceDefinitions;
 use Admidio\UI\Presenter\PagePresenter;
 use Throwable;
 
@@ -111,80 +111,59 @@ final class PluginPages
     }
 
     /**
-     * Whether the administrator allows Admidio to publish plugin pages below modules/.
-     * @return bool
+     * Check whether publishing plugin pages below modules/ is enabled for the installation.
+     * @return bool Whether the shared preference allows publishing.
      */
     public static function isAllowed(): bool
     {
-        return self::readFlag(self::SETTING);
+        global $gDb;
+
+        return isset($gDb) && (new InstallationSettings($gDb))->getBool(self::SETTING);
     }
 
     /**
-     * Read one of the two flags of this class.
-     *
-     * Both are ordinary core preferences, so an installation gets its rows from the installer or
-     * from the next Update::updateOrgPreferences(). Between deploying this code and running that
-     * update the rows do not exist yet, and SettingsManager::get() refuses a name it has no value
-     * for, so the declared default answers until then.
-     * @param string $name
-     * @return bool
-     */
-    private static function readFlag(string $name): bool
-    {
-        global $gSettingsManager;
-
-        if (!isset($gSettingsManager) || !$gSettingsManager->has($name)) {
-            return (string)(PreferenceDefinitions::all()[$name]['default'] ?? '0') === '1';
-        }
-
-        return $gSettingsManager->getBool($name);
-    }
-
-    /**
-     * Bring the files in line with the preference if the administrator changed it since the last
-     * request that noticed.
-     *
-     * The applied value is written before the files are, so a deployment that cannot write into the
-     * modules directory reports the obstacle once instead of retrying on every request.
+     * Bring the files and menu URLs in line with the shared publishing preference.
      * @return array<string,string> The report of syncAll(), or an empty array if nothing was to do.
      * @throws Exception
      */
     public static function reconcile(): array
     {
-        global $gSettingsManager;
+        global $gDb;
 
-        if (!isset($gSettingsManager)) {
+        if (!isset($gDb)) {
             return array();
         }
 
-        $wanted = self::readFlag(self::SETTING);
-        $formatCurrent = !$wanted || self::readFormat() === self::STUB_FORMAT;
-        if (self::readFlag(self::SETTING_APPLIED) === $wanted && $formatCurrent) {
-            // Nothing changed. On an installation that has neither preference yet, both are false,
-            // so a plain request writes nothing.
+        $settings = new InstallationSettings($gDb);
+        if (!self::needsReconciliation($settings, $settings->getBool(self::SETTING))) {
             return array();
         }
 
-        $gSettingsManager->set(self::SETTING_APPLIED, $wanted ? '1' : '0');
-        $gSettingsManager->set(self::SETTING_FORMAT, (string)self::STUB_FORMAT);
+        // Recheck under the installation settings lock so two requests cannot rewrite the same stubs.
+        return $settings->withLock(static function (InstallationSettings $settings): array {
+            $wanted = $settings->getBool(self::SETTING);
+            if (!self::needsReconciliation($settings, $wanted)) {
+                return array();
+            }
 
-        return self::syncAll();
+            $report = self::syncAll();
+            $settings->set(self::SETTING_APPLIED, $wanted ? '1' : '0');
+            $settings->set(self::SETTING_FORMAT, (string)self::STUB_FORMAT);
+
+            return $report;
+        });
     }
 
     /**
-     * The format of the stubs on disk. An installation without the preference has the stubs of
-     * the format before it was introduced, which is what the declared default says.
-     * @return int
+     * Check whether the preferences describing the files on disk match the desired state.
+     * @param InstallationSettings $settings Shared settings for this installation.
+     * @param bool $wanted Whether plugin pages should be published.
+     * @return bool Whether the stubs or menu URLs need synchronizing.
      */
-    private static function readFormat(): int
+    private static function needsReconciliation(InstallationSettings $settings, bool $wanted): bool
     {
-        global $gSettingsManager;
-
-        if (!isset($gSettingsManager) || !$gSettingsManager->has(self::SETTING_FORMAT)) {
-            return (int)(PreferenceDefinitions::all()[self::SETTING_FORMAT]['default'] ?? 1);
-        }
-
-        return $gSettingsManager->getInt(self::SETTING_FORMAT);
+        return $settings->getBool(self::SETTING_APPLIED) !== $wanted
+            || (int)($settings->get(self::SETTING_FORMAT) ?? self::STUB_FORMAT) !== self::STUB_FORMAT;
     }
 
     /**
@@ -374,11 +353,9 @@ final class PluginPages
     /**
      * Answer a request for a page of a plugin that may not run, and end the request.
      *
-     * An administrator who opens a page of a plugin that waits for its update gets a page that can
-     * run the update and then loads the page that was asked for, instead of only being told to go to
-     * the plugin manager. Everybody else, and every other refusal, gets the message the exception
-     * carries: as JSON for a request of a script, as a message page otherwise.
-     * @param string $id Plugin ID.
+     * A root organization administrator can run a pending update and return to the requested page.
+     * Other refusals use the exception message as JSON for AJAX requests or as a message page.
+     * @param string $id ID of the plugin that owns the requested page.
      * @param Throwable $exception Why the page may not run.
      * @return never
      */
@@ -390,7 +367,7 @@ final class PluginPages
         $get = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET';
 
         if (!$ajax && $get && isset($gCurrentUser) && $gCurrentUser->isAdministrator()
-            && PluginRegistry::isEnabled($id)
+            && PluginInstaller::canManageInstallation() && PluginRegistry::isEnabled($id)
             && PluginRegistry::getState($id) === PluginRegistry::STATE_UPDATE) {
             try {
                 self::showUpdatePage(PluginRegistry::get($id));

@@ -34,8 +34,18 @@ class MessageService
      * Recipient values use the same representation as the current messages module:
      * user UUIDs or role values understood by MessageService::splitRoleRecipient().
      *
-     * @param array<int,string> $recipients
-     * @param array<int,array{path:string,name:string,type?:string}> $attachments
+     * @param string $messageType Whether to send an email or a private message.
+     * @param string $subject The subject of a new message.
+     * @param string $body The message content to send.
+     * @param array<int,string> $recipients The user UUIDs or encoded group or reservation recipients.
+     * @param string $messageUuid The existing private conversation to continue, if any.
+     * @param string $userUuid The recipient of a new private message.
+     * @param string $listUuid The list configuration used to select recipients, if any.
+     * @param array<int,array{path:string,name:string,type?:string}> $attachments The files to attach, with their local paths and display names.
+     * @param string $senderName The name entered by a guest sender.
+     * @param string $senderEmail The guest email address or the signed-in sender's selected email field UUID.
+     * @param bool $deliveryConfirmation Whether to request a read receipt when allowed.
+     * @param bool $carbonCopy Whether to send the signed-in sender a copy.
      * @throws Exception
      */
     public function sendData(
@@ -73,11 +83,10 @@ class MessageService
         if ($messageUuid !== '') {
             $message->readDataByUuid($messageUuid);
             // Only private-message conversations may be continued. Email history is immutable.
-            if ($message->isNewRecord()
+            if ($messageType !== Message::MESSAGE_TYPE_PM || $message->isNewRecord()
                 || $message->getValue('msg_type') !== Message::MESSAGE_TYPE_PM) {
                 throw new Exception('SYS_INVALID_PAGE_VIEW');
             }
-            $messageType = (string)$message->getValue('msg_type');
         } else {
             $message->setValue('msg_type', $messageType);
             $message->setValue('msg_usr_id_sender', $gCurrentUserId);
@@ -87,6 +96,12 @@ class MessageService
         $message->addContent($body);
 
         if ($messageType === Message::MESSAGE_TYPE_EMAIL) {
+            $senderMode = $gSettingsManager->getInt('mail_sender_mode');
+            if ((!$gValidLogin || $senderMode === 1 || $senderMode === 2)
+                && filter_var(trim($gSettingsManager->getString('mail_sender_email')), FILTER_VALIDATE_EMAIL) === false) {
+                throw new Exception('SYS_EMAIL_INVALID', array('SYS_SENDER_EMAIL'));
+            }
+
             $email = new Email();
             $externalRecipientNames = [];
 

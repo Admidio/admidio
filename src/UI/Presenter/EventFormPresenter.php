@@ -162,6 +162,14 @@ class EventFormPresenter extends PagePresenter
 
     /**
      * Return the server-side data for the event inventory reservation status table.
+     * @param string $eventUuid UUID of the event whose reservations should be listed.
+     * @param string $recurrenceScope Determines whether to include the whole recurring series or only the specified event.
+     * @param int $draw DataTables draw counter returned with the response.
+     * @param int $start Zero-based offset of the first row to return.
+     * @param int $length Maximum number of rows to return, or -1 to return all rows.
+     * @param string $search Search text used to filter reservation rows.
+     * @param int $orderColumn Index of the table column to sort by.
+     * @param string $orderDirection Requested sort direction for the selected column.
      * @throws Exception
      */
     public function getReservationStatusData(
@@ -260,8 +268,8 @@ class EventFormPresenter extends PagePresenter
             Reservation::STATUS_APPROVED => 'bi-check-circle-fill text-success',
             Reservation::STATUS_REJECTED => 'bi-x-circle-fill text-danger',
             Reservation::STATUS_CANCELLED => 'bi-x-circle-fill text-danger',
-            Reservation::STATUS_BORROWED => 'bi-box-arrow-up-right text-primary',
-            Reservation::STATUS_RETURNED => 'bi-box-arrow-in-down-left text-success',
+            Reservation::STATUS_BORROWED => 'bi-box-arrow-up text-primary',
+            Reservation::STATUS_RETURNED => 'bi-box-arrow-in-down text-success',
         ];
 
         $latestReservationIds = [];

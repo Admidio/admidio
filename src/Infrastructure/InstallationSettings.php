@@ -2,6 +2,7 @@
 
 namespace Admidio\Infrastructure;
 
+use Admidio\Infrastructure\Plugins\PluginPages;
 use InvalidArgumentException;
 use Throwable;
 
@@ -14,13 +15,19 @@ final class InstallationSettings
     {
     }
 
-    /** Defaults are deliberately separate from organization preferences. */
+    /**
+     * List the default values for installation-wide preferences.
+     * @return array<string,string> Default values keyed by preference name.
+     */
     public static function defaults(): array
     {
         return array(
             'system_tenant_id' => '',
             'system_statistics_last_sent' => '',
-            'system_statistics_enabled' => '0'
+            'system_statistics_enabled' => '0',
+            PluginPages::SETTING => '0',
+            PluginPages::SETTING_APPLIED => '0',
+            PluginPages::SETTING_FORMAT => (string)PluginPages::STUB_FORMAT
         );
     }
 

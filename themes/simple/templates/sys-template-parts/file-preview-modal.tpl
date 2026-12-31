@@ -4,13 +4,14 @@
     and every link to documents-files.php?mode=download within user-written content (announcements,
     events, forum ...) is handled by this modal. The file type is determined by the extension of the
     attribute data-file-name or, if this attribute is not set, of the link text. Previewable files
-    (video, audio, image, pdf) are opened within this modal, all other files and links whose text has
-    no file extension are opened in a new window. The file url must support the parameter view=1 to
-    show the file inline.
+    (video, audio, image, PDF and TXT or Markdown documents for signed-in users) are opened within
+    this modal. Other files and links whose text has no file extension are opened in a new window.
+    The file URL must support the parameter view=1 to show the file inline. Text previews require
+    a same-origin URL.
 *}
 <div class="modal fade" id="adm_file_preview_modal" tabindex="-1" aria-labelledby="adm_file_preview_title" aria-hidden="true"
     data-label-share-link="{$l10n->get('SYS_SHARE_LINK')}" data-label-copy-link="{$l10n->get('SYS_COPY_LINK')}"
-    data-label-copied="{$l10n->get('SYS_COPIED_CLIPBOARD')}">
+    data-label-copied="{$l10n->get('SYS_COPIED_CLIPBOARD')}" data-valid-login="{if $validLogin}1{else}0{/if}">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
         <div class="modal-content">
             <div class="modal-header">
@@ -163,8 +164,13 @@ document.addEventListener('DOMContentLoaded', function () {
         const isImage = imageExts.includes(ext);
         // browsers without an own pdf viewer (e.g. Chrome on Android) can't show a pdf within the iframe
         const isPdf = (ext === 'pdf' && navigator.pdfViewerEnabled !== false);
+        const fileUrl = new URL(link.href);
+        // A protected document can redirect a guest to login, which needs to run outside the sandbox.
+        const isTextPreview = previewModalEl.dataset.validLogin === '1'
+            && (ext === 'txt' || ext === 'md')
+            && fileUrl.origin === window.location.origin;
 
-        if (!(isVideo || isAudio || isImage || isPdf)) {
+        if (!(isVideo || isAudio || isImage || isPdf || isTextPreview)) {
             // Ensure non-previewable files (archives, office docs) open in a separate window so the main PWA stays open
             link.setAttribute('target', '_blank');
             link.setAttribute('rel', 'noopener noreferrer');
@@ -181,8 +187,10 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         // the preview needs the inline view of the file, the download link the attachment
-        const downloadUrl = link.href.replace(/&view=1/g, '');
-        const viewUrl = downloadUrl + '&view=1';
+        fileUrl.searchParams.delete('view');
+        const downloadUrl = fileUrl.href;
+        fileUrl.searchParams.set('view', '1');
+        const viewUrl = fileUrl.href;
 
         previewTitle.textContent = filename;
         downloadLink.href = downloadUrl;
@@ -210,12 +218,16 @@ document.addEventListener('DOMContentLoaded', function () {
             previewBody.parentElement.className = 'modal-body p-2 text-center bg-dark d-flex align-items-center justify-content-center';
             previewBody.append(createElement('img', {src: viewUrl, alt: filename, class: 'img-fluid rounded'},
                 'max-height: 75vh; object-fit: contain;'));
-        } else if (isPdf) {
-            previewIcon.className = 'bi bi-file-earmark-pdf-fill text-primary me-2';
-            previewBody.parentElement.className = 'modal-body p-0 text-center bg-dark';
+        } else if (isPdf || isTextPreview) {
+            previewIcon.className = isTextPreview ? 'bi bi-file-earmark-text-fill text-primary me-2' : 'bi bi-file-earmark-pdf-fill text-primary me-2';
+            previewBody.parentElement.className = isTextPreview ? 'modal-body p-0 bg-body' : 'modal-body p-0 text-center bg-dark';
             newWindowLink.href = viewUrl;
             newWindowLink.classList.remove('d-none');
-            previewBody.append(createElement('iframe', {src: viewUrl, title: filename},
+            const frameAttributes = {src: viewUrl, title: filename};
+            if (isTextPreview) {
+                frameAttributes.sandbox = '';
+            }
+            previewBody.append(createElement('iframe', frameAttributes,
                 'width: 100%; height: clamp(320px, 65vh, 760px); border: none; display: block;'));
         }
 

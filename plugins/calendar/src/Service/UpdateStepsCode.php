@@ -35,7 +35,6 @@ final class UpdateStepsCode
         LegacyConfig::import('calendar', array(
             'plg_ter_aktiv'                  => array('calendar_show_events', 'boolval'),
             'plg_geb_aktiv'                  => array('calendar_show_birthdays', 'boolval'),
-            'plg_geb_login'                  => array('calendar_show_birthdays_to_guests', 'boolval'),
             'plg_geb_icon'                   => array('calendar_show_birthday_icon', 'boolval'),
             'plg_geb_displayNames'           => array('calendar_show_birthday_names', 'intval'),
             'plg_kal_cat_show'               => array('calendar_show_categories_names', 'boolval'),

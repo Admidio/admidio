@@ -13,6 +13,7 @@
   <string name="PLG_LOGIN_FORM_PREFERENCES_ENABLE_RANKS_DESC">Om aktiverat visas en rang efter användarnamnet baserat på antalet inloggningar. (Standard: på)</string>
   <string name="PLG_LOGIN_FORM_PREFERENCES_RANKS">Ranger</string>
   <string name="PLG_LOGIN_FORM_PREFERENCES_RANKS_DESC">Ange de ranger som visas efter användarnamnet när ”Visa ranger” är aktiverat. Nyckeln är antalet inloggningar och värdet är rangens namn.\n För att ta bort en rang, töm fälten ”Antal inloggningar” och ”Medlemsrang” i tabellen.</string>
+  <string name="PLG_LOGIN_FORM_PREFERENCES_REGISTRATION_DISABLED">Registrering är inaktiverad i organisationsinställningarna. Det här alternativet visar den inställning som kommer att gälla när registrering aktiveras.</string>
   <string name="PLG_LOGIN_FORM_PREFERENCES_SHOW_EMAIL_LINK">Visa e-postlänk</string>
   <string name="PLG_LOGIN_FORM_PREFERENCES_SHOW_EMAIL_LINK_DESC">Om aktiverat visas en länk i inloggningsformuläret för att skicka e-post till administratören vid inloggningsproblem. (Standard: på)</string>
   <string name="PLG_LOGIN_FORM_PREFERENCES_SHOW_LOGOUT_LINK">Visa utloggningslänk</string>

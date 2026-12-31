@@ -164,6 +164,11 @@ abstract class SSOService {
             (string) ($formValues[$this->columnPrefix . '_client_id'] ?? $client->getValue($this->columnPrefix . '_client_id'))
         );
 
+        // The form only offers the roles the client may use, but the values come from the request.
+        // A role of another organization would hand its memberships to this client.
+        $roleScope = new SSORoleScope($this->db, (int) ($client->getValue($this->columnPrefix . '_org_id') ?: $GLOBALS['gCurrentOrgId']));
+        $roleScope->assertRoleIdsAllowed(array_merge(array_values($formValues['rolesmap_Admidio'] ?? array()), $accessRoles));
+
         $this->db->startTransaction();
         $this->saveCustomClientSettings($formValues, $client);
 

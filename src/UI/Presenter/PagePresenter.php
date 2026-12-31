@@ -8,6 +8,9 @@ use Admidio\Infrastructure\Utils\SecurityUtils;
 use Admidio\Menu\ValueObject\MenuNode;
 use Admidio\Preferences\Service\PreferencesService;
 use Admidio\UI\Component\PageExtensions;
+use Admidio\UI\Theme\CompiledTemplates;
+use Admidio\UI\Theme\ThemeSmarty;
+use Admidio\UI\Theme\ThemeTemplateGuard;
 use Smarty\Smarty;
 
 /**
@@ -207,13 +210,40 @@ class PagePresenter
      */
     public function addTreeViewFiles(): void
     {
-        $cssFile = '/css/tree-view.css';
-        $cssUrl = THEME_URL . $cssFile;
-        if (!file_exists(THEME_PATH . $cssFile) && defined('THEME_FALLBACK_PATH')) {
-            $cssUrl = THEME_FALLBACK_URL . $cssFile;
+        $this->addSystemComponentFiles('tree-view');
+    }
+
+    /**
+     * Adds the script and the styles of a handle that changes the width of a pane (system/js/resizable-pane.js) to
+     * the page, e.g. for the folder tree sidebar of the documents and files module. The styles are taken from the
+     * current theme or, if the theme has no file css/resizable-pane.css, from the fallback theme.
+     */
+    public function addResizablePaneFiles(): void
+    {
+        $this->addSystemComponentFiles('resizable-pane');
+    }
+
+    /**
+     * Adds the script system/js/<name>.js and the styles css/<name>.css of the current theme or, if the theme
+     * doesn't have the file, of the fallback theme to the page. If the fallback theme is an older custom theme that
+     * doesn't have the file either, the styles of the theme simple are used. The modification time is part of the url,
+     * so the browser loads a changed file at once.
+     * @param string $name Name of the script and the stylesheet without extension, e.g. tree-view.
+     */
+    private function addSystemComponentFiles(string $name): void
+    {
+        $cssFile = '/css/' . $name . '.css';
+        $cssPath = getThemedFile($cssFile);
+        $cssUrl = getThemedFileUrl($cssFile);
+        if (!is_file($cssPath)) {
+            $cssPath = ADMIDIO_PATH . FOLDER_THEMES . '/simple' . $cssFile;
+            $cssUrl = ADMIDIO_URL . FOLDER_THEMES . '/simple' . $cssFile;
         }
-        $this->addCssFile($cssUrl . '?v=' . filemtime(getThemedFile($cssFile)));
-        $this->addJavascriptFile(ADMIDIO_URL . FOLDER_SYSTEM . '/js/tree-view.js?v=' . filemtime(ADMIDIO_PATH . FOLDER_SYSTEM . '/js/tree-view.js'));
+        if (is_file($cssPath)) {
+            $this->addCssFile($cssUrl . '?v=' . filemtime($cssPath));
+        }
+        $jsFile = '/js/' . $name . '.js';
+        $this->addJavascriptFile(ADMIDIO_URL . FOLDER_SYSTEM . $jsFile . '?v=' . filemtime(ADMIDIO_PATH . FOLDER_SYSTEM . $jsFile));
     }
 
     /**
@@ -442,13 +472,14 @@ class PagePresenter
     /**
      * Create an object of the template engine Smarty. This object uses the template folder of the
      * current theme. All cacheable and compilable files will be stored in the templates folder
-     * of **adm_my_files**.
+     * of **adm_my_files**. With a custom theme, a template of the theme that does not work with this
+     * version of Admidio is replaced by the template of the fallback theme (see ThemeSmarty).
      * @return Smarty Returns the initialized Smarty object.
      * @throws Exception
      */
     public static function createSmartyObject(): Smarty
     {
-        $smartyObject = new Smarty();
+        $smartyObject = new ThemeSmarty();
 
         try {
             // initialize php template engine smarty
@@ -458,9 +489,12 @@ class PagePresenter
             if (defined('THEME_FALLBACK_PATH')) {
                 $smartyObject->addTemplateDir(THEME_FALLBACK_PATH . '/templates/');
             }
+            if (self::hasCustomTheme()) {
+                $smartyObject->enableThemeFallback(basename(THEME_PATH), THEME_PATH . '/templates/', THEME_FALLBACK_PATH . '/templates/');
+            }
 
             $smartyObject->setCacheDir(ADMIDIO_PATH . FOLDER_DATA . '/templates/cache/');
-            $smartyObject->setCompileDir(ADMIDIO_PATH . FOLDER_DATA . '/templates/compile/');
+            $smartyObject->setCompileDir(ADMIDIO_PATH . FOLDER_DATA . CompiledTemplates::DIRECTORY);
             $smartyObject->registerPlugin('function', 'array_key_exists', 'Admidio\Infrastructure\Plugins\Smarty::arrayKeyExists');
             $smartyObject->registerPlugin('function', 'string_contains', 'Admidio\Infrastructure\Plugins\Smarty::stringContains');
             $smartyObject->registerPlugin('function', 'is_translation_string_id', 'Admidio\Infrastructure\Plugins\Smarty::isTranslationStringID');
@@ -710,7 +744,7 @@ class PagePresenter
      */
     public function show(): void
     {
-        global $gSettingsManager, $gLayoutReduced, $gMenu, $gNavigation, $gCurrentUser, $gValidLogin;
+        global $gSettingsManager, $gLayoutReduced, $gMenu, $gNavigation, $gValidLogin;
 
         // The page is finished. The two texts that name it can still be changed, and
         // page_before_render is the last point at which anything can be added to it; everything the
@@ -723,7 +757,7 @@ class PagePresenter
         $hasFrame = !$this->modeInline && !$gLayoutReduced;
         $this->smarty->assign('headerItems', $hasFrame ? PageExtensions::getHeaderItems($this) : array());
         $this->smarty->assign('userMenuItems', $hasFrame && $gValidLogin ? PageExtensions::getUserMenuItems($this) : array());
-        $this->smarty->assign('pageNotices', $hasFrame ? PageExtensions::getNotices($this) : array());
+        $this->smarty->assign('pageNotices', $hasFrame ? array_merge(self::getThemeNotices(), PageExtensions::getNotices($this)) : array());
 
         $this->smarty->assign('id', $this->id);
         $this->smarty->assign('title', $this->title);
@@ -752,7 +786,7 @@ class PagePresenter
         $this->smarty->assign('content', $this->pageContent);
         // An administrator is told about a new release of Admidio that the last update check found.
         // The version comes from the update information of the Admidio server.
-        $this->smarty->assign('availableUpdate', isset($gCurrentUser) && $gValidLogin && $gCurrentUser->isAdministrator()
+        $this->smarty->assign('availableUpdate', $gValidLogin && PreferencesService::canManageUpdateAndBackups()
             ? SecurityUtils::encodeHTML((new PreferencesService())->getAvailableUpdate()) : '');
         $this->smarty->assign('availableUpdateUrl', ADMIDIO_URL . FOLDER_INSTALLATION . '/core-update/index.php');
         $this->smarty->assign('rssFeeds', $this->rssFiles);
@@ -772,10 +806,110 @@ class PagePresenter
                 $this->smarty->display('index.tpl');
             }
         } catch (\Smarty\Exception $exception) {
-            echo $exception->getMessage();
-            echo '<br />Please check if the theme folder <strong>' . $gSettingsManager->getString('theme') . '</strong> exists within the folder <strong>themes</strong>.';
+            echo self::templateErrorMessage($exception);
         } catch (\Exception $e) {
             echo $e->getMessage();
         }
+    }
+
+    /**
+     * Whether the current theme is a custom theme, that is, a theme with another theme as its
+     * fallback theme.
+     * @return bool Returns true if the theme and the fallback theme differ.
+     */
+    private static function hasCustomTheme(): bool
+    {
+        return defined('THEME_PATH') && defined('THEME_FALLBACK_PATH') && realpath(THEME_PATH) !== realpath(THEME_FALLBACK_PATH);
+    }
+
+    /**
+     * The notice that tells an administrator which templates of the current theme do not work with
+     * this version of Admidio. Nobody else can do anything about them, so everybody else gets nothing.
+     * @return array<int,array{id: string, html: string, type: string}> Returns the notice in the format of PageExtensions, or an empty list.
+     * @throws Exception
+     */
+    private static function getThemeNotices(): array
+    {
+        global $gCurrentUser, $gValidLogin, $gSettingsManager, $gL10n;
+
+        if (!$gValidLogin || !isset($gCurrentUser) || !$gCurrentUser->isAdministrator() || !self::hasCustomTheme()) {
+            return array();
+        }
+
+        $html = self::brokenThemeTemplatesHtml($gSettingsManager->getString('theme'), $gSettingsManager->getString('theme_fallback'));
+        if ($html === '') {
+            return array();
+        }
+
+        return array(array(
+            'id' => 'theme_templates',
+            'type' => 'warning',
+            'html' => $html . '<a href="' . SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/preferences.php', array('panel' => 'design'))
+                . '">' . $gL10n->get('SYS_THEME_CHECK_IN_PREFERENCES') . '</a>'
+        ));
+    }
+
+    /**
+     * The HTML that lists the templates of a theme that do not work with this version of Admidio:
+     * those the fallback theme replaces and those it cannot replace.
+     * @param string $theme The name of the theme.
+     * @param string $fallbackTheme The name of the fallback theme.
+     * @return string Returns the HTML, or an empty string if no template of the theme is broken.
+     * @throws Exception
+     */
+    public static function brokenThemeTemplatesHtml(string $theme, string $fallbackTheme): string
+    {
+        global $gL10n;
+
+        $lists = array('SYS_THEME_TEMPLATES_REPLACED' => array(), 'SYS_THEME_TEMPLATES_NOT_REPLACED' => array());
+        foreach (ThemeTemplateGuard::getBrokenTemplates($theme, $fallbackTheme) as $template => $entry) {
+            $lists[$entry['replaced'] ? 'SYS_THEME_TEMPLATES_REPLACED' : 'SYS_THEME_TEMPLATES_NOT_REPLACED'][]
+                = '<li><code>' . SecurityUtils::encodeHTML($template) . '</code>: <small>' . SecurityUtils::encodeHTML($entry['error']) . '</small></li>';
+        }
+
+        $html = '';
+        foreach ($lists as $text => $items) {
+            if ($items !== array()) {
+                $html .= '<p class="mb-1">' . $gL10n->get($text, array(SecurityUtils::encodeHTML($theme))) . '</p><ul>' . implode('', $items) . '</ul>';
+            }
+        }
+
+        return $html;
+    }
+
+    /**
+     * Log a template error and return the message that replaces the page. If the failing template
+     * belongs to a custom theme, the message names the theme and the template file and explains how
+     * an administrator can repair it; otherwise it reports a general template error. The technical
+     * message of Smarty follows in both cases.
+     * @param \Smarty\Exception $exception The exception Smarty threw while rendering the page.
+     * @return string Returns the HTML of the message.
+     */
+    public static function templateErrorMessage(\Smarty\Exception $exception): string
+    {
+        global $gL10n, $gLogger, $gSettingsManager;
+
+        $theme = isset($gSettingsManager) ? $gSettingsManager->getString('theme') : '';
+        $templateFile = '';
+        if (defined('THEME_PATH') && defined('THEME_FALLBACK_PATH') && realpath(THEME_PATH) !== realpath(THEME_FALLBACK_PATH)) {
+            // a compiler exception carries the path of the template file that could not be compiled
+            $themeTemplates = str_replace('\\', '/', THEME_PATH) . '/templates/';
+            $failedFile = str_replace('\\', '/', $exception->getFile());
+            if (str_starts_with($failedFile, $themeTemplates)) {
+                $templateFile = substr($failedFile, strlen($themeTemplates));
+            }
+        }
+
+        if (isset($gLogger)) {
+            $gLogger->error('TEMPLATE: ' . $exception->getMessage(), array('theme' => $theme, 'template' => $templateFile));
+        }
+
+        if ($templateFile !== '') {
+            $message = $gL10n->get('SYS_THEME_TEMPLATE_INCOMPATIBLE', array(SecurityUtils::encodeHTML($templateFile), SecurityUtils::encodeHTML($theme)));
+        } else {
+            $message = $gL10n->get('SYS_TEMPLATE_ERROR');
+        }
+
+        return '<p>' . $message . '</p><p><small>' . SecurityUtils::encodeHTML($exception->getMessage()) . '</small></p>';
     }
 }

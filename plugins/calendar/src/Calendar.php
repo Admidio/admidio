@@ -11,6 +11,7 @@ use Admidio\Infrastructure\Plugins\PluginWidget;
 use Admidio\Infrastructure\Utils\SecurityUtils;
 use Admidio\Roles\Service\RolesService;
 use Admidio\UI\Presenter\PagePresenter;
+use Admidio\Users\Entity\User;
 use AdmidioPlugin\Calendar\Presenter\CalendarPreferencesPresenter;
 
 use Exception;
@@ -31,7 +32,6 @@ use DateTime;
  */
 final class Calendar
 {
-    private static bool $calendarShowNames = false;
     private static array $months = array();
     private static string $currentMonth = '';
     private static string $currentYear = '';
@@ -246,25 +246,23 @@ final class Calendar
             }
 
             // add users birthdays to the calendar
-            if (self::$pluginConfig['calendar_show_birthdays']) {
-                if (array_key_exists($currentDay, $birthdaysMonthDayArray) && self::$calendarShowNames) {
-                    foreach ($birthdaysMonthDayArray[$currentDay] as $birthdayArray) {
-                        $hasBirthdays = true;
+            if (array_key_exists($currentDay, $birthdaysMonthDayArray)) {
+                foreach ($birthdaysMonthDayArray[$currentDay] as $birthdayArray) {
+                    $hasBirthdays = true;
 
-                        if ($htmlContent !== '') {
-                            $htmlContent .= '<br />';
-                            $textContent .= ', ';
-                        }
-
-                        if (self::$pluginConfig['calendar_show_birthday_icon']) {
-                            $icon = '<i class="admidio-icon-chain bi bi-cake2-fill"></i>';
-                        } else {
-                            $icon = '';
-                        }
-
-                        $htmlContent .= $icon . $birthdayArray['name'] . ' (' . $birthdayArray['age'] . ')';
-                        $textContent .= $birthdayArray['name'] . ' (' . $birthdayArray['age'] . ')';
+                    if ($htmlContent !== '') {
+                        $htmlContent .= '<br />';
+                        $textContent .= ', ';
                     }
+
+                    if (self::$pluginConfig['calendar_show_birthday_icon']) {
+                        $icon = '<i class="admidio-icon-chain bi bi-cake2-fill"></i>';
+                    } else {
+                        $icon = '';
+                    }
+
+                    $htmlContent .= $icon . $birthdayArray['name'] . ' (' . $birthdayArray['age'] . ')';
+                    $textContent .= $birthdayArray['name'] . ' (' . $birthdayArray['age'] . ')';
                 }
             }
 
@@ -352,29 +350,6 @@ final class Calendar
     private static function getCalendarsData() : string
     {
         global $gSettingsManager, $gCurrentUser, $gDb, $gL10n, $gProfileFields, $gValidLogin, $gDbType, $gCurrentOrgId;
-
-
-        // check if only members of configured roles could view birthday
-        if ($gValidLogin) {
-            if (isset(self::$pluginConfig['calendar_roles_view_plugin']) && count(self::$pluginConfig['calendar_roles_view_plugin']) > 0) {
-                // current user must be member of at least one listed role
-                if (count(array_intersect(self::$pluginConfig['calendar_roles_view_plugin'], $gCurrentUser->getRoleMemberships())) > 0) {
-                    self::$calendarShowNames = true;
-                }
-            }
-        } else {
-            if (self::$pluginConfig['calendar_show_birthdays_to_guests']) {
-                // every visitor is allowed to view birthdays
-                self::$calendarShowNames = true;
-            }
-        }
-
-        // Check if the role condition has been set
-        if (!empty(self::$pluginConfig['calendar_roles_sql'])) {
-            $sqlRoleIds = 'IN (' . implode(',', self::$pluginConfig['calendar_roles_sql']) . ')';
-        } else {
-            $sqlRoleIds = 'IS NOT NULL';
-        }
 
         $dateMonthStart = self::$currentYear . '-' . self::$currentMonth . '-01 00:00:01';    // add 1 second to ignore all day events that end at 00:00:00
         $dateMonthEnd = self::$currentYear . '-' . self::$currentMonth . '-' . self::$lastDayCurrentMonth . ' 23:59:59';
@@ -469,8 +444,11 @@ final class Calendar
             }
         }
 
-        // query of all birthdays
-        if (self::$pluginConfig['calendar_show_birthdays']) {
+        if (self::$pluginConfig['calendar_show_birthdays'] && $gValidLogin
+            && array_intersect(self::$pluginConfig['calendar_roles_view_plugin'], $gCurrentUser->getRoleMemberships()) !== array()) {
+            $roleIds = self::$pluginConfig['calendar_roles_sql'];
+            $sqlRoleIds = $roleIds === array() ? 'IS NOT NULL' : 'IN (' . Database::getQmForValues($roleIds) . ')';
+
             if (DB_TYPE === Database::PDO_ENGINE_PGSQL) {
                 $sqlYearOfBirthday = ' EXTRACT(YEAR FROM TO_TIMESTAMP(birthday.usd_value, \'YYYY-MM-DD\')) ';
                 $sqlMonthOfBirthday = ' EXTRACT(MONTH FROM TO_TIMESTAMP(birthday.usd_value, \'YYYY-MM-DD\')) ';
@@ -528,12 +506,20 @@ final class Calendar
                 $gProfileFields->getProperty('LAST_NAME', 'usf_id'),
                 $gProfileFields->getProperty('FIRST_NAME', 'usf_id'),
                 $gCurrentOrgId,
+                ...$roleIds,
                 DATE_NOW,
                 DATE_NOW
             );
             $birthdayStatement = $gDb->queryPrepared($sql, $queryParams);
 
             while ($row = $birthdayStatement->fetch()) {
+                $member = new User($gDb, $gProfileFields);
+                if (!$member->readDataById((int)$row['usr_id'])
+                    || !$gCurrentUser->hasRightViewProfile($member)
+                    || !$gCurrentUser->allowedViewProfileField($member, 'BIRTHDAY')) {
+                    continue;
+                }
+
                 $birthdayDate = new DateTime($row['birthday']);
 
                 switch (self::$pluginConfig['calendar_show_birthday_names']) {

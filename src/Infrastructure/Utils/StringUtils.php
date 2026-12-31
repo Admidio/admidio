@@ -155,21 +155,20 @@ final class StringUtils
     }
 
     /**
-     * removes html, php code and blancs at beginning and end
-     * of string or all elements of array, except fields containing rich text.
-     * @param array<string,string|array<mixed,string>> $srcArray
+     * Removes HTML, PHP code and surrounding whitespace from request values except for unfiltered fields.
+     * @param array<string,string|array<mixed,string>> $srcArray The request fields to filter.
+     * @param array<int,string> $unfilteredKeys Additional field names whose values must be preserved.
      * @return array<string,string|array<mixed,string>>
      */
-    public static function strStripSpecialTags(array $srcArray): array
+    public static function strStripSpecialTags(array $srcArray, array $unfilteredKeys = array()): array
     {
-        // Rich-text fields must retain their HTML markup.
-        $specialKeys = array(
+        $unfilteredKeys = array_merge($unfilteredKeys, array(
             'ecard_message', 'ann_description', 'dat_description', 'fop_text', 'lnk_description',
             'msg_body', 'room_description', 'usf_description', 'mail_smtp_password'
-        );
+        ));
 
         foreach ($srcArray as $key => $value) {
-            if (!in_array($key, $specialKeys, true)) {
+            if (!in_array($key, $unfilteredKeys, true)) {
                 $srcArray[$key] = self::strStripTags($value);
             }
         }

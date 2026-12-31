@@ -21,7 +21,9 @@ use Admidio\Preferences\Service\PreferenceDefinitions;
 use Admidio\Preferences\Service\PreferencesService;
 use Admidio\SSO\Service\KeyService;
 use Admidio\SSO\Service\OIDCService;
+use Admidio\UI\Theme\ThemeTemplateGuard;
 
+use Admidio\Infrastructure\Plugins\PluginInstaller;
 use Admidio\Infrastructure\Plugins\PluginPages;
 use Admidio\Infrastructure\Plugins\PluginPanel;
 use Admidio\Infrastructure\Plugins\PluginWidget;
@@ -179,6 +181,7 @@ class PreferencesPresenter extends PagePresenter
     }
 
     /**
+     * Initialize the settings tabs and add panels allowed for the current organization.
      * @throws Exception
      */
     private function initialize(): void
@@ -192,7 +195,6 @@ class PreferencesPresenter extends PagePresenter
                 'label'  => $gL10n->get('SYS_SYSTEM'),
                 'panels' => array(
                     array('id'=>'system_information',   'title'=>$gL10n->get('SYS_INFORMATIONS'),           'icon'=>'bi-info-circle-fill',              'subcards'=>true,  'sequence'=>10),
-                    array('id'=>'update_backup',        'title'=>$gL10n->get('SYS_UPDATE_BACKUP'),          'icon'=>'bi-cloud-arrow-down-fill',         'subcards'=>false, 'sequence'=>15),
                     array('id'=>'common',               'title'=>$gL10n->get('SYS_COMMON'),                 'icon'=>'bi-gear-fill',                     'subcards'=>false, 'sequence'=>20),
                     array('id'=>'overview',             'title'=>$gL10n->get('SYS_OVERVIEW'),               'icon'=>'bi-house-door-fill',               'subcards'=>false, 'sequence'=>30),
                     array('id'=>'design',               'title'=>$gL10n->get('SYS_DESIGN'),                 'icon'=>'bi-palette',                       'subcards'=>false, 'sequence'=>40),
@@ -265,6 +267,16 @@ class PreferencesPresenter extends PagePresenter
                 'panels' => array()
             )
         );
+
+        if (PreferencesService::canManageUpdateAndBackups()) {
+            $this->preferenceTabs[0]['panels'][] = array(
+                'id' => 'update_backup',
+                'title' => $gL10n->get('SYS_UPDATE_BACKUP'),
+                'icon' => 'bi-cloud-arrow-down-fill',
+                'subcards' => false,
+                'sequence' => 15
+            );
+        }
 
         $this->addPluginPanels();
     }
@@ -385,7 +397,7 @@ class PreferencesPresenter extends PagePresenter
             self::preferenceInputOptions('announcements_preview_characters', array('helpTextId' => array('SYS_PREVIEW_CHARACTERS_DESC', array(0))))
         );
         $html = '<a class="btn btn-secondary" href="' . SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/categories.php', array('type' => 'ANN')) . '">
-            <i class="bi bi-hdd-stack-fill"></i>' . $gL10n->get('SYS_SWITCH_TO_CATEGORIES_ADMINISTRATION') . '</a>';
+            <i class="bi bi-tags-fill"></i>' . $gL10n->get('SYS_SWITCH_TO_CATEGORIES_ADMINISTRATION') . '</a>';
         $formAnnouncements->addCustomContent(
             'maintainCategories',
             $gL10n->get('SYS_EDIT_CATEGORIES'),
@@ -776,21 +788,23 @@ class PreferencesPresenter extends PagePresenter
             $formValues['system_url_imprint'],
             self::preferenceInputOptions('system_url_imprint', array('type' => 'url', 'helpTextId' => 'SYS_IMPRINT_DESC'))
         );
-        /*
-         * Publishing writes into the program directory, which a read-only deployment cannot do.
-         * That is a supported situation, so the option is shown but says why it cannot be used.
-         */
-        $modulePagesWritable = PluginPages::isWritable();
-        $formCommon->addCheckbox(
-            PluginPages::SETTING,
-            $gL10n->get('SYS_PLUGIN_MODULE_PAGES'),
-            PluginPages::isAllowed(),
-            array(
-                'helpTextId' => $modulePagesWritable
-                    ? 'SYS_PLUGIN_MODULE_PAGES_DESC' : 'SYS_PLUGIN_MODULE_PAGES_NOT_WRITABLE',
-                'property' => $modulePagesWritable ? FormPresenter::FIELD_DEFAULT : FormPresenter::FIELD_DISABLED
-            )
-        );
+        if (PluginInstaller::canManageInstallation()) {
+            /*
+             * Publishing writes into the program directory, which a read-only deployment cannot do.
+             * That is a supported situation, so the option is shown but says why it cannot be used.
+             */
+            $modulePagesWritable = PluginPages::isWritable();
+            $formCommon->addCheckbox(
+                PluginPages::SETTING,
+                $gL10n->get('SYS_PLUGIN_MODULE_PAGES'),
+                PluginPages::isAllowed(),
+                array(
+                    'helpTextId' => $modulePagesWritable
+                        ? 'SYS_PLUGIN_MODULE_PAGES_DESC' : 'SYS_PLUGIN_MODULE_PAGES_NOT_WRITABLE',
+                    'property' => $modulePagesWritable ? FormPresenter::FIELD_DEFAULT : FormPresenter::FIELD_DISABLED
+                )
+            );
+        }
         $formCommon->addCheckbox(
             'system_js_editor_enabled',
             $gL10n->get('ORG_JAVASCRIPT_EDITOR_ENABLE'),
@@ -1045,6 +1059,22 @@ class PreferencesPresenter extends PagePresenter
             $themes,
             self::preferenceSelectOptions('theme_fallback', array('defaultValue' => $formValues['theme_fallback'], 'arrayKeyIsNotValue' => true, 'helpTextId' => 'ORG_ADMIDIO_THEME_FALLBACK_DESC'))
         );
+        // a custom theme: the result of the last check of its templates and the button for a new check
+        if ($formValues['theme'] !== $formValues['theme_fallback']) {
+            $status = self::brokenThemeTemplatesHtml($formValues['theme'], $formValues['theme_fallback']);
+            if ($status === '') {
+                $status = '<p>' . $gL10n->get(ThemeTemplateGuard::getCheckTime($formValues['theme']) === '' ? 'SYS_THEME_NOT_CHECKED' : 'SYS_THEME_TEMPLATES_OK',
+                    array(SecurityUtils::encodeHTML($formValues['theme']))) . '</p>';
+            }
+            $formDesign->addCustomContent(
+                'theme_check',
+                $gL10n->get('SYS_THEME_CHECK'),
+                $status . '<a class="btn btn-secondary admidio-send-csrf-token" id="adm_theme_check" href="javascript:void(0);" data-url="'
+                    . SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/preferences.php', array('mode' => 'theme_check'))
+                    . '" data-csrf-token="' . $gCurrentSession->getCsrfToken() . '"><i class="bi bi-check2-circle"></i>' . $gL10n->get('SYS_THEME_CHECK') . '</a>',
+                array('helpTextId' => 'SYS_THEME_CHECK_DESC')
+            );
+        }
         $formDesign->addInput(
             'theme_color_primary',
             $gL10n->get('SYS_COLOR_PRIMARY'),
@@ -1819,7 +1849,7 @@ class PreferencesPresenter extends PagePresenter
             array('helpTextId' => array('SYS_MAYBE_PARTICIPATE_DESC', array('SYS_PARTICIPATE', 'SYS_CANCEL', 'SYS_EVENT_PARTICIPATION_TENTATIVE')))
         );
         $html = '<a class="btn btn-secondary" href="' . SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/categories.php', array('type' => 'EVT')) . '">
-            <i class="bi bi-hdd-stack-fill"></i>' . $gL10n->get('SYS_SWITCH_TO_CALENDAR_MANAGEMENT') . '</a>';
+            <i class="bi bi-calendar-week-fill"></i>' . $gL10n->get('SYS_SWITCH_TO_CALENDAR_MANAGEMENT') . '</a>';
         $formEvents->addCustomContent(
             'editCalendars',
             $gL10n->get('SYS_EDIT_CALENDARS'),
@@ -1939,7 +1969,7 @@ class PreferencesPresenter extends PagePresenter
             array('defaultValue' => $formValues['groups_roles_edit_lists'], 'showContextDependentFirstEntry' => false, 'helpTextId' => 'SYS_CONFIGURE_LISTS_DESC')
         );
         $html = '<a class="btn btn-secondary" href="' . SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/categories.php', array('type' => 'ROL')) . '">
-            <i class="bi bi-hdd-stack-fill"></i>' . $gL10n->get('SYS_SWITCH_TO_CATEGORIES_ADMINISTRATION') . '</a>';
+            <i class="bi bi-tags-fill"></i>' . $gL10n->get('SYS_SWITCH_TO_CATEGORIES_ADMINISTRATION') . '</a>';
         $formGroupsRoles->addCustomContent(
             'editCategories',
             $gL10n->get('SYS_EDIT_CATEGORIES'),
@@ -2085,7 +2115,7 @@ class PreferencesPresenter extends PagePresenter
             self::preferenceInputOptions('weblinks_redirect_seconds', array('helpTextId' => 'SYS_DISPLAY_REDIRECT_DESC'))
         );
         $html = '<a class="btn btn-secondary" href="' . SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/categories.php', array('type' => 'LNK')) . '">
-            <i class="bi bi-hdd-stack-fill"></i>' . $gL10n->get('SYS_SWITCH_TO_CATEGORIES_ADMINISTRATION') . '</a>';
+            <i class="bi bi-tags-fill"></i>' . $gL10n->get('SYS_SWITCH_TO_CATEGORIES_ADMINISTRATION') . '</a>';
         $formWeblinks->addCustomContent(
             'editCategories',
             $gL10n->get('SYS_EDIT_CATEGORIES'),
@@ -2934,6 +2964,15 @@ class PreferencesPresenter extends PagePresenter
             (bool)$formValues['sso_allow_private_network'],
             array('helpTextId' => 'SYS_SSO_ALLOW_PRIVATE_NETWORK_DESC')
         );
+        // Only an organization with a parent or child organization can share its roles.
+        if ($gCurrentOrganization->isChildOrganization() || $gCurrentOrganization->isParentOrganization()) {
+            $formSSO->addCheckbox(
+                'sso_share_roles_with_related_orgs',
+                $gL10n->get('SYS_SSO_SHARE_ROLES'),
+                (bool)($formValues['sso_share_roles_with_related_orgs'] ?? false),
+                array('helpTextId' => 'SYS_SSO_SHARE_ROLES_DESC')
+            );
+        }
 
 
         $formSSO->addSubmitButton(
@@ -2976,7 +3015,10 @@ class PreferencesPresenter extends PagePresenter
         $this->assignSmartyVariable('admidioVersion', ADMIDIO_VERSION_TEXT);
         // The release the last update check found for this installation, which can be installed
         // from here; the version comes from the update information of the Admidio server.
-        $this->assignSmartyVariable('availableUpdate', SecurityUtils::encodeHTML((new PreferencesService())->getAvailableUpdate()));
+        $canManageUpdateAndBackups = PreferencesService::canManageUpdateAndBackups();
+        $this->assignSmartyVariable('canManageUpdateAndBackups', $canManageUpdateAndBackups);
+        $this->assignSmartyVariable('availableUpdate', $canManageUpdateAndBackups
+            ? SecurityUtils::encodeHTML((new PreferencesService())->getAvailableUpdate()) : '');
         $this->assignSmartyVariable('coreUpdateUrl', ADMIDIO_URL . FOLDER_INSTALLATION . '/core-update/index.php');
         $this->assignSmartyVariable('updateStepColorClass', $updateStepColorClass);
         $this->assignSmartyVariable('updateStepText', $updateStepText);
@@ -3283,6 +3325,10 @@ class PreferencesPresenter extends PagePresenter
     {
         global $gL10n, $gSettingsManager, $gCurrentSession, $gDb;
 
+        if (!PreferencesService::canManageUpdateAndBackups()) {
+            throw new Exception('SYS_NO_RIGHTS');
+        }
+
         $formValues = $gSettingsManager->getAll();
 
         $formUpdateBackup = new FormPresenter(
@@ -3299,21 +3345,21 @@ class PreferencesPresenter extends PagePresenter
             array('helpTextId' => 'ORG_UPDATE_CHECK_DESC')
         );
 
-        // The directory and the password of the backups belong to the whole installation: the other
-        // organizations see those of the first organization.
+        // Backup settings are stored in the first organization and edited from its top-level organization.
         $editable = Backups::areSettingsEditable();
         $readOnly = array();
         if (!$editable) {
-            $firstOrganization = new Organization($gDb, Backups::getFirstOrganizationId());
+            $editorOrganization = new Organization($gDb, Backups::getSettingsEditorOrganizationId());
             $readOnly = array(
                 'property' => FormPresenter::FIELD_DISABLED,
-                'helpTextId' => array('ORG_BACKUP_SETTINGS_FIRST_ORGANIZATION', array($firstOrganization->getValue('org_longname')))
+                'helpTextId' => array('ORG_BACKUP_SETTINGS_FIRST_ORGANIZATION', array($editorOrganization->getValue('org_longname')))
             );
         }
         $formUpdateBackup->addInput(
             'system_backup_path',
             $gL10n->get('ORG_BACKUP_PATH'),
-            $editable ? $formValues['system_backup_path'] : Backups::getDirectory(),
+            $editable ? (new Organization($gDb, Backups::getFirstOrganizationId()))->getSettingsManager()->getString('system_backup_path')
+                : Backups::getDirectory(),
             self::preferenceInputOptions('system_backup_path', array_merge(array(
                 'placeholder' => ADMIDIO_PATH . FOLDER_DATA . '/backups',
                 'helpTextId' => 'ORG_BACKUP_PATH_DESC'

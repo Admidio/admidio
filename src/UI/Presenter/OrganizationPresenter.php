@@ -27,7 +27,7 @@ use Admidio\Changelog\Service\ChangelogService;
 class OrganizationPresenter extends PagePresenter
 {
     /**
-     * Create the data for the edit form of an organization.
+     * Show the organization form with the current parent and authorized destinations for leaf organizations.
      * @throws Exception
      */
     public function createEditForm()
@@ -84,27 +84,8 @@ class OrganizationPresenter extends PagePresenter
         );
 
         if ($gCurrentOrganization->countAllRecords() > 1) {
-            // Falls andere Orgas untergeordnet sind, darf diese Orga keiner anderen Orga untergeordnet werden
-            if (!$gCurrentOrganization->isParentOrganization()) {
-                $sqlData = array();
-                $sqlData['query'] = 'SELECT org_id, org_longname
-                               FROM ' . TBL_ORGANIZATIONS . '
-                              WHERE org_id <> ? -- $gCurrentOrgId
-                                AND org_org_id_parent IS NULL
-                           ORDER BY org_longname, org_shortname';
-                $sqlData['params'] = array($gCurrentOrgId);
-                $formOrganization->addSelectBoxFromSql(
-                    'org_org_id_parent',
-                    $gL10n->get('SYS_PARENT_ORGANIZATION'),
-                    $gDb,
-                    $sqlData,
-                    array(
-                        'defaultValue' => $gCurrentOrganization->getValue('org_org_id_parent'),
-                        'firstEntry' => array('', $gL10n->get('SYS_NONE')),
-                        'helpTextId' => 'SYS_PARENT_ORGANIZATION_DESC'
-                    )
-                );
-            }
+            $hasChildren = $gCurrentOrganization->isParentOrganization();
+            $this->addParentSelector($formOrganization, $hasChildren);
 
             $formOrganization->addCheckbox(
                 'org_show_org_select',
@@ -112,7 +93,7 @@ class OrganizationPresenter extends PagePresenter
                 $gCurrentOrganization->getValue('org_show_org_select'),
                 array('helpTextId' => 'SYS_SHOW_ORGANIZATION_SELECT_DESC')
             );
-            if (!$gCurrentOrganization->isChildOrganization() && $gCurrentOrganization->isParentOrganization()) {
+            if (!$gCurrentOrganization->isChildOrganization() && $hasChildren) {
                 $formOrganization->addCheckbox(
                     'org_suborg_use_same_members',
                     $gL10n->get('ORG_ENABLE_SUBORGANIZATION_USE_SAME_MEMBERS'),
@@ -136,6 +117,54 @@ class OrganizationPresenter extends PagePresenter
 
         $formOrganization->addToHtmlPage();
         $gCurrentSession->addFormObject($formOrganization);
+    }
+
+    /**
+     * Add the assigned parent and eligible destinations, allowing a legacy leaf root to stay a root.
+     * @param FormPresenter $formOrganization Organization edit form receiving the parent selector.
+     * @param bool $hasChildren Whether the current organization has children and therefore cannot move.
+     * @throws Exception
+     */
+    private function addParentSelector(FormPresenter $formOrganization, bool $hasChildren): void
+    {
+        global $gCurrentOrganization, $gCurrentOrgId, $gCurrentUser, $gDb, $gL10n;
+
+        $parentId = (int)$gCurrentOrganization->getValue('org_org_id_parent');
+        if ($parentId === 0 && $hasChildren) {
+            return;
+        }
+
+        $statement = $gDb->queryPrepared(
+            'SELECT org_id, org_longname
+               FROM ' . TBL_ORGANIZATIONS . '
+              WHERE org_id <> ?
+           ORDER BY org_longname, org_shortname',
+            array($gCurrentOrgId)
+        );
+        $destinations = array();
+        while ($row = $statement->fetch()) {
+            $organizationId = (int)$row['org_id'];
+            if ($organizationId === $parentId || (!$hasChildren && $gCurrentUser->isAdminOfOrganization($organizationId))) {
+                $destinations[$organizationId] = (string)$row['org_longname'];
+            }
+        }
+        if ($destinations === array()) {
+            return;
+        }
+
+        $formOrganization->addSelectBox(
+            'org_org_id_parent',
+            $gL10n->get('SYS_PARENT_ORGANIZATION'),
+            $destinations,
+            array(
+                'defaultValue' => $parentId > 0 ? $parentId : '',
+                'helpTextId' => 'SYS_PARENT_ORGANIZATION_DESC',
+                'property' => $hasChildren ? FormPresenter::FIELD_DISABLED
+                    : ($parentId > 0 ? FormPresenter::FIELD_REQUIRED : FormPresenter::FIELD_DEFAULT),
+                'showContextDependentFirstEntry' => false,
+                'firstEntry' => $parentId === 0 ? array('', $gL10n->get('SYS_NONE')) : ''
+            )
+        );
     }
 
     /**

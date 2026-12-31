@@ -30,6 +30,7 @@ use Admidio\Infrastructure\Utils\FileSystemUtils;
 use Admidio\Infrastructure\Utils\SecurityUtils;
 use Admidio\Preferences\Service\PreferencesService;
 use Admidio\UI\Presenter\PreferencesPresenter;
+use Admidio\UI\Theme\ThemeTemplateGuard;
 
 try {
     require_once(__DIR__ . '/../system/common.php');
@@ -40,13 +41,18 @@ try {
         array(
             'defaultValue' => 'html',
             'validValues' => array('html', 'html_form', 'save', 'htaccess', 'test_email', 'backup', 'backup_download', 'backup_delete',
-                'update_check', 'changelog_purge')
+                'update_check', 'changelog_purge', 'theme_check')
         ));
     $getPanel = admFuncVariableIsValid($_GET, 'panel', 'string', array('defaultValue' => 'system_information'));
     $getName = admFuncVariableIsValid($_GET, 'name', 'string');
 
     // only administrators are allowed to view, edit organization preferences or create new organizations
     if (!$gCurrentUser->isAdministrator()) {
+        throw new Exception('SYS_NO_RIGHTS');
+    }
+
+    if (($getPanel === 'update_backup' || in_array($getMode, array('backup', 'backup_download', 'backup_delete', 'update_check'), true))
+        && !PreferencesService::canManageUpdateAndBackups()) {
         throw new Exception('SYS_NO_RIGHTS');
     }
 
@@ -127,7 +133,7 @@ try {
             admRedirect(SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/preferences.php', array('panel' => 'update_backup')));
             break;
 
-        // a backup contains every data of the installation: only an administrator gets it, and only from the list
+        // Send an existing backup from the installation-wide backup directory.
         case 'backup_download':
             $file = Backups::getFile($getName);
             header('Content-Type: application/zip');
@@ -142,6 +148,14 @@ try {
 
             Backups::delete($getName);
             admRedirect(SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/preferences.php', array('panel' => 'update_backup')));
+            break;
+
+        // compile the templates of the theme, so that those that do not work with this version are replaced
+        case 'theme_check':
+            SecurityUtils::validateCsrfToken($_POST['adm_csrf_token']);
+
+            ThemeTemplateGuard::check($gSettingsManager->getString('theme'), $gSettingsManager->getString('theme_fallback'));
+            admRedirect(SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/preferences.php', array('panel' => 'design')));
             break;
 
         case 'update_check':

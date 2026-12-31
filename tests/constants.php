@@ -62,12 +62,17 @@ $admidioTestConstants = array(
 // branches on the transport sees the same installation that ADMIDIO_URL describes.
 $admidioTestConstants['HTTPS'] = $admidioTestConstants['SCHEME'] === 'https';
 
+$admidioTestTablePrefix = defined('TABLE_PREFIX') ? TABLE_PREFIX : $admidioTestConstants['TABLE_PREFIX'];
+$admidioTestConstants['TBL_COMPONENTS'] = $admidioTestTablePrefix . '_components';
+$admidioTestConstants['TBL_MENU'] = $admidioTestTablePrefix . '_menu';
+$admidioTestConstants['TBL_PREFERENCES'] = $admidioTestTablePrefix . '_preferences';
+
 foreach ($admidioTestConstants as $admidioTestName => $admidioTestValue) {
     if (!defined($admidioTestName)) {
         define($admidioTestName, $admidioTestValue);
     }
 }
-unset($admidioTestConstants, $admidioTestName, $admidioTestValue);
+unset($admidioTestConstants, $admidioTestName, $admidioTestValue, $admidioTestTablePrefix);
 
 // CLI tests have no current HTTP request; use the test installation's homepage
 // wherever application code expects the current URL.

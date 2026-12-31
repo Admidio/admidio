@@ -200,7 +200,7 @@ try {
 
         var newCellHandle = newTableRow.insertCell(-1);
         newCellHandle.classList.add("text-nowrap", "align-middle", "px-0");
-        newCellHandle.innerHTML = ' . json_encode($page->getSmartyTemplate()->createTemplate('sys-template-parts/list.move.tpl', array('moveActions' => array(array('direction' => 'FREE', 'label' => $gL10n->get('SYS_MOVE_VAR'), 'class' => 'admidio-move-row'))))->fetch(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) . ' +
+        newCellHandle.innerHTML = ' . json_encode($page->getSmartyTemplate()->fetch($page->getSmartyTemplate()->createTemplate('sys-template-parts/list.move.tpl', array('moveActions' => array(array('direction' => 'FREE', 'label' => $gL10n->get('SYS_MOVE_VAR'), 'class' => 'admidio-move-row'))))), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) . ' +
             "<a class=\"admidio-icon-link admidio-delete\">" +
             "        <i class=\"bi bi-trash\" data-bs-toggle=\"tooltip\" title=\"' . $gL10n->get('SYS_DELETE') . '\"></i></a>";
 

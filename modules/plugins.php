@@ -17,7 +17,6 @@
  *             upload        - Install the plugin of that ZIP file
  *             settings      - Show the settings of a plugin as the content of a dialog
  *             settings_save - Save the settings a plugin was given in that dialog
- *             install       - Install a plugin
  *             upload_check  - Inspect an uploaded archive for prerelease confirmation without installing it
  *             enable        - Enable a plugin for the current organization. A plugin with a menu
  *                             entry of its own (Plugin::wantsMenuEntry()) answers with a redirect
@@ -60,6 +59,10 @@ try {
     // check rights to use this module
     if (!$gCurrentUser->isAdministrator()) {
         throw new Exception('SYS_NO_RIGHTS');
+    }
+
+    if (in_array($getMode, array('add', 'upload_form', 'upload', 'upload_check', 'store_install', 'store_refresh', 'update', 'remove', 'retry'), true)) {
+        PluginInstaller::requireInstallationAccess();
     }
 
     /*
@@ -114,16 +117,33 @@ try {
 
         case 'upload':
         case 'upload_check':
-            // check the CSRF token of the form against the session token
-            $uploadForm = $gCurrentSession->getFormObject($_POST['adm_csrf_token']);
+            // PHP discards both input arrays, including the form token, when the POST is too large.
+            if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && $_POST === array() && $_FILES === array()) {
+                $postMaxSize = ini_parse_quantity((string) ini_get('post_max_size'));
+                if ($postMaxSize > 0 && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > $postMaxSize) {
+                    $postMaxSizeMb = $postMaxSize / (1024 * 1024);
+                    throw new Exception('SYS_REQUEST_TOO_LARGE', array((string) $postMaxSizeMb));
+                }
+            }
+
+            $csrfToken = $_POST['adm_csrf_token'] ?? null;
+            if (!is_string($csrfToken) || $csrfToken === '') {
+                throw new Exception('SYS_INVALID_PAGE_VIEW');
+            }
+            $uploadForm = $gCurrentSession->getFormObject($csrfToken);
+
+            // Report size errors before the required file field is checked for a temporary file.
+            $uploadError = $_FILES['userfile']['error'][0] ?? UPLOAD_ERR_NO_FILE;
+            if (in_array($uploadError, array(UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE), true)) {
+                $maxUploadSizeMb = ini_parse_quantity((string) ini_get('upload_max_filesize')) / (1024 * 1024);
+                throw new Exception('SYS_FILE_TO_LARGE_SERVER', array((string) $maxUploadSizeMb));
+            }
+
             $formValues = $uploadForm->validate($_POST);
 
             $uploadedFile = $_FILES['userfile']['tmp_name'][0] ?? '';
             if ($uploadedFile === '') {
                 throw new Exception('SYS_FIELD_EMPTY', array('SYS_FILE'));
-            }
-            if (($_FILES['userfile']['error'][0] ?? 0) === UPLOAD_ERR_INI_SIZE) {
-                throw new Exception('SYS_PLUGIN_PACKAGE_TOO_LARGE');
             }
             if (!is_uploaded_file($uploadedFile)) {
                 throw new Exception('SYS_FILE_NOT_EXIST');

@@ -80,7 +80,9 @@ try {
     $form->addFileUpload(
         'userfile',
         $gL10n->get('SYS_CHOOSE_FILE'),
-        array('property' => FormPresenter::FIELD_REQUIRED, 'allowedMimeTypes' => array('text/comma-separated-values',
+        array('property' => FormPresenter::FIELD_REQUIRED, 'allowedMimeTypes' => array('.csv',
+            'text/csv',
+            'text/comma-separated-values',
             'text/html',
             'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'application/vnd.ms-excel',

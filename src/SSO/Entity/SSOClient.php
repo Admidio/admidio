@@ -4,8 +4,10 @@ namespace Admidio\SSO\Entity;
 use Admidio\Infrastructure\Database;
 use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\Entity\Entity;
+use Admidio\Roles\Entity\Membership;
 use Admidio\Roles\Entity\RolesRights;
 use Admidio\Roles\Entity\Role;
+use Admidio\SSO\Service\SSORoleScope;
 use Admidio\Users\Entity\User;
 
 
@@ -288,17 +290,23 @@ class SSOClient extends Entity
         $this->setValue($this->columnPrefix . '_role_mapping', json_encode($mapping));
     }
 
+    /**
+     * Returns the role names that are sent to the client for the user: the client roles that the
+     * user's memberships are mapped to and, if the catch-all is set, the Admidio names of all other
+     * roles of the client's organization.
+     * @param User $user User whose roles are sent to the client.
+     * @return array<int,string> The role names, each only once.
+     * @throws Exception
+     */
     public function getMappedRoleMemberships(User $user): array
     {
         $mapping = $this->getRoleMapping();
         $includeAll = $this->getRoleMappingCatchall();
+        $ownRoleIds = array_map('intval', $user->getRoleMemberships());
 
         $mappedRoles = array();
         // Loop through all roles of the user. If it is part of the mapping, or catchall is set, append it to the attribute
-        foreach ($user->getRoleMemberships() as $roleId) {
-            $roleId = (int) $roleId;
-            $isLeader = $user->isLeaderOfRole($roleId);
-
+        foreach ($this->getRoleMembershipsForClient($user) as $roleId => $isLeader) {
             $rolesFound = array();
             $rolesLeaderFound = array();
             foreach ($mapping as $clientRole => $mappedRoleIds) {
@@ -312,8 +320,9 @@ class SSOClient extends Entity
             $mappedRoles = array_merge($mappedRoles, $rolesFound, $rolesLeaderFound);
 
             // The catchall applies only to "normal" group memberships. Role leaderships are not implicitly
-            // added, only when they are explicitly mapped to a particular role.
-            if (empty($rolesFound) && $includeAll) {
+            // added, only when they are explicitly mapped to a particular role. Roles that a related
+            // organization shares are only sent when they are mapped explicitly.
+            if (empty($rolesFound) && $includeAll && in_array($roleId, $ownRoleIds, true)) {
                 // CATCHALL: Add role with its admidio role name
                 $role = new Role($this->db, $roleId);
                 $mappedRoles[] = $role->getValue('rol_name');
@@ -352,8 +361,61 @@ class SSOClient extends Entity
             // the role. A client without access roles is open to everybody (see above); one with roles admits
             // exactly the members of those roles. Existing setups where an administrator relied on the bypass
             // have to add the administrator to one of the roles.
-            return $this->rolesAccess->hasRight($user->getRoleMemberships());
+            return $this->rolesAccess->hasRight(array_keys($this->getRoleMembershipsForClient($user)));
         }
+    }
+
+    /**
+     * Returns the roles of the user that count for this client, each with the information whether
+     * the user leads it. These are the memberships in roles of the organization the user object is
+     * read for, which is the organization of the client. In addition, the memberships in roles of
+     * related organizations count, if the client names these roles in its role mapping or its access
+     * roles and the organization still shares its roles (see SSORoleScope).
+     * @param User $user User whose memberships are read.
+     * @return array<int,bool> Role IDs as keys, **true** as value if the user is a leader of the role.
+     * @throws Exception
+     */
+    protected function getRoleMembershipsForClient(User $user): array
+    {
+        $memberships = array();
+        foreach ($user->getRoleMemberships() as $roleId) {
+            $memberships[(int) $roleId] = $user->isLeaderOfRole((int) $roleId);
+        }
+
+        $configuredRoleIds = array_map('abs', array_column($this->getRoleMappingList(), 1));
+        if (!empty($this->rolesAccess)) {
+            $configuredRoleIds = array_merge($configuredRoleIds, array_map('intval', $this->rolesAccess->getRolesIds()));
+        }
+        $configuredRoleIds = array_values(array_diff(array_unique($configuredRoleIds), array_keys($memberships)));
+        if (count($configuredRoleIds) === 0) {
+            return $memberships;
+        }
+
+        $organizationId = (int) ($this->getValue($this->columnPrefix . '_org_id') ?: $GLOBALS['gCurrentOrgId']);
+        $sharedRoleIds = (new SSORoleScope($this->db, $organizationId))->filterAllowedRoleIds($configuredRoleIds);
+        if (count($sharedRoleIds) === 0) {
+            return $memberships;
+        }
+
+        $validMembership = Membership::getSqlValidCondition();
+        $sql = 'SELECT mem_rol_id, mem_leader
+                  FROM ' . TBL_MEMBERS . '
+            INNER JOIN ' . TBL_ROLES . '
+                    ON rol_id = mem_rol_id
+                 WHERE mem_usr_id = ? -- $user->getValue(\'usr_id\')
+                   AND rol_valid  = true
+                   AND ' . $validMembership['sql'] . '
+                   AND mem_rol_id IN (' . Database::getQmForValues($sharedRoleIds) . ')';
+        $statement = $this->db->queryPrepared(
+            $sql,
+            array_merge(array((int) $user->getValue('usr_id')), $validMembership['params'], $sharedRoleIds)
+        );
+        while ($row = $statement->fetch()) {
+            $roleId = (int) $row['mem_rol_id'];
+            $memberships[$roleId] = ($memberships[$roleId] ?? false) || (bool) $row['mem_leader'];
+        }
+
+        return $memberships;
     }
 
     /**

@@ -361,13 +361,13 @@ class InventoryItemPresenter extends PagePresenter
                 $form->addSubmitButton(
                     'adm_button_save',
                     $gL10n->get('SYS_COPY'),
-                    array('icon' => 'bi-plus-lg', 'property' => FormPresenter::FIELD_DISABLED)
+                    array('icon' => 'bi-copy', 'property' => FormPresenter::FIELD_DISABLED)
                 );
             } else {
                 $form->addSubmitButton(
                     'adm_button_save',
                     $gL10n->get('SYS_COPY'),
-                    array('icon' => 'bi-plus-lg')
+                    array('icon' => 'bi-copy')
                 );
             }
         } else {

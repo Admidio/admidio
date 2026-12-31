@@ -7,6 +7,7 @@
 
 namespace Admidio\Tests\Integration\Preferences;
 
+use Admidio\Organizations\Entity\Organization;
 use Admidio\Preferences\Service\PreferencesService;
 use Admidio\Tests\Support\AdministratorTestCase;
 use Admidio\Tests\Support\AdmidioTestFixture;
@@ -130,6 +131,32 @@ final class UpdateCheckTest extends AdministratorTestCase
         $checked = $this->withCurrentUser($this->loadUserInOrganization((int) $member['usr_id'], $gCurrentOrgId), $gCurrentOrgId, false,
             static fn (): bool => $service->checkForUpdateIfDue());
         $this->assertFalse($checked, 'nor a visitor who is not logged in');
+        $this->assertSame(0, $service->requests);
+    }
+
+    /**
+     * Child organization administrators do not trigger a scheduled web update check.
+     */
+    public function testChildOrganizationAdministratorDoesNotCheck(): void
+    {
+        $fixture = new AdmidioTestFixture($this->getDatabase());
+        $childId = $fixture->createAndSaveOrganization('Update child', 'checkchild')['org_id'];
+        $fixture->seedDefaultPreferences($childId);
+        $child = new Organization($this->getDatabase(), $childId);
+        $child->setValue('org_org_id_parent', $GLOBALS['gCurrentOrgId']);
+        $child->save();
+        $child->getSettingsManager()->setMulti(array('system_update_check' => '1', 'system_update_check_time' => '0'));
+
+        $user = $fixture->createAndSaveUser('child-update-check', 'child@example.org');
+        $role = $fixture->createAndSaveRoleWithRights('Update Check Admins', $childId, array('rol_administrator' => 1));
+        $fixture->assignUserToRole($user['usr_id'], $role['rol_id']);
+        $admin = $this->loadUserInOrganization($user['usr_id'], $childId);
+        $service = $this->service("Version=99.0.0\n");
+
+        $this->withCurrentUser($admin, $childId, true, function () use ($service): void {
+            $this->assertTrue($GLOBALS['gCurrentUser']->isAdministrator());
+            $this->assertFalse($service->checkForUpdateIfDue());
+        });
         $this->assertSame(0, $service->requests);
     }
 

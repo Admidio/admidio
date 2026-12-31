@@ -243,9 +243,6 @@ final class PreferenceDefinitions
             'changelog_table_oidc_consents' => array('default' => '0', 'type' => 'bool'),
             'changelog_table_sso_keys' => array('default' => '0', 'type' => 'bool'),
             'changelog_table_others' => array('default' => '0', 'type' => 'bool'),
-            'plugin_module_pages' => array('default' => '0', 'type' => 'bool'),
-            'plugin_module_pages_applied' => array('default' => '0', 'type' => 'bool', 'internal' => true),
-            'plugin_module_pages_format' => array('default' => '1', 'type' => 'int', 'internal' => true),
             'mail_send_method' => array('default' => 'phpmail', 'type' => 'enum', 'values' => array('phpmail', 'SMTP')),
             'mail_sending_mode' => array('default' => '0', 'type' => 'enum', 'values' => array('0', '1')),
             'mail_recipients_with_roles' => array('default' => '1', 'type' => 'enum', 'values' => array('0', '1', '2')),
@@ -382,6 +379,8 @@ final class PreferenceDefinitions
             'profile_membership_duration_exact' => array('default' => '1', 'type' => 'bool'),
             'profile_photo_storage' => array('default' => '0', 'type' => 'enum', 'values' => array('0', '1')),
             'sso_allow_private_network' => array('default' => '0', 'type' => 'bool'),
+            // The parent and child organizations may use the roles of this organization in their SSO clients
+            'sso_share_roles_with_related_orgs' => array('default' => '0', 'type' => 'bool'),
             'sso_saml_enabled' => array('default' => '0', 'type' => 'bool'),
             'sso_saml_entity_id' => array('defaultProvider' => self::DEFAULT_ADMIDIO_URL),
             'sso_saml_want_requests_signed' => array('default' => '1', 'type' => 'bool'),

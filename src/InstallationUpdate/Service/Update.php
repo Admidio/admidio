@@ -13,7 +13,9 @@ use Admidio\Preferences\Service\PreferencesService;
 use Admidio\Users\Entity\User;
 use Admidio\Infrastructure\Utils\FileSystemUtils;
 use Admidio\Infrastructure\Utils\PhpIniUtils;
+use Admidio\UI\Theme\ThemeTemplateGuard;
 use RuntimeException;
+use Throwable;
 use UnexpectedValueException;
 
 /**
@@ -26,7 +28,7 @@ use UnexpectedValueException;
 class Update
 {
     /**
-     * checks if login is required and if so, if it is valid
+     * Verify the administrator login for a manual database update.
      * @throws Exception
      */
     public function checkLogin(): void
@@ -39,7 +41,10 @@ class Update
 
         // get username and password
         $loginName = admFuncVariableIsValid($_POST, 'adm_login_name', 'string', array('requireValue' => true, 'directOutput' => true));
-        $password  = $_POST['adm_password']; // password could contain special chars, so no conversation should be done
+        $password = $_POST['adm_password'] ?? ''; // Preserve special characters in passwords.
+        if (!is_string($password)) {
+            throw new Exception('SYS_LOGIN_USERNAME_PASSWORD_INCORRECT');
+        }
         $totpCode = admFuncVariableIsValid($_POST, 'adm_totp_code', 'string', array('directOutput' => true));
 
         // Search for username
@@ -60,7 +65,7 @@ class Update
             // Don't update the current session with user id and don't do a rehash of the password.
             // In former versions, the password field was too small for the current hashes,
             // and the update of this field will be done after this check.
-            $gCurrentUser->checkLogin($password, false, false, false, true, $totpCode);
+            $gCurrentUser->checkLoginForUpdate($password, $totpCode);
         }
     }
 
@@ -116,6 +121,14 @@ class Update
             FileSystemUtils::deleteDirectoryIfExists(ADMIDIO_PATH . FOLDER_DATA . '/templates', true);
         } catch (UnexpectedValueException|RuntimeException) {
             $gLogger->warning('Folder adm_my_files/templates could not be deleted!');
+        }
+
+        // The templates of the custom themes are checked against the new version, so that those that
+        // no longer work are replaced by the standard templates before the first page uses them.
+        try {
+            ThemeTemplateGuard::checkThemesInUse();
+        } catch (Throwable $exception) {
+            $gLogger->warning('UPDATE: The templates of the themes could not be checked: ' . $exception->getMessage());
         }
 
         if (!$htaccess->protectFolder()) {

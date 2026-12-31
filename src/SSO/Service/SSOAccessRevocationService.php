@@ -4,6 +4,8 @@ namespace Admidio\SSO\Service;
 
 use Admidio\Infrastructure\Database;
 use Admidio\Infrastructure\Exception;
+use Admidio\Organizations\Entity\Organization;
+use Admidio\Preferences\ValueObject\SettingsManager;
 use Admidio\SSO\Entity\OIDCClient;
 use Admidio\Users\Entity\User;
 
@@ -30,9 +32,11 @@ class SSOAccessRevocationService
     }
 
     /**
-     * Revoke the OIDC tokens of every client of the organization that the user may no longer use.
+     * Revoke the OIDC tokens of every client that the user may no longer use: the clients of the
+     * organization, and, if the organization shares its roles (see SSORoleScope), the clients of
+     * its parent and child organizations, which may have been given access through these roles.
      *
-     * The user object is built in the organization that is being judged, because
+     * The user object is built in the organization whose clients are judged, because
      * `User::__construct()` takes the organization from `$gCurrentOrgId` and the role memberships
      * are read for that organization.
      *
@@ -58,19 +62,50 @@ class SSOAccessRevocationService
             return array();
         }
 
-        $sql = 'SELECT ocl_id FROM ' . TBL_OIDC_CLIENTS . '
-                 WHERE ocl_org_id = ? -- $organizationId';
-        $statement = $this->database->queryPrepared($sql, array($organizationId));
-        $clientIds = $statement->fetchAll(\PDO::FETCH_COLUMN, 0);
-
-        if (count($clientIds) === 0) {
-            return array();
-        }
-
         $user = new User($this->database, $gProfileFields, $userId);
         if ((int) $user->getValue('usr_id') !== $userId) {
             return array();
         }
+
+        $revokedClients = $this->revokeLostClientAccessOfOrganization($user, $organizationId);
+
+        // The clients of the related organizations may use the roles of this organization.
+        $settings = new SettingsManager($this->database, $organizationId);
+        if ($settings->has('sso_share_roles_with_related_orgs') && $settings->getBool('sso_share_roles_with_related_orgs')) {
+            $organization = new Organization($this->database, $organizationId);
+            foreach (array_keys($organization->getOrganizationsInRelationship()) as $relatedOrganizationId) {
+                $user->setOrganization((int) $relatedOrganizationId);
+                $revokedClients = array_merge(
+                    $revokedClients,
+                    $this->revokeLostClientAccessOfOrganization($user, (int) $relatedOrganizationId)
+                );
+            }
+        }
+
+        if (count($revokedClients) > 0 && isset($gLogger)) {
+            $gLogger->notice('SSO: The OIDC tokens of a user were revoked because the role membership that gave access ended.',
+                array('userId' => $userId, 'organizationId' => $organizationId, 'clients' => $revokedClients));
+        }
+
+        return $revokedClients;
+    }
+
+    /**
+     * Revoke the OIDC tokens of every client of one organization that the user may no longer use.
+     *
+     * @param User $user User whose access is judged, read for the organization of the clients.
+     * @param int $organizationId Organization whose clients are judged.
+     * @return array<int,string> Names of the clients whose tokens were revoked.
+     * @throws Exception
+     */
+    private function revokeLostClientAccessOfOrganization(User $user, int $organizationId): array
+    {
+        $userId = (int) $user->getValue('usr_id');
+
+        $sql = 'SELECT ocl_id FROM ' . TBL_OIDC_CLIENTS . '
+                 WHERE ocl_org_id = ? -- $organizationId';
+        $statement = $this->database->queryPrepared($sql, array($organizationId));
+        $clientIds = $statement->fetchAll(\PDO::FETCH_COLUMN, 0);
 
         $revokedClients = array();
 
@@ -87,11 +122,6 @@ class SSOAccessRevocationService
             if ($this->revokeTokensOfClient($userId, (int) $clientId) > 0) {
                 $revokedClients[] = (string) $client->getValue('ocl_client_name');
             }
-        }
-
-        if (count($revokedClients) > 0 && isset($gLogger)) {
-            $gLogger->notice('SSO: The OIDC tokens of a user were revoked because the role membership that gave access ended.',
-                array('userId' => $userId, 'organizationId' => $organizationId, 'clients' => $revokedClients));
         }
 
         return $revokedClients;

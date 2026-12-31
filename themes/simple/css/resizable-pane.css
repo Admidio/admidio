@@ -1,0 +1,64 @@
+/**
+ ***********************************************************************************************
+ * Styles of the handle that changes the width of a pane (system/js/resizable-pane.js), e.g. the folder tree
+ * sidebar of the documents and files module. The file is only loaded on pages with such a handle. A theme can
+ * replace it with its own css/resizable-pane.css.
+ *
+ * The handle is a flex item between the pane and the content beside it. It fills the gap of the flex container
+ * (--admidio-resizer-gap, default 1rem) with negative margins, so it needs no space of its own and does not cover
+ * the scrollbar of the pane.
+ *
+ * @copyright The Admidio Team
+ * @see https://www.admidio.org/
+ * @license https://www.gnu.org/licenses/gpl-2.0.html GNU General Public License v2.0 only
+ ***********************************************************************************************
+ */
+
+.admidio-resizer {
+    position: relative;
+    z-index: 1;
+    flex: 0 0 var(--admidio-resizer-gap, 1rem);
+    margin-left: calc(-1 * var(--admidio-resizer-gap, 1rem));
+    margin-right: calc(-1 * var(--admidio-resizer-gap, 1rem));
+    cursor: col-resize;
+    touch-action: none;
+}
+
+/* a line in the middle of the handle shows it on hover, focus and while it is dragged */
+.admidio-resizer::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(50% - 2px);
+    width: 4px;
+    border-radius: 2px;
+    background-color: transparent;
+    transition: background-color .15s;
+}
+
+.admidio-resizer:hover::after {
+    background-color: var(--bs-border-color);
+}
+
+.admidio-resizer:focus {
+    outline: none;
+}
+
+.admidio-resizer:focus-visible::after,
+.admidio-resizing .admidio-resizer::after {
+    background-color: var(--bs-primary);
+}
+
+/* while a handle is dragged, the text of the page is not selected */
+.admidio-resizing {
+    cursor: col-resize;
+    user-select: none;
+}
+
+/* the handle is only for the screen */
+@media print {
+    .admidio-resizer {
+        display: none !important;
+    }
+}

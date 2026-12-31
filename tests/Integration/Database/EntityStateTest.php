@@ -167,6 +167,7 @@ class EntityStateTest extends DatabaseTestCase
         $organization = new Organization($this->getDatabase());
         $organization->setValue('org_shortname', 'reqcol');
         $organization->setValue('org_longname', 'Required columns organization');
+        $organization->setValue('org_org_id_parent', self::ORG_ID);
 
         $this->assertTrue($organization->save());
         $orgId = (int) $organization->getValue('org_id');
@@ -189,6 +190,7 @@ class EntityStateTest extends DatabaseTestCase
         $organization = new Organization($this->getDatabase());
         $organization->setValue('org_shortname', 'reqcol2');
         $organization->setValue('org_longname', 'Required columns organization 2');
+        $organization->setValue('org_org_id_parent', self::ORG_ID);
         $organization->setValue('org_homepage', 'https://example.local');
         $organization->setValue('org_email_administrator', 'reqcol2@example.local');
         $organization->save();

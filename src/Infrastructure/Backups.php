@@ -2,6 +2,7 @@
 
 namespace Admidio\Infrastructure;
 
+use Admidio\Organizations\Entity\Organization;
 use AdmidioCoreUpdater as Updater;
 use AdmidioCoreUpdater\UpdaterException;
 
@@ -84,9 +85,7 @@ final class Backups
     }
 
     /**
-     * Whether the settings of the backups, their directory and their password, can be changed in the
-     * current organization: only in the first one, which holds the settings of the whole
-     * installation.
+     * Whether the current organization is responsible for changing the backup path and password.
      * @return bool
      * @throws Exception
      */
@@ -94,7 +93,34 @@ final class Backups
     {
         global $gCurrentOrgId;
 
-        return (int)$gCurrentOrgId === self::getFirstOrganizationId();
+        return (int)$gCurrentOrgId > 0 && (int)$gCurrentOrgId === self::getSettingsEditorOrganizationId();
+    }
+
+    /**
+     * Return the top-level organization responsible for the first organization's backup settings.
+     * @return int Organization ID, or zero if the hierarchy cannot be resolved.
+     * @throws Exception
+     */
+    public static function getSettingsEditorOrganizationId(): int
+    {
+        global $gDb;
+
+        $organizationId = self::getFirstOrganizationId();
+        $visited = array();
+        while ($organizationId > 0 && !isset($visited[$organizationId])) {
+            $organization = new Organization($gDb, $organizationId);
+            if ((int)$organization->getValue('org_id') !== $organizationId) {
+                break;
+            }
+            if (!$organization->isChildOrganization()) {
+                return $organizationId;
+            }
+
+            $visited[$organizationId] = true;
+            $organizationId = (int)$organization->getValue('org_org_id_parent');
+        }
+
+        return 0;
     }
 
     /**

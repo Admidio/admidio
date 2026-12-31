@@ -24,8 +24,9 @@ if (!isset($gDb)) {
 }
 
 $databaseDateTimeEdit = new DatabaseDateTimeEdit($gDb);
-$databaseDateTimeEdit->updateDateTimeField(TBL_ANNOUNCEMENTS, 'ann_timestamp_create', 0, 15, true);
-$databaseDateTimeEdit->updateTwoRelativeDateTimeField(TBL_EVENTS, 'dat_begin', 'dat_end', 0, 60);
+$databaseDateTimeEdit->updateAnnouncementDates();
+$databaseDateTimeEdit->updateEventDates();
+$databaseDateTimeEdit->updateInventoryLoanDates();
 $databaseDateTimeEdit->updateBirthdays();
 $databaseDateTimeEdit->updateDateTimeField(TBL_REGISTRATIONS, 'reg_timestamp', 0, 3);
 $databaseDateTimeEdit->updateDateTimeField(TBL_LOG_CHANGES, 'log_timestamp_create', 0, 90, true);
