@@ -111,11 +111,15 @@ final class EventICalExportService
     }
 
     /**
-     * @param array<int,array<string,mixed>> $eventRecords
+     * Create an iCalendar document from the authorized event records and optional recurrence rules.
+     *
+     * @param array<int,array<string,mixed>> $eventRecords Database records of the events to export.
+     * @param array<int,int> $visibleCategoryIds Category IDs visible to the owner of the export.
+     * @param string $categoryUuid Optional calendar UUID that restricts the export scope.
      * @throws DateMalformedStringException
      * @throws Exception
      */
-    public function createCalendar(array $eventRecords): Component
+    public function createCalendar(array $eventRecords, array $visibleCategoryIds = array(), string $categoryUuid = ''): Component
     {
         $iCalEvents = array();
         $iCalEventUids = array();
@@ -124,9 +128,11 @@ final class EventICalExportService
         $exportedRecurrences = array();
         $iCalMinDateTime = '';
         $iCalMaxDateTime = '';
-        $recurrences = $this->readRecurrences($eventRecords);
+        $recurrences = $this->readRecurrences($eventRecords, $visibleCategoryIds, $categoryUuid);
         $cancelledRecurrenceOriginalBegins = $this->readCancelledRecurrenceOriginalBegins(
             array_keys($recurrences),
+            $visibleCategoryIds,
+            $categoryUuid,
             $iCalMinDateTime,
             $iCalMaxDateTime
         );
@@ -134,8 +140,9 @@ final class EventICalExportService
         foreach ($eventRecords as $eventRecord) {
             $recurrenceId = (int)($eventRecord['dat_evr_id'] ?? 0);
             $recurrenceStatus = (string)($eventRecord['dat_recurrence_status'] ?? '');
+            $hasAuthorizedRecurrence = $recurrenceId > 0 && isset($recurrences[$recurrenceId]);
 
-            if ($recurrenceId > 0 && isset($recurrences[$recurrenceId]) && !isset($exportedRecurrenceIds[$recurrenceId])) {
+            if ($hasAuthorizedRecurrence && !isset($exportedRecurrenceIds[$recurrenceId])) {
                 $masterRecord = $recurrences[$recurrenceId]['masterRecord'];
                 $masterUid = (string)$masterRecord['dat_uuid'];
                 $masterEvent = $this->createEvent($masterRecord, $masterUid);
@@ -155,7 +162,7 @@ final class EventICalExportService
                 $exportedRecurrenceIds[$recurrenceId] = true;
             }
 
-            if ($recurrenceId > 0 && $recurrenceStatus === 'generated') {
+            if ($hasAuthorizedRecurrence && $recurrenceStatus === 'generated') {
                 // Generated instances are not exported as own events; a calendar client generates
                 // their occurrences from the RRULE property of the master event.
                 continue;
@@ -165,7 +172,7 @@ final class EventICalExportService
             $recurrenceProperties = array();
 
             $recurrenceOriginalBegin = (string)($eventRecord['dat_recurrence_original_begin'] ?? '');
-            if ($recurrenceId > 0 && $recurrenceStatus === 'modified' && isset($recurrences[$recurrenceId]) && $recurrenceOriginalBegin !== '') {
+            if ($hasAuthorizedRecurrence && $recurrenceStatus === 'modified' && $recurrenceOriginalBegin !== '') {
                 $iCalUid = (string)$recurrences[$recurrenceId]['masterRecord']['dat_uuid'];
                 $recurrenceProperties['recurrenceId'] = $this->createRecurrenceDateValue(
                     $recurrenceOriginalBegin,
@@ -506,15 +513,17 @@ final class EventICalExportService
 
     /**
      * Reads the recurrence rules of all events that belong to a recurrence. The master record of
-     * each recurrence is read independently of the given event records, so that the export of a
-     * generated or modified instance also contains the master event with its recurrence rule.
-     * @param array<int,array<string,mixed>> $eventRecords
+     * each recurrence is read independently of the given event records, but remains restricted to
+     * the visible event categories and optional calendar scope of the export.
+     * @param array<int,array<string,mixed>> $eventRecords Database records of the exported events.
+     * @param array<int,int> $visibleCategoryIds Category IDs visible to the export owner.
+     * @param string $categoryUuid Optional calendar UUID that restricts the export scope.
      * @return array<int,array{masterRecord: array<string,mixed>, rule: EventRecurrenceRule, rrule: string}>
      *     The recurrences with the record of the master event, the domain rule and the rule as
      *     RRULE string, grouped by recurrence ID.
      * @throws Exception
      */
-    private function readRecurrences(array $eventRecords): array
+    private function readRecurrences(array $eventRecords, array $visibleCategoryIds, string $categoryUuid): array
     {
         $recurrenceIds = array();
         foreach ($eventRecords as $eventRecord) {
@@ -524,7 +533,8 @@ final class EventICalExportService
             }
         }
 
-        if (count($recurrenceIds) === 0) {
+        $visibleCategoryIds = array_map('intval', array_values($visibleCategoryIds));
+        if (count($recurrenceIds) === 0 || count($visibleCategoryIds) === 0) {
             return array();
         }
 
@@ -532,8 +542,16 @@ final class EventICalExportService
                   FROM ' . TBL_EVENT_RECURRENCES . ' AS evr
             INNER JOIN ' . TBL_EVENTS . ' AS dat
                     ON dat.dat_id = evr.evr_dat_id_master
-                 WHERE evr.evr_id IN (' . Database::getQmForValues($recurrenceIds) . ')';
-        $statement = $this->database->queryPrepared($sql, array_values($recurrenceIds));
+            INNER JOIN ' . TBL_CATEGORIES . ' AS cat
+                    ON cat.cat_id = dat.dat_cat_id
+                 WHERE evr.evr_id IN (' . Database::getQmForValues($recurrenceIds) . ')
+                   AND dat.dat_cat_id IN (' . Database::getQmForValues($visibleCategoryIds) . ')';
+        $queryParams = array_merge(array_values($recurrenceIds), $visibleCategoryIds);
+        if ($categoryUuid !== '') {
+            $sql .= ' AND cat.cat_uuid = ?';
+            $queryParams[] = $categoryUuid;
+        }
+        $statement = $this->database->queryPrepared($sql, $queryParams);
 
         $recurrenceRepository = new EventRecurrenceRepository($this->database);
         $recurrences = array();
@@ -554,9 +572,12 @@ final class EventICalExportService
     /**
      * Reads the original begin dates of all cancelled instances of the given recurrences. These
      * dates are exported as EXDATE properties of the recurrence master event. Instances without
-     * a stored original begin date are skipped.
+     * a stored original begin date are skipped, and only instances in the visible export scope
+     * are returned.
      * @param array<int,int> $recurrenceIds IDs of the recurrences whose cancelled instances should
      *     be read.
+     * @param array<int,int> $visibleCategoryIds Category IDs visible to the export owner.
+     * @param string $categoryUuid Optional calendar UUID that restricts the export scope.
      * @param string $iCalMinDateTime Earliest date time of the calendar, passed by reference. The
      *     date range is extended with the original begin dates, because the EXDATE properties
      *     refer to date times that are not part of the exported event records.
@@ -566,21 +587,35 @@ final class EventICalExportService
      *     properties of the master events are exported in a deterministic sequence.
      * @throws Exception
      */
-    private function readCancelledRecurrenceOriginalBegins(array $recurrenceIds, string &$iCalMinDateTime, string &$iCalMaxDateTime): array
-    {
-        if (count($recurrenceIds) === 0) {
+    private function readCancelledRecurrenceOriginalBegins(
+        array $recurrenceIds,
+        array $visibleCategoryIds,
+        string $categoryUuid,
+        string &$iCalMinDateTime,
+        string &$iCalMaxDateTime
+    ): array {
+        $visibleCategoryIds = array_map('intval', array_values($visibleCategoryIds));
+        if (count($recurrenceIds) === 0 || count($visibleCategoryIds) === 0) {
             return array();
         }
 
-        $sql = 'SELECT dat_evr_id, dat_recurrence_original_begin, dat_all_day
-                  FROM ' . TBL_EVENTS . '
-                 WHERE dat_evr_id IN (' . Database::getQmForValues($recurrenceIds) . ')
-                   AND dat_recurrence_status = ?
-                   AND dat_recurrence_original_begin IS NOT NULL
-              ORDER BY dat_evr_id, dat_recurrence_original_begin';
+        $sql = 'SELECT dat.dat_evr_id, dat.dat_recurrence_original_begin, dat.dat_all_day
+                  FROM ' . TBL_EVENTS . ' AS dat
+            INNER JOIN ' . TBL_CATEGORIES . ' AS cat
+                    ON cat.cat_id = dat.dat_cat_id
+                 WHERE dat.dat_evr_id IN (' . Database::getQmForValues($recurrenceIds) . ')
+                   AND dat.dat_recurrence_status = ?
+                   AND dat.dat_recurrence_original_begin IS NOT NULL
+                   AND dat.dat_cat_id IN (' . Database::getQmForValues($visibleCategoryIds) . ')';
+        $queryParams = array_merge(array_values($recurrenceIds), array('cancelled'), $visibleCategoryIds);
+        if ($categoryUuid !== '') {
+            $sql .= ' AND cat.cat_uuid = ?';
+            $queryParams[] = $categoryUuid;
+        }
+        $sql .= ' ORDER BY dat.dat_evr_id, dat.dat_recurrence_original_begin';
         // the column only holds real date times, so an empty value must not be compared in SQL:
         // PostgreSQL rejects an empty string for a timestamp column, while MariaDB would coerce it
-        $statement = $this->database->queryPrepared($sql, array_merge(array_values($recurrenceIds), array('cancelled')));
+        $statement = $this->database->queryPrepared($sql, $queryParams);
 
         $cancelledOriginalBegins = array();
         while ($row = $statement->fetch()) {

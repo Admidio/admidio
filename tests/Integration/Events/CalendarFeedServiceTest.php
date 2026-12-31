@@ -12,9 +12,11 @@ namespace Admidio\Tests\Integration\Events;
 use Admidio\Changelog\Service\ChangelogService;
 use Admidio\Events\Entity\CalendarFeed;
 use Admidio\Events\Entity\Event;
+use Admidio\Events\Repository\EventRecurrenceRepository;
 use Admidio\Events\Service\CalendarFeedAuthService;
 use Admidio\Events\Service\CalendarFeedService;
 use Admidio\Events\Service\EventService;
+use Admidio\Events\ValueObject\EventRecurrenceRule;
 use Admidio\Infrastructure\Entity\Entity;
 use Admidio\Organizations\Entity\Organization;
 use Admidio\Roles\Entity\RolesRights;
@@ -206,6 +208,8 @@ class CalendarFeedServiceTest extends DatabaseTestCase
     }
 
     /**
+     * Verify token creation, hashing and authentication.
+     *
      * @testdox A created token authenticates its feed and is stored only as a hash
      */
     public function testCreateAndAuthenticate(): void
@@ -236,6 +240,8 @@ class CalendarFeedServiceTest extends DatabaseTestCase
     }
 
     /**
+     * Verify multiple tokens stay independent and can be revoked individually.
+     *
      * @testdox Multiple tokens of one user stay independent and can be revoked one by one
      */
     public function testMultipleTokensAndRevoke(): void
@@ -262,6 +268,8 @@ class CalendarFeedServiceTest extends DatabaseTestCase
     }
 
     /**
+     * Verify a feed can be bound to a visible event calendar.
+     *
      * @testdox A feed can be bound to one visible calendar
      */
     public function testFeedCanBeBoundToCalendar(): void
@@ -279,6 +287,8 @@ class CalendarFeedServiceTest extends DatabaseTestCase
     }
 
     /**
+     * Verify a feed cannot be bound to an invisible or unknown calendar.
+     *
      * @testdox A feed cannot be bound to a calendar the user cannot see
      */
     public function testFeedCannotBeBoundToInvisibleCalendar(): void
@@ -293,6 +303,8 @@ class CalendarFeedServiceTest extends DatabaseTestCase
     }
 
     /**
+     * Verify expiry dates and inactive users prevent feed authentication.
+     *
      * @testdox An expired or deactivated feed no longer authenticates
      */
     public function testExpiryAndInactiveUser(): void
@@ -317,6 +329,8 @@ class CalendarFeedServiceTest extends DatabaseTestCase
     }
 
     /**
+     * Verify active flags from both database engines normalize to booleans.
+     *
      * @testdox Active values from MySQL and PostgreSQL normalize to booleans
      */
     public function testActiveValueNormalization(): void
@@ -335,6 +349,8 @@ class CalendarFeedServiceTest extends DatabaseTestCase
     }
 
     /**
+     * Verify tokens cannot authenticate feeds of another organization.
+     *
      * @testdox A token is only valid for the organization it was created for
      */
     public function testTokenIsBoundToOrganization(): void
@@ -354,6 +370,8 @@ class CalendarFeedServiceTest extends DatabaseTestCase
     }
 
     /**
+     * Verify successful authentication records the feed's last usage timestamp.
+     *
      * @testdox A successful authentication records the last usage
      */
     public function testLastUsedIsRecorded(): void
@@ -376,6 +394,8 @@ class CalendarFeedServiceTest extends DatabaseTestCase
     }
 
     /**
+     * Verify last-use updates are throttled to one database write per hour.
+     *
      * @testdox The last usage is updated at most once per hour
      */
     public function testLastUsedIsThrottled(): void
@@ -414,6 +434,8 @@ class CalendarFeedServiceTest extends DatabaseTestCase
     }
 
     /**
+     * Verify feed token hashes are excluded from logs and redacted for hooks.
+     *
      * @testdox Calendar feed credentials stay out of the changelog and are redacted in hooks
      */
     public function testTokenHashIsExcludedFromChangelogAndHooks(): void
@@ -456,6 +478,8 @@ class CalendarFeedServiceTest extends DatabaseTestCase
     }
 
     /**
+     * Verify revocation only affects feeds owned by the acting user in the organization.
+     *
      * @testdox Revoking a feed is bound to its owner and organization
      */
     public function testRevokeIsBoundToOwnerAndOrganization(): void
@@ -487,6 +511,8 @@ class CalendarFeedServiceTest extends DatabaseTestCase
     }
 
     /**
+     * Verify valid HTTP Basic credentials authenticate a feed request.
+     *
      * @testdox Valid Basic credentials authenticate a feed request
      */
     public function testAuthorizeAcceptsValidBasicCredentials(): void
@@ -516,6 +542,8 @@ class CalendarFeedServiceTest extends DatabaseTestCase
     }
 
     /**
+     * Verify plain HTTP requests are rejected before the Basic challenge.
+     *
      * @testdox A plain HTTP request does not reach the Basic challenge
      */
     public function testAuthorizeRejectsNonHttpsRequest(): void
@@ -530,6 +558,8 @@ class CalendarFeedServiceTest extends DatabaseTestCase
     }
 
     /**
+     * Verify requests without credentials receive a Basic authentication challenge.
+     *
      * @testdox Missing credentials receive a Basic challenge
      */
     public function testAuthorizeSendsChallengeWithoutCredentials(): void
@@ -550,6 +580,8 @@ class CalendarFeedServiceTest extends DatabaseTestCase
     }
 
     /**
+     * Verify invalid tokens receive the same Basic authentication challenge.
+     *
      * @testdox An invalid token receives a Basic challenge
      */
     public function testAuthorizeRejectsInvalidToken(): void
@@ -576,6 +608,8 @@ class CalendarFeedServiceTest extends DatabaseTestCase
     }
 
     /**
+     * Verify token exports use the owner's organization and calendar permissions.
+     *
      * @testdox Feed exports use the token owner's organization and calendar permissions
      */
     public function testFeedExportUsesTokenOwnerContext(): void
@@ -610,15 +644,37 @@ class CalendarFeedServiceTest extends DatabaseTestCase
         $adminAUser = $this->loadUserInOrganization($adminA['usr_id'], $orgA['org_id']);
         $adminBUser = $this->loadUserInOrganization($adminB['usr_id'], $orgB['org_id']);
 
-        $createEvent = function (User $admin, int $orgId, int $categoryId, string $headline): void {
-            $this->withCurrentUser($admin, $orgId, true, function () use ($categoryId, $headline): void {
+        // Create a test event in the given calendar and return its technical ID.
+        $createEvent = function (
+            User $admin,
+            int $orgId,
+            int $categoryId,
+            string $headline,
+            string $begin = '2030-06-01 10:00:00',
+            string $end = '2030-06-01 11:00:00',
+            array $additionalValues = array()
+        ): int {
+            $eventId = 0;
+            $this->withCurrentUser($admin, $orgId, true, function () use (
+                $categoryId,
+                $headline,
+                $begin,
+                $end,
+                $additionalValues,
+                &$eventId
+            ): void {
                 $event = new Event($this->getDatabase());
                 $event->setValue('dat_cat_id', $categoryId);
                 $event->setValue('dat_headline', $headline);
-                $event->setValue('dat_begin', '2030-06-01 10:00:00');
-                $event->setValue('dat_end', '2030-06-01 11:00:00');
+                $event->setValue('dat_begin', $begin);
+                $event->setValue('dat_end', $end);
+                foreach ($additionalValues as $column => $value) {
+                    $event->setValue($column, $value);
+                }
                 $event->save();
+                $eventId = (int)$event->getValue('dat_id');
             });
+            return $eventId;
         };
         $createEvent($adminAUser, $orgA['org_id'], $publicA['cat_id'], 'Public A Event');
         $createEvent($adminAUser, $orgA['org_id'], $memberA['cat_id'], 'Member A Event');
@@ -642,7 +698,7 @@ class CalendarFeedServiceTest extends DatabaseTestCase
         try {
             $GLOBALS['gTimezone'] = 'UTC';
             $this->withCurrentUser($adminBUser, $orgB['org_id'], true, function () use (
-                $db, $orgA, $owner, $aggregate, $bound, $publicA
+                $db, $orgA, $owner, $aggregate, $bound, $publicA, $memberA, $adminAUser, $createEvent
             ): void {
                 $exportFeed = function (string $token, string $categoryUuid = '') use ($db, $orgA, $owner): string {
                     $_SERVER['PHP_AUTH_USER'] = (string)$owner['usr_login_name'];
@@ -687,6 +743,72 @@ class CalendarFeedServiceTest extends DatabaseTestCase
                 $this->assertStringNotContainsString('Public A Event', $boundBody);
                 $this->assertStringNotContainsString('Restricted A Event', $boundBody);
                 $this->assertStringNotContainsString('Org B Event', $boundBody);
+
+                // A series whose master is outside the bound calendar must not disclose the master.
+                $masterId = $createEvent(
+                    $adminAUser,
+                    $orgA['org_id'],
+                    $publicA['cat_id'],
+                    'Hidden Series Master',
+                    '2030-07-01 10:00:00',
+                    '2030-07-01 11:00:00',
+                    array(
+                        'dat_description' => 'Hidden master description',
+                        'dat_location' => 'Hidden master location'
+                    )
+                );
+                $recurrenceId = $this->withCurrentUser(
+                    $adminAUser,
+                    $orgA['org_id'],
+                    true,
+                    function () use ($db, $masterId): int {
+                        $recurrence = (new EventRecurrenceRepository($db))->save(
+                            $masterId,
+                            new EventRecurrenceRule('daily')
+                        );
+                        $recurrenceId = (int)$recurrence->getValue('evr_id');
+                        $master = new Event($db, $masterId);
+                        $master->setValue('dat_evr_id', $recurrenceId);
+                        $master->setValue('dat_recurrence_status', 'master');
+                        $master->save();
+                        return $recurrenceId;
+                    }
+                );
+                $createEvent(
+                    $adminAUser,
+                    $orgA['org_id'],
+                    $memberA['cat_id'],
+                    'Visible Series Occurrence',
+                    '2030-07-02 10:00:00',
+                    '2030-07-02 11:00:00',
+                    array(
+                        'dat_evr_id' => $recurrenceId,
+                        'dat_recurrence_status' => 'modified',
+                        'dat_recurrence_original_begin' => '2030-07-02 10:00:00'
+                    )
+                );
+                $createEvent(
+                    $adminAUser,
+                    $orgA['org_id'],
+                    $memberA['cat_id'],
+                    'Visible Generated Occurrence',
+                    '2030-07-03 10:00:00',
+                    '2030-07-03 11:00:00',
+                    array(
+                        'dat_evr_id' => $recurrenceId,
+                        'dat_recurrence_status' => 'generated',
+                        'dat_recurrence_original_begin' => '2030-07-03 10:00:00'
+                    )
+                );
+
+                $scopedBody = $exportFeed($bound['token'], $publicA['cat_uuid']);
+                $this->assertStringContainsString('Visible Series Occurrence', $scopedBody);
+                $this->assertStringContainsString('Visible Generated Occurrence', $scopedBody);
+                $this->assertStringNotContainsString('Hidden Series Master', $scopedBody);
+                $this->assertStringNotContainsString('Hidden master description', $scopedBody);
+                $this->assertStringNotContainsString('Hidden master location', $scopedBody);
+                $this->assertStringNotContainsString('RRULE:', $scopedBody);
+                $this->assertStringNotContainsString('RECURRENCE-ID', $scopedBody);
             });
         } finally {
             foreach ($previousGlobals as $name => [$exists, $value]) {

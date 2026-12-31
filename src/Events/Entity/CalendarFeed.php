@@ -65,6 +65,8 @@ class CalendarFeed extends Entity
     }
 
     /**
+     * Return the credential column that must be redacted before hook callbacks receive feed data.
+     *
      * @return array Returns the columns whose value must not be handed to a hook callback.
      * @see Entity::getSensitiveHookColumns()
      */

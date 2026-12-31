@@ -6,7 +6,6 @@ use Admidio\Categories\Entity\Category;
 use Admidio\Infrastructure\Database;
 use Admidio\Infrastructure\Exception;
 use Admidio\Organizations\Entity\Organization;
-use Admidio\Roles\Entity\RolesRights;
 use Admidio\Users\Entity\User;
 
 /**
@@ -61,12 +60,18 @@ final class EventSubscribeAccess
             $visibleCategoryIds = array($categoryId);
         }
 
-        foreach ($visibleCategoryIds as $categoryId) {
-            if (count((new RolesRights($database, 'category_view', (int)$categoryId))->getRolesIds()) > 0) {
-                return false;
-            }
-        }
+        // Check all visible calendars at once so the decision needs one query regardless of
+        // the number of public calendars in the view.
+        $categoryIds = array_map('intval', array_values($visibleCategoryIds));
+        $sql = 'SELECT 1
+                  FROM ' . TBL_ROLES_RIGHTS . ' AS ror
+            INNER JOIN ' . TBL_ROLES_RIGHTS_DATA . ' AS rrd
+                    ON rrd.rrd_ror_id = ror.ror_id
+                 WHERE ror.ror_name_intern = ?
+                   AND rrd.rrd_object_id IN (' . Database::getQmForValues($categoryIds) . ')
+                 LIMIT 1';
+        $statement = $database->queryPrepared($sql, array_merge(array('category_view'), $categoryIds));
 
-        return true;
+        return $statement->fetchColumn() === false;
     }
 }

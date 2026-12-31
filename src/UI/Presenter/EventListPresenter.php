@@ -78,23 +78,6 @@ class EventListPresenter extends PagePresenter
             $calendar->readDataByUuid($getCatUuid);
         }
 
-        // The token-free webcal export represents what a guest can see. Only offer it when the
-        // whole selected view is public; otherwise authenticated users get token based feeds.
-        $isPublicCalendar = EventSubscribeAccess::isPublicSubscription(
-            $gDb,
-            $gCurrentOrganization,
-            $gCurrentUser,
-            $getCatUuid
-        );
-
-        $calendarFeedsUrlParams = $getCatUuid !== '' ? array('cat_uuid' => $getCatUuid) : array();
-        $calendarFeedsUrl = SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/profile/calendar_feeds.php', $calendarFeedsUrlParams);
-        $showCalendarFeeds = $getEventUuid === ''
-            && $gSettingsManager->getBool('events_ical_export_enabled')
-            && $gValidLogin
-            && (string)$gCurrentUser->getValue('usr_login_name') !== ''
-            && !$isPublicCalendar;
-
         $events = new EventRepository($gDb);
         $events->setMode($dateMode);
         $events->setCategoryId((int)$calendar->getValue('cat_id'));
@@ -170,6 +153,26 @@ class EventListPresenter extends PagePresenter
                 $(".admidio-event-approval").show();
                 });
             ', true);
+
+            $isPublicCalendar = false;
+            $showCalendarFeeds = false;
+            $calendarFeedsUrl = '';
+            if ($getEventUuid === '' && $gSettingsManager->getBool('events_ical_export_enabled')) {
+                // The token-free webcal export represents what a guest can see. Only offer it when
+                // the whole selected view is public; otherwise authenticated users get token based
+                // feeds. Run this decision only for views that can render the subscription action.
+                $isPublicCalendar = EventSubscribeAccess::isPublicSubscription(
+                    $gDb,
+                    $gCurrentOrganization,
+                    $gCurrentUser,
+                    $getCatUuid
+                );
+                $calendarFeedsUrlParams = $getCatUuid !== '' ? array('cat_uuid' => $getCatUuid) : array();
+                $calendarFeedsUrl = SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/profile/calendar_feeds.php', $calendarFeedsUrlParams);
+                $showCalendarFeeds = $gValidLogin
+                    && (string)$gCurrentUser->getValue('usr_login_name') !== ''
+                    && !$isPublicCalendar;
+            }
 
             if ($showCalendarFeeds) {
                 $page->addJavascript('

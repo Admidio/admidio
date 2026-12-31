@@ -272,6 +272,41 @@ class EventSubscribeAccessTest extends DatabaseTestCase
     }
 
     /**
+     * Verify the aggregate rights check uses one query for all visible calendars.
+     *
+     * @testdox Public aggregate view checks all category rights with a constant number of queries
+     */
+    public function testPublicAggregateViewUsesConstantQueryCount(): void
+    {
+        $fixture = new AdmidioTestFixture($this->getDatabase());
+        [$org, $organization] = $this->createOrganization($fixture, 1);
+        $fixture->createAndSaveCategory('Public Calendar One', 'EVT', $org['org_id']);
+        $fixture->createAndSaveCategory('Public Calendar Two', 'EVT', $org['org_id']);
+        $fixture->createAndSaveCategory('Public Calendar Three', 'EVT', $org['org_id']);
+        $fixture->createAndSaveCategory('Public Calendar Four', 'EVT', $org['org_id']);
+        $visitor = $this->createVisitor($fixture, $org['org_id'], false);
+        $database = $this->getDatabase();
+        $logger = $GLOBALS['gLogger'];
+
+        $this->withCurrentUser($visitor, $org['org_id'], false, function () use (
+            $database,
+            $organization,
+            $logger
+        ): void {
+            $logger->resetQueryCount();
+            $result = EventSubscribeAccess::isPublicSubscription(
+                $database,
+                $organization,
+                $GLOBALS['gCurrentUser'],
+                ''
+            );
+
+            $this->assertTrue($result);
+            $this->assertSame(2, $logger->getQueryCount());
+        });
+    }
+
+    /**
      * Verify an empty aggregate view does not offer the public subscription.
      *
      * @testdox An empty aggregate view does not offer a public subscription

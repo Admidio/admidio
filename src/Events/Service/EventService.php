@@ -377,12 +377,12 @@ class EventService
      * @param string $dateFrom First date of the exported range, or empty for the default range
      * @param string $dateTo Last date of the exported range, or empty for the default range
      * @param bool $inline Whether the response should be displayed inline instead of as an attachment
-     * @param bool $varyByAuthorization Add a Vary header for responses that depend on Basic authentication
+     * @param bool $varyByAuthorization Add a Vary header for token feeds and use a generic download filename
      * @throws Exception
      */
     public function exportICal(string $eventUUID = '', string $categoryUUID = '', string $dateFrom = '', string $dateTo = '', bool $inline = false, bool $varyByAuthorization = false): void
     {
-        global $gCurrentOrganization, $gSettingsManager, $gTimezone;
+        global $gCurrentOrganization, $gSettingsManager, $gTimezone, $gCurrentUser;
 
         if (!$gSettingsManager->getBool('events_ical_export_enabled')) {
             throw new Exception('SYS_ICAL_DISABLED');
@@ -394,21 +394,37 @@ class EventService
         }
 
         $events = new EventRepository($this->database);
-        if ($eventUUID !== '') {
-            $event = new Event($this->database);
-            $event->readDataByUuid($eventUUID);
+        $visibleCategoryIds = array_merge(array(0), $gCurrentUser->getAllVisibleCategories('EVT'));
+        $organizationFilename = FileSystemUtils::getSanitizedDownloadName($gCurrentOrganization->getValue('org_longname'));
 
-            $filename = FileSystemUtils::getSanitizedDownloadName($event->getValue('dat_headline', 'database'));
+        if ($eventUUID !== '') {
+            $filename = $organizationFilename;
+            if (!$varyByAuthorization) {
+                $event = new Event($this->database);
+                if ($event->readDataByUuid($eventUUID)
+                    && in_array((int)$event->getValue('cat_id'), $visibleCategoryIds, true)
+                ) {
+                    $eventFilename = FileSystemUtils::getSanitizedDownloadName($event->getValue('dat_headline', 'database'));
+                    if ($eventFilename !== '') {
+                        $filename = $eventFilename;
+                    }
+                }
+            }
             $events->setEventUuid($eventUUID);
         } else {
-            $filename = FileSystemUtils::getSanitizedDownloadName($gCurrentOrganization->getValue('org_longname'));
+            $filename = $organizationFilename;
             $events->setDateRange($dateFrom, $dateTo);
 
             if ($categoryUUID !== '') {
-                $calendar = new Category($this->database);
                 $events->setCategoryUuid($categoryUUID);
-                $calendar->readDataByUuid($categoryUUID);
-                $filename .= '-' . FileSystemUtils::getSanitizedDownloadName($calendar->getValue('cat_name'));
+                if (!$varyByAuthorization) {
+                    $calendar = new Category($this->database);
+                    if ($calendar->readDataByUuid($categoryUUID)
+                        && in_array((int)$calendar->getValue('cat_id'), $visibleCategoryIds, true)
+                    ) {
+                        $filename .= '-' . FileSystemUtils::getSanitizedDownloadName($calendar->getValue('cat_name'));
+                    }
+                }
             }
         }
 
@@ -428,7 +444,7 @@ class EventService
         }
 
         $eventRecords = $events->getDataSet()['recordset'];
-        echo (new EventICalExportService($this->database, $gTimezone))->createCalendar($eventRecords);
+        echo (new EventICalExportService($this->database, $gTimezone))->createCalendar($eventRecords, $visibleCategoryIds, $categoryUUID);
     }
 
     /**

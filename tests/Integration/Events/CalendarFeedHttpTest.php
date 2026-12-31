@@ -23,6 +23,24 @@ class CalendarFeedHttpTest extends TestCase
      */
     public static function setUpBeforeClass(): void
     {
+        $root = dirname(__DIR__, 3);
+        self::$directory = sys_get_temp_dir() . '/admidio-calendar-feed-http-' . bin2hex(random_bytes(8));
+        mkdir(self::$directory . '/modules', 0700, true);
+        mkdir(self::$directory . '/system', 0700, true);
+        // Copy the production router unchanged and provide a controlled common.php beside it.
+        copy($root . '/modules/events.php', self::$directory . '/modules/events.php');
+        copy($root . '/tests/fixtures/calendar-feed/common.php', self::$directory . '/system/common.php');
+        [self::$server, self::$baseUrl] = self::startServer(self::$directory);
+    }
+
+    /**
+     * Start a temporary PHP built-in server for a copy of the events router.
+     *
+     * @param string $directory Temporary document root containing the router and bootstrap.
+     * @return array{0: Process, 1: string} Started server process and router base URL.
+     */
+    private static function startServer(string $directory): array
+    {
         $socket = stream_socket_server('tcp://127.0.0.1:0', $errorCode, $errorMessage);
         if ($socket === false) {
             throw new \RuntimeException('Cannot bind HTTP test server: ' . $errorMessage);
@@ -31,26 +49,68 @@ class CalendarFeedHttpTest extends TestCase
         fclose($socket);
 
         $root = dirname(__DIR__, 3);
-        self::$directory = sys_get_temp_dir() . '/admidio-calendar-feed-http-' . bin2hex(random_bytes(8));
-        mkdir(self::$directory . '/modules', 0700, true);
-        mkdir(self::$directory . '/system', 0700, true);
-        // Copy the production router unchanged and provide a controlled common.php beside it.
-        copy($root . '/modules/events.php', self::$directory . '/modules/events.php');
-        copy($root . '/tests/fixtures/calendar-feed/common.php', self::$directory . '/system/common.php');
-        self::$baseUrl = 'http://' . $address . '/modules/events.php?';
         $environment = array_merge($_ENV, getenv() ?: array(), array(
             'ADMIDIO_CALENDAR_FEED_HTTP_TEST_ROOT' => $root
         ));
-        self::$server = new Process(
-            [PHP_BINARY, '-S', $address, '-t', self::$directory],
+        $server = new Process(
+            [PHP_BINARY, '-S', $address, '-t', $directory],
             $root,
             $environment
         );
-        self::$server->setTimeout(10);
-        self::$server->start();
-        if (!self::$server->waitUntil(static fn ($type, $output) => str_contains($output, 'Development Server'))) {
-            throw new \RuntimeException('HTTP test server did not start: ' . self::$server->getErrorOutput());
+        $server->setTimeout(10);
+        $server->start();
+        if (!$server->waitUntil(static fn ($type, $output) => str_contains($output, 'Development Server'))) {
+            throw new \RuntimeException('HTTP test server did not start: ' . $server->getErrorOutput());
         }
+
+        return array($server, 'http://' . $address . '/modules/events.php?');
+    }
+
+    /**
+     * Copy a directory tree into a temporary test document root.
+     *
+     * @param string $source Source directory to copy.
+     * @param string $target Destination directory that should be created.
+     * @return void
+     */
+    private static function copyDirectory(string $source, string $target): void
+    {
+        mkdir($target, 0700, true);
+        foreach (new \DirectoryIterator($source) as $entry) {
+            if ($entry->isDot()) {
+                continue;
+            }
+            if ($entry->isDir()) {
+                self::copyDirectory($entry->getPathname(), $target . '/' . $entry->getFilename());
+            } else {
+                copy($entry->getPathname(), $target . '/' . $entry->getFilename());
+            }
+        }
+    }
+
+    /**
+     * Remove a temporary directory tree created for an HTTP test.
+     *
+     * @param string $directory Directory that should be removed.
+     * @return void
+     */
+    private static function removeDirectory(string $directory): void
+    {
+        if (!is_dir($directory)) {
+            return;
+        }
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::CHILD_FIRST
+        );
+        foreach ($iterator as $entry) {
+            if (!$entry->isLink() && $entry->isDir()) {
+                @rmdir($entry->getPathname());
+            } else {
+                @unlink($entry->getPathname());
+            }
+        }
+        @rmdir($directory);
     }
 
     /**
@@ -62,19 +122,8 @@ class CalendarFeedHttpTest extends TestCase
         if (isset(self::$server)) {
             self::$server->stop();
         }
-        if (isset(self::$directory) && is_dir(self::$directory)) {
-            $iterator = new \RecursiveIteratorIterator(
-                new \RecursiveDirectoryIterator(self::$directory, \FilesystemIterator::SKIP_DOTS),
-                \RecursiveIteratorIterator::CHILD_FIRST
-            );
-            foreach ($iterator as $entry) {
-                if ($entry->isDir()) {
-                    @rmdir($entry->getPathname());
-                } else {
-                    @unlink($entry->getPathname());
-                }
-            }
-            @rmdir(self::$directory);
+        if (isset(self::$directory)) {
+            self::removeDirectory(self::$directory);
         }
     }
 
@@ -105,6 +154,23 @@ class CalendarFeedHttpTest extends TestCase
      */
     private function request(array $query, array $headers = array()): array
     {
+        return $this->requestUrl(
+            self::$baseUrl,
+            array_merge(array('mode' => 'feed'), $query),
+            $headers
+        );
+    }
+
+    /**
+     * Send one HTTP request to a router URL.
+     * @param string $baseUrl Router URL including the query separator.
+     * @param array<string,string> $query Query parameters for the request.
+     * @param array<int,string> $headers Additional HTTP request headers.
+     * @param Process|null $server Server process whose error output should be included.
+     * @return array{status: int, headers: array<string,string>, body: string, serverError: string}
+     */
+    private function requestUrl(string $baseUrl, array $query, array $headers = array(), ?Process $server = null): array
+    {
         $context = stream_context_create(array(
             'http' => array(
                 'timeout' => 5,
@@ -112,7 +178,7 @@ class CalendarFeedHttpTest extends TestCase
                 'header' => implode("\r\n", $headers)
             )
         ));
-        $body = file_get_contents(self::$baseUrl . http_build_query(array_merge(array('mode' => 'feed'), $query)), false, $context);
+        $body = file_get_contents($baseUrl . http_build_query($query), false, $context);
         $this->assertIsString($body);
         $headerLines = function_exists('http_get_last_response_headers')
             ? http_get_last_response_headers()
@@ -126,7 +192,7 @@ class CalendarFeedHttpTest extends TestCase
             'status' => (int)$matches[1],
             'headers' => self::headerMap($headerLines),
             'body' => $body,
-            'serverError' => trim(self::$server->getIncrementalErrorOutput())
+            'serverError' => trim(($server ?? self::$server)->getIncrementalErrorOutput())
         );
     }
 
@@ -157,6 +223,18 @@ class CalendarFeedHttpTest extends TestCase
                 'HTTP feed sentinel',
                 array(
                     'content-type' => 'text/calendar; charset=utf-8',
+                    'cache-control' => 'private',
+                    'vary' => 'Authorization'
+                )
+            ),
+            'requested category UUID uses generic download filename' => array(
+                array('_test_https' => 'on', 'cat_uuid' => '44444444-4444-4444-8444-444444444444'),
+                array($credentials),
+                200,
+                'HTTP feed sentinel',
+                array(
+                    'content-type' => 'text/calendar; charset=utf-8',
+                    'content-disposition' => 'inline; filename="HTTP Calendar Feed Org.ics"; filename*=UTF-8\'\'HTTP%20Calendar%20Feed%20Org.ics',
                     'cache-control' => 'private',
                     'vary' => 'Authorization'
                 )
@@ -251,6 +329,102 @@ class CalendarFeedHttpTest extends TestCase
         }
         if ($expectedStatus === 500) {
             $this->assertStringNotContainsString('HTTP feed sentinel', $response['body'], $diagnostic);
+        }
+    }
+
+    /**
+     * Verify normal export and subscribe filenames do not expose hidden calendar or event names.
+     *
+     * @testdox Public export filenames only use names from the visible export scope
+     */
+    public function testNormalExportFilenameDoesNotLeakHiddenNames(): void
+    {
+        $cases = array(
+            'hidden calendar export' => array(
+                'export',
+                array('cat_uuid' => '44444444-4444-4444-8444-444444444444'),
+                'attachment'
+            ),
+            'hidden calendar subscribe' => array(
+                'subscribe',
+                array('cat_uuid' => '44444444-4444-4444-8444-444444444444'),
+                'inline'
+            ),
+            'hidden event export' => array(
+                'export',
+                array('dat_uuid' => '55555555-5555-4555-8555-555555555555'),
+                'attachment'
+            )
+        );
+
+        foreach ($cases as $label => [$mode, $parameters, $disposition]) {
+            $response = $this->requestUrl(
+                self::$baseUrl,
+                array_merge(array('mode' => $mode), $parameters)
+            );
+
+            $this->assertSame(200, $response['status'], $label . ': ' . $response['body']);
+            $this->assertSame(
+                $disposition . '; filename="HTTP Calendar Feed Org.ics"; filename*=UTF-8\'\'HTTP%20Calendar%20Feed%20Org.ics',
+                $response['headers']['content-disposition'] ?? '',
+                $label
+            );
+            $this->assertStringNotContainsString('Restricted Secret Calendar', $response['headers']['content-disposition'] ?? '', $label);
+            $this->assertStringNotContainsString('Restricted Secret Headline', $response['headers']['content-disposition'] ?? '', $label);
+            $this->assertStringContainsString('HTTP feed sentinel', $response['body'], $label);
+        }
+    }
+
+    /**
+     * Verify a database connection failure during the production bootstrap follows the feed error contract.
+     *
+     * @testdox Production bootstrap database failures return a generic feed error without caching
+     */
+    public function testProductionBootstrapDatabaseFailureUsesFeedErrorResponse(): void
+    {
+        $root = dirname(__DIR__, 3);
+        $directory = sys_get_temp_dir() . '/admidio-calendar-feed-bootstrap-' . bin2hex(random_bytes(8));
+        $server = null;
+        try {
+            mkdir($directory . '/modules', 0700, true);
+            mkdir($directory . '/system', 0700, true);
+            mkdir($directory . '/adm_my_files/logs', 0700, true);
+            copy($root . '/modules/events.php', $directory . '/modules/events.php');
+            copy($root . '/system/common.php', $directory . '/system/common.php');
+            self::copyDirectory($root . '/system/bootstrap', $directory . '/system/bootstrap');
+            symlink($root . '/vendor', $directory . '/vendor');
+
+            $engine = $_ENV['TEST_DATABASE_ENGINE'] ?? $_SERVER['TEST_DATABASE_ENGINE'] ?? getenv('TEST_DATABASE_ENGINE');
+            $dbType = $engine === 'postgres' ? 'pgsql' : 'mysql';
+            file_put_contents($directory . '/adm_my_files/config.php', "<?php\n"
+                . '$gDbType = ' . var_export($dbType, true) . ";\n"
+                . '$g_tbl_praefix = "adm";' . "\n"
+                . '$g_adm_srv = "127.0.0.1";' . "\n"
+                . '$g_adm_port = 1;' . "\n"
+                . '$g_adm_db = "admidio_test";' . "\n"
+                . '$g_adm_usr = "admidio";' . "\n"
+                . '$g_adm_pw = "admidio_test";' . "\n"
+                . '$g_root_path = "https://admidio.test";' . "\n"
+                . '$gTimezone = "UTC";' . "\n");
+
+            [$server, $baseUrl] = self::startServer($directory);
+
+            $feedResponse = $this->requestUrl($baseUrl, array('mode' => 'feed'), array(), $server);
+            $this->assertSame(500, $feedResponse['status'], $feedResponse['body']);
+            $this->assertSame('text/plain; charset=utf-8', $feedResponse['headers']['content-type'] ?? '');
+            $this->assertSame('no-store', $feedResponse['headers']['cache-control'] ?? '');
+            $this->assertSame('The calendar feed could not be generated.', $feedResponse['body']);
+            $this->assertStringNotContainsString('SQLSTATE', $feedResponse['body']);
+
+            $normalResponse = $this->requestUrl($baseUrl, array('mode' => 'cards'), array(), $server);
+            $this->assertSame(200, $normalResponse['status']);
+            $this->assertNotSame('The calendar feed could not be generated.', $normalResponse['body']);
+            $this->assertNotSame('no-store', $normalResponse['headers']['cache-control'] ?? '');
+        } finally {
+            if ($server instanceof Process) {
+                $server->stop();
+            }
+            self::removeDirectory($directory);
         }
     }
 }

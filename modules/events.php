@@ -53,6 +53,36 @@ use Admidio\Infrastructure\Exception;
 use Admidio\UI\Presenter\EventFormPresenter;
 use Admidio\UI\Presenter\EventListPresenter;
 
+// Identify token feeds before the bootstrap so initialization failures can use the feed error
+// response instead of printing a database or bootstrap error.
+$isCalendarFeedRequest = isset($_GET['mode']) && is_string($_GET['mode']) && $_GET['mode'] === 'feed';
+if ($isCalendarFeedRequest) {
+    $GLOBALS['gCalendarFeedRequest'] = true;
+    /**
+     * Send the generic feed error response for failures before or during request handling.
+     *
+     * @param Throwable|null $exception Failure that interrupted initialization or feed processing.
+     * @return void
+     */
+    $GLOBALS['gCalendarFeedErrorHandler'] = static function (?Throwable $exception = null): void {
+        if (isset($GLOBALS['gLogger'])) {
+            $GLOBALS['gLogger']->error('Calendar feed request failed', array(
+                'exception' => $exception !== null ? get_class($exception) : 'BootstrapError',
+                'message' => $exception !== null ? $exception->getMessage() : 'Calendar feed initialization failed'
+            ));
+        }
+
+        if (!headers_sent()) {
+            http_response_code(500);
+            header('Content-Type: text/plain; charset=utf-8');
+            header('Cache-Control: no-store');
+        }
+        echo isset($GLOBALS['gL10n'])
+            ? $GLOBALS['gL10n']->get('SYS_CALENDAR_FEED_ERROR')
+            : 'The calendar feed could not be generated.';
+    };
+}
+
 try {
     require_once(__DIR__ . '/../system/common.php');
 
@@ -239,22 +269,11 @@ try {
             break;
     }
 } catch (Throwable $e) {
-    if (($getMode ?? '') === 'feed') {
-        if (isset($gLogger)) {
-            $gLogger->error('Calendar feed request failed', array(
-                'exception' => get_class($e),
-                'message' => $e->getMessage()
-            ));
-        }
-
-        if (!headers_sent()) {
-            http_response_code(500);
-            header('Content-Type: text/plain; charset=utf-8');
-            header('Cache-Control: no-store');
-        }
-        echo isset($gL10n)
-            ? $gL10n->get('SYS_CALENDAR_FEED_ERROR')
-            : 'The calendar feed could not be generated.';
+    if ($isCalendarFeedRequest
+        && isset($GLOBALS['gCalendarFeedErrorHandler'])
+        && is_callable($GLOBALS['gCalendarFeedErrorHandler'])
+    ) {
+        $GLOBALS['gCalendarFeedErrorHandler']($e);
     } elseif (in_array($getMode, array('participation_form', 'recurrence_scope_form'), true)) {
         $gMessage->showInModalWindow();
         handleException($e);

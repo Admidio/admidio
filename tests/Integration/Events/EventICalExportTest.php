@@ -67,8 +67,9 @@ class EventICalExportTest extends AdministratorTestCase
         $events->setDateRange('2000-01-01', DATE_MAX);
 
         $service = new EventICalExportService($this->getDatabase(), $timezone);
+        $visibleCategoryIds = array_merge(array(0), $GLOBALS['gCurrentUser']->getAllVisibleCategories('EVT'));
 
-        return (string) $service->createCalendar($events->getDataSet()['recordset']);
+        return (string) $service->createCalendar($events->getDataSet()['recordset'], $visibleCategoryIds);
     }
 
     /**
@@ -83,8 +84,9 @@ class EventICalExportTest extends AdministratorTestCase
         $events->setEventUuid($eventUuid);
 
         $service = new EventICalExportService($this->getDatabase(), $timezone);
+        $visibleCategoryIds = array_merge(array(0), $GLOBALS['gCurrentUser']->getAllVisibleCategories('EVT'));
 
-        return (string) $service->createCalendar($events->getDataSet()['recordset']);
+        return (string) $service->createCalendar($events->getDataSet()['recordset'], $visibleCategoryIds);
     }
 
     /**

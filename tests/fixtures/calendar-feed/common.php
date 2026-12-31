@@ -45,6 +45,48 @@ namespace Admidio\Infrastructure {
     }
 }
 
+namespace Admidio\Categories\Entity {
+    /**
+     * Category stub that exposes a restricted calendar name if the token feed queries it.
+     */
+    class Category
+    {
+        /**
+         * Create a category stub.
+         *
+         * @param mixed $database Database placeholder passed by the bootstrap.
+         */
+        public function __construct($database)
+        {
+        }
+
+        /**
+         * Pretend that the requested category UUID exists.
+         *
+         * @param string $uuid Category UUID from the request.
+         * @return bool Always true for the stub.
+         */
+        public function readDataByUuid(string $uuid): bool
+        {
+            return true;
+        }
+
+        /**
+         * Return restricted category values to expose filename disclosure regressions.
+         *
+         * @param string $column Name of the category column to read.
+         * @return mixed Negative category ID for cat_id, restricted name for cat_name, otherwise an empty string.
+         */
+        public function getValue(string $column): mixed
+        {
+            return array(
+                'cat_id' => 999,
+                'cat_name' => 'Restricted Secret Calendar'
+            )[$column] ?? '';
+        }
+    }
+}
+
 namespace Admidio\ProfileFields\ValueObjects {
     /**
      * Minimal profile field container required by the feed bootstrap.
@@ -140,6 +182,50 @@ namespace Admidio\Organizations\Entity {
     }
 }
 
+namespace Admidio\Events\Entity {
+    /**
+     * Event stub that exposes a hidden event headline if the export queries it.
+     */
+    class Event
+    {
+        /**
+         * Create an event stub.
+         *
+         * @param mixed $database Database placeholder passed by the bootstrap.
+         * @param int $eventId Optional event ID supplied by the caller.
+         */
+        public function __construct($database, int $eventId = 0)
+        {
+        }
+
+        /**
+         * Pretend that the requested event UUID exists.
+         *
+         * @param string $uuid Event UUID from the request.
+         * @return bool Always true for the stub.
+         */
+        public function readDataByUuid(string $uuid): bool
+        {
+            return true;
+        }
+
+        /**
+         * Return restricted event values to expose filename disclosure regressions.
+         *
+         * @param string $column Name of the event column to read.
+         * @param string $format Optional output format requested by the caller.
+         * @return mixed Hidden category ID for cat_id, restricted headline for dat_headline, otherwise an empty string.
+         */
+        public function getValue(string $column, string $format = ''): mixed
+        {
+            return array(
+                'cat_id' => 999,
+                'dat_headline' => 'Restricted Secret Headline'
+            )[$column] ?? '';
+        }
+    }
+}
+
 namespace Admidio\Events\Service {
     /**
      * Fixed calendar feed authentication stub for the HTTP route fixture.
@@ -199,6 +285,17 @@ namespace Admidio\Events\Service {
                         'usr_login_name' => 'feeduser'
                     )[$column] ?? '';
                 }
+
+                /**
+                 * Return the event categories visible to the fixture user.
+                 *
+                 * @param string $categoryType Category type requested by the event export.
+                 * @return array<int,int> Visible category IDs.
+                 */
+                public function getAllVisibleCategories(string $categoryType): array
+                {
+                    return array(1);
+                }
             };
 
             return array('feed' => $feed, 'user' => $user);
@@ -233,9 +330,11 @@ namespace Admidio\Events\Service {
          * Create a fixed calendar sentinel for the feed response.
          *
          * @param array<int,mixed> $eventRecords Event records exported by the route.
+         * @param array<int,int> $visibleCategoryIds Visible event category IDs for recurrence scope.
+         * @param string $categoryUuid Optional calendar UUID restricting the export scope.
          * @return object Calendar object whose string representation is a fixed iCal payload.
          */
-        public function createCalendar(array $eventRecords): object
+        public function createCalendar(array $eventRecords, array $visibleCategoryIds = array(), string $categoryUuid = ''): object
         {
             // Minimal calendar stub that renders the sentinel iCal body.
             return new class {
@@ -294,6 +393,15 @@ namespace Admidio\Events\Repository {
         }
 
         /**
+         * Ignore the single event filter in the HTTP fixture.
+         *
+         * @param string $eventUuid Optional event UUID from the request.
+         */
+        public function setEventUuid(string $eventUuid): void
+        {
+        }
+
+        /**
          * Return an empty event result set for the fixture feed.
          *
          * @param int $startElement First result offset requested by the caller.
@@ -303,6 +411,38 @@ namespace Admidio\Events\Repository {
         public function getDataSet(int $startElement = 0, int $limit = 0): array
         {
             return array('recordset' => array());
+        }
+    }
+}
+
+namespace Admidio\UI\Presenter {
+    /**
+     * Minimal event list presenter stub for non-feed route fixture requests.
+     */
+    class EventListPresenter
+    {
+        /**
+         * Create the presenter stub.
+         *
+         * @param string $eventUuid Optional event UUID from the request.
+         */
+        public function __construct(string $eventUuid = '')
+        {
+        }
+    }
+
+    /**
+     * Minimal event form presenter stub for non-feed route fixture requests.
+     */
+    class EventFormPresenter
+    {
+        /**
+         * Create the presenter stub.
+         *
+         * @param string $eventUuid Optional event UUID from the request.
+         */
+        public function __construct(string $eventUuid = '')
+        {
         }
     }
 }
@@ -337,7 +477,34 @@ namespace {
         $gCurrentOrgId = 1;
         $gCurrentUserId = 0;
         $gCurrentUserUUID = '';
-        $gCurrentUser = null;
+        $gCurrentUser = new class {
+            /**
+             * Return fixed values for the fixture visitor.
+             *
+             * @param string $column Name of the user column to read.
+             * @param string $format Optional output format requested by the caller.
+             * @return mixed Fixed visitor value.
+             */
+            public function getValue(string $column, string $format = ''): mixed
+            {
+                return array(
+                    'usr_id' => 0,
+                    'usr_uuid' => '',
+                    'usr_login_name' => ''
+                )[$column] ?? '';
+            }
+
+            /**
+             * Return the event categories visible to the fixture visitor.
+             *
+             * @param string $categoryType Category type requested by the application.
+             * @return array<int,int> Visible category IDs.
+             */
+            public function getAllVisibleCategories(string $categoryType): array
+            {
+                return array(1);
+            }
+        };
         $gValidLogin = false;
         $gSettingsManager = $gCurrentOrganization->getSettingsManager();
         // Minimal HTML purifier stub that only performs output escaping.
