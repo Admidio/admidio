@@ -372,11 +372,17 @@ class EventService
 
     /**
      * Export matching events as iCal and send the file to the browser.
+     * @param string $eventUUID UUID of a single event that should be exported
+     * @param string $categoryUUID UUID of the calendar whose events should be exported
+     * @param string $dateFrom First date of the exported range, or empty for the default range
+     * @param string $dateTo Last date of the exported range, or empty for the default range
+     * @param bool $inline Whether the response should be displayed inline instead of as an attachment
+     * @param bool $varyByAuthorization Add a Vary header for token feeds and use a generic download filename
      * @throws Exception
      */
-    public function exportICal(string $eventUUID = '', string $categoryUUID = '', string $dateFrom = '', string $dateTo = '', bool $inline = false): void
+    public function exportICal(string $eventUUID = '', string $categoryUUID = '', string $dateFrom = '', string $dateTo = '', bool $inline = false, bool $varyByAuthorization = false): void
     {
-        global $gCurrentOrganization, $gSettingsManager, $gTimezone;
+        global $gCurrentOrganization, $gSettingsManager, $gTimezone, $gCurrentUser;
 
         if (!$gSettingsManager->getBool('events_ical_export_enabled')) {
             throw new Exception('SYS_ICAL_DISABLED');
@@ -388,35 +394,57 @@ class EventService
         }
 
         $events = new EventRepository($this->database);
-        if ($eventUUID !== '') {
-            $event = new Event($this->database);
-            $event->readDataByUuid($eventUUID);
+        $visibleCategoryIds = array_merge(array(0), $gCurrentUser->getAllVisibleCategories('EVT'));
+        $organizationFilename = FileSystemUtils::getSanitizedDownloadName($gCurrentOrganization->getValue('org_longname'));
 
-            $filename = FileSystemUtils::getSanitizedDownloadName($event->getValue('dat_headline', 'database'));
+        if ($eventUUID !== '') {
+            $filename = $organizationFilename;
+            if (!$varyByAuthorization) {
+                $event = new Event($this->database);
+                if ($event->readDataByUuid($eventUUID)
+                    && in_array((int)$event->getValue('cat_id'), $visibleCategoryIds, true)
+                ) {
+                    $eventFilename = FileSystemUtils::getSanitizedDownloadName($event->getValue('dat_headline', 'database'));
+                    if ($eventFilename !== '') {
+                        $filename = $eventFilename;
+                    }
+                }
+            }
             $events->setEventUuid($eventUUID);
         } else {
-            $filename = FileSystemUtils::getSanitizedDownloadName($gCurrentOrganization->getValue('org_longname'));
+            $filename = $organizationFilename;
             $events->setDateRange($dateFrom, $dateTo);
 
             if ($categoryUUID !== '') {
-                $calendar = new Category($this->database);
                 $events->setCategoryUuid($categoryUUID);
-                $calendar->readDataByUuid($categoryUUID);
-                $filename .= '-' . FileSystemUtils::getSanitizedDownloadName($calendar->getValue('cat_name'));
+                if (!$varyByAuthorization) {
+                    $calendar = new Category($this->database);
+                    if ($calendar->readDataByUuid($categoryUUID)
+                        && in_array((int)$calendar->getValue('cat_id'), $visibleCategoryIds, true)
+                    ) {
+                        $filename .= '-' . FileSystemUtils::getSanitizedDownloadName($calendar->getValue('cat_name'));
+                    }
+                }
             }
         }
 
         $contentDisposition = $inline ? 'inline' : 'attachment';
 
-        header('Content-Type: text/calendar; charset=utf-8');
-        header('Content-Disposition: ' . FileSystemUtils::getContentDisposition($contentDisposition, $filename . '.ics'));
+        if (!headers_sent()) {
+            header('Content-Type: text/calendar; charset=utf-8');
+            header('Content-Disposition: ' . FileSystemUtils::getContentDisposition($contentDisposition, $filename . '.ics'));
 
-        // necessary for IE, because without it the download with SSL has problems
-        header('Cache-Control: private');
-        header('Pragma: public');
+            // necessary for IE, because without it the download with SSL has problems
+            header('Cache-Control: private');
+            if ($varyByAuthorization) {
+                header('Vary: Authorization');
+            } else {
+                header('Pragma: public');
+            }
+        }
 
         $eventRecords = $events->getDataSet()['recordset'];
-        echo (new EventICalExportService($this->database, $gTimezone))->createCalendar($eventRecords);
+        echo (new EventICalExportService($this->database, $gTimezone))->createCalendar($eventRecords, $visibleCategoryIds, $categoryUUID);
     }
 
     /**
