@@ -375,8 +375,9 @@ class SSOKeyPresenter extends PagePresenter
         $keyService = new KeyService($gDb);
         foreach ($keyService->getKeysData() as $keyData) {
             $templateKey = array();
+            $keyName = SecurityUtils::encodeHTML($keyData['key_name']);
             $urlEdit = SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/sso/keys.php', array('mode' => 'edit', 'uuid' => $keyData['key_uuid']));
-            $templateKey[] = '<a href="' . $urlEdit . '">' . $keyData['key_name'] . '</a>';
+            $templateKey[] = '<a href="' . $urlEdit . '">' . $keyName . '</a>';
             $templateKey[] = $keyData['key_algorithm'];
             $templateKey[] = $keyData['key_expires_at'];
             $templateKey[] = $keyData['key_is_active'] ? $gL10n->get('SYS_YES') : $gL10n->get('SYS_NO');
@@ -387,7 +388,7 @@ class SSOKeyPresenter extends PagePresenter
                 array('mode' => 'edit',        'icon' => 'bi-pencil-square',  'title' => $gL10n->get('SYS_SSO_KEY_EDIT')),
                 array('mode' => 'certificate', 'icon' => 'bi-shield-lock',    'title' => $gL10n->get('SYS_SSO_KEY_CERTIFICATE')),
                 array('mode' => 'export_password',      'icon' => 'bi-box-arrow-down', 'title' => $gL10n->get('SYS_SSO_KEY_EXPORT'), 'popup' => true),
-                array('mode' => 'delete',      'icon' => 'bi-trash',          'title' => $gL10n->get('SYS_SSO_KEY_DELETE'), 'message' => $gL10n->get('SYS_WANT_DELETE_ENTRY', array($keyData['key_name'])), 'buttons' => 'yes-no')
+                array('mode' => 'delete',      'icon' => 'bi-trash',          'title' => $gL10n->get('SYS_SSO_KEY_DELETE'), 'message' => $gL10n->get('SYS_WANT_DELETE_ENTRY', array($keyName)), 'buttons' => 'yes-no')
             );
 
             $actions = array_map(function($action) use ($keyData) {
@@ -403,9 +404,7 @@ class SSOKeyPresenter extends PagePresenter
                     if (!empty($action['buttons'])) {
                         $attributes .= " data-buttons=\"" . $action['buttons'] . "\"";
                     }
-                    if (!empty($action['message'])) {
-                        $attributes .= " data-message=\"" . $action['message'] . "\"";
-                    }
+                    $attributes .= ' data-message="' . SecurityUtils::encodeHTML($action['message']) . '"';
                     $attributes .= " data-href=\"callUrlHideElement('adm_sso_key_" . $keyData['key_uuid'] . "', '$url', '" . $gCurrentSession->getCsrfToken() . '\')"';
                 }
                 if (!empty($action['popup'])) {
