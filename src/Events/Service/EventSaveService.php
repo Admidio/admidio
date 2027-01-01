@@ -64,12 +64,20 @@ class EventSaveService
     /**
      * Create or edit an event from already validated event values.
      * This method must not depend on a session, HTTP request or FormPresenter object so CLI tasks can reuse it.
-     * @param array<string,mixed> $formValues
+     * Participation roles are validated against the current or global organization and must not be
+     * system roles or event roles.
+     *
+     * @param string $eventUUID UUID of the event to edit; empty creates a new event.
+     * @param array<string,mixed> $formValues Validated event form values.
+     * @param string $userUUID UUID of the user to assign as participant; empty uses the logged-in user.
+     * @param bool $copy Copy the referenced event instead of editing it.
+     * @param string $recurrenceScope Scope for recurring event edits, e.g. "this" or "series".
+     * @return Event Saved event entity.
      * @throws Exception
      */
     public function saveData(string $eventUUID, array $formValues, string $userUUID = '', bool $copy = false, string $recurrenceScope = 'this'): Event
     {
-        global $gCurrentUser, $gDb, $gL10n, $gProfileFields, $gSettingsManager, $gTimezone, $gValidLogin;
+        global $gCurrentOrgId, $gCurrentUser, $gDb, $gL10n, $gProfileFields, $gSettingsManager, $gTimezone, $gValidLogin;
 
         $originalEventUuid = '';
 
@@ -210,6 +218,29 @@ class EventSaveService
         }
 
         if (isset($formValues['adm_event_participation_right'])) {
+            $participationRoleIds = array_values(array_unique(array_filter(
+                array_map('intval', $formValues['adm_event_participation_right']),
+                static fn(int $roleId): bool => $roleId > 0
+            )));
+
+            if (count($participationRoleIds) > 0) {
+                $allowedRoleCount = (int)$gDb->queryPrepared(
+                    'SELECT COUNT(*)
+                       FROM ' . TBL_ROLES . ' role
+                 INNER JOIN ' . TBL_CATEGORIES . ' role_cat ON role_cat.cat_id = role.rol_cat_id
+                      WHERE role.rol_id IN (' . Database::getQmForValues($participationRoleIds) . ')
+                        AND role.rol_valid = true
+                        AND role.rol_system = false
+                        AND role_cat.cat_name_intern <> ?
+                        AND (role_cat.cat_org_id = ? OR role_cat.cat_org_id IS NULL)',
+                    array_merge($participationRoleIds, array('EVENTS', (int)$gCurrentOrgId))
+                )->fetchColumn();
+
+                if ($allowedRoleCount !== count($participationRoleIds)) {
+                    throw new Exception('SYS_NO_RIGHTS');
+                }
+            }
+
             // save changed roles rights of the category
             $rightCategoryView = new RolesRights($gDb, 'category_view', (int)$calendar->getValue('cat_id'));
 

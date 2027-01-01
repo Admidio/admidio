@@ -15,6 +15,7 @@ use Admidio\Events\Service\EventSaveService;
 use Admidio\Events\ValueObject\Participants;
 use Admidio\Hooks\Hooks;
 use Admidio\Infrastructure\Email;
+use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\SystemMail;
 use Admidio\ProfileFields\Entity\ProfileField;
 use Admidio\Roles\Entity\Membership;
@@ -102,6 +103,7 @@ class EventReminderTest extends DatabaseTestCase
      * @param int $reminderDays Number of days before the event for the reminder.
      * @param string $beginTime Start time in H:i:s format.
      * @param string $endTime End time in H:i:s format.
+     * @param int|null $categoryId Optional event category ID; defaults to the current organization's calendar.
      * @return array{dat_id: int, rol_id: int}
      */
     private function createEventWithReminder(
@@ -109,14 +111,15 @@ class EventReminderTest extends DatabaseTestCase
         string $begin,
         int $reminderDays = 3,
         string $beginTime = '09:00:00',
-        string $endTime = '17:00:00'
+        string $endTime = '17:00:00',
+        ?int $categoryId = null
     ): array {
-        return $this->asAdministrator(function () use ($headline, $begin, $reminderDays, $beginTime, $endTime) {
+        return $this->asAdministrator(function () use ($headline, $begin, $reminderDays, $beginTime, $endTime, $categoryId) {
             $db = $this->getDatabase();
 
             $event = new Event($db);
             $event->saveChangesWithoutRights();
-            $event->setValue('dat_cat_id', $this->categoryId('EVT'));
+            $event->setValue('dat_cat_id', $categoryId ?? $this->categoryId('EVT'));
             $event->setValue('dat_headline', $headline);
             $event->setValue('dat_begin', $begin . ' ' . $beginTime);
             $event->setValue('dat_end', $begin . ' ' . $endTime);
@@ -201,7 +204,15 @@ class EventReminderTest extends DatabaseTestCase
         );
     }
 
-    private function saveEventWithNewValues(array $event, string $fromTime, ?string $headline = null): void
+    /**
+     * Save an existing event through EventSaveService with optional overridden form values.
+     *
+     * @param array{dat_id:int} $event Event data containing the event ID.
+     * @param string $fromTime New event start time in H:i format.
+     * @param string|null $headline Optional new headline; keeps the current one when null.
+     * @param array<string,mixed> $extraValues Additional or overriding event form values.
+     */
+    private function saveEventWithNewValues(array $event, string $fromTime, ?string $headline = null, array $extraValues = array()): void
     {
         $db = $this->getDatabase();
         $uuid = (string) $db->queryPrepared('SELECT dat_uuid FROM ' . TBL_EVENTS . ' WHERE dat_id = ?', [$event['dat_id']])->fetchColumn();
@@ -214,7 +225,7 @@ class EventReminderTest extends DatabaseTestCase
             [$this->categoryId('EVT')]
         )->fetchColumn();
 
-        (new EventSaveService($db))->saveData($uuid, [
+        (new EventSaveService($db))->saveData($uuid, array_merge([
             'dat_headline' => $headline ?? $row['dat_headline'],
             'dat_location' => '',
             'dat_all_day' => '0',
@@ -228,7 +239,7 @@ class EventReminderTest extends DatabaseTestCase
             'event_deadline' => '',
             'event_deadline_time' => '',
             'dat_reminder_days' => (int) $row['dat_reminder_days'],
-        ]);
+        ], $extraValues));
     }
 
     private function createSecondEmailProfileField(AdmidioTestFixture $fixture): int
@@ -741,7 +752,9 @@ class EventReminderTest extends DatabaseTestCase
         });
         $this->assertNotContains($eventId, $dueEventIds);
 
-        // Events in global event categories are visible in every organization and must be due as well.
+        // Events in global event categories are visible in every organization and are due there as
+        // well. Whichever organization claims the event first prevents a duplicate reminder from
+        // another organization.
         $globalCategoryUuid = (string) Uuid::uuid4();
         $this->getDatabase()->queryPrepared(
             'INSERT INTO ' . TBL_CATEGORIES . ' (cat_org_id, cat_uuid, cat_type, cat_name_intern, cat_name, cat_default, cat_sequence)
@@ -752,21 +765,37 @@ class EventReminderTest extends DatabaseTestCase
             'SELECT cat_id FROM ' . TBL_CATEGORIES . ' WHERE cat_uuid = ?',
             [$globalCategoryUuid]
         )->fetchColumn();
-        $globalEventUuid = (string) Uuid::uuid4();
-        $this->getDatabase()->queryPrepared(
-            'INSERT INTO ' . TBL_EVENTS . ' (dat_cat_id, dat_uuid, dat_headline, dat_begin, dat_end, dat_reminder_days)
-             VALUES (?, ?, ?, ?, ?, ?)',
-            [$globalCategoryId, $globalEventUuid, 'Global reminder', $begin, $end, 3]
+        $globalEvent = $this->createEventWithReminder(
+            'Global reminder',
+            date('Y-m-d', strtotime(DATE_NOW . ' +3 days')),
+            3,
+            '09:00:00',
+            '17:00:00',
+            (int) $globalCategoryId
         );
-        $globalEventId = (int) $this->getDatabase()->queryPrepared(
-            'SELECT dat_id FROM ' . TBL_EVENTS . ' WHERE dat_uuid = ?',
-            [$globalEventUuid]
-        )->fetchColumn();
 
         $dueEventIds = $this->asAdministrator(function (): array {
             return (new EventReminderRepository($this->getDatabase()))->getDueEventIds();
         });
-        $this->assertContains($globalEventId, $dueEventIds);
+        $this->assertContains($globalEvent['dat_id'], $dueEventIds);
+
+        $childOrg = $fixture->createAndSaveOrganization(
+            'Child organization',
+            'CHILD',
+            (int) $GLOBALS['gCurrentOrgId']
+        );
+        $childDueEventIds = $this->withOrganization((int) $childOrg['org_id'], function (): array {
+            return (new EventReminderRepository($this->getDatabase()))->getDueEventIds();
+        });
+        $this->assertContains($globalEvent['dat_id'], $childDueEventIds);
+
+        $this->assertTrue(
+            (new EventReminderRepository($this->getDatabase()))->claimEvent((int) $globalEvent['dat_id'], DATETIME_NOW)
+        );
+        $childDueEventIdsAfterClaim = $this->withOrganization((int) $childOrg['org_id'], function (): array {
+            return (new EventReminderRepository($this->getDatabase()))->getDueEventIds();
+        });
+        $this->assertNotContains($globalEvent['dat_id'], $childDueEventIdsAfterClaim);
     }
 
     /**
@@ -787,5 +816,131 @@ class EventReminderTest extends DatabaseTestCase
         $this->assertNotContains($disabledEvent['dat_id'], $dueEventIds);
         $this->assertNotContains($cancelledEvent['dat_id'], $dueEventIds);
         $this->assertContains($dueEvent['dat_id'], $dueEventIds);
+    }
+
+    /**
+     * @testdox Foreign participation roles are excluded from recipients and rejected on save
+     */
+    public function testForeignParticipationRoleIsRejectedAndExcluded(): void
+    {
+        $fixture = $this->getFixture();
+        $foreignOrg = $fixture->createAndSaveOrganization('Foreign role org', 'FROLE');
+        $foreignRole = $fixture->createAndSaveRole('Foreign reminder role', (int) $foreignOrg['org_id']);
+        $foreignUser = $fixture->createAndSaveUser('foreignReminderUser', 'foreign-reminder@example.local');
+        $fixture->assignUserToRole($foreignUser['usr_id'], $foreignRole['rol_id']);
+
+        $event = $this->createEventWithReminder('Foreign role event', date('Y-m-d', strtotime(DATE_NOW . ' +3 days')));
+        $repository = new EventReminderRepository($this->getDatabase());
+        $this->assertSame(
+            array(),
+            $repository->getRecipientUsers((int) $event['rol_id'], array((int) $foreignRole['rol_id']))
+        );
+
+        $this->expectException(Exception::class);
+        $this->asAdministrator(function () use ($event, $foreignRole): void {
+            $this->saveEventWithNewValues($event, '09:00', null, array(
+                'event_participation_possible' => 1,
+                'adm_event_participation_right' => array((int) $foreignRole['rol_id']),
+                'event_right_list_view' => 0,
+                'event_right_send_mail' => 0,
+                'event_current_user_assigned' => 0
+            ));
+        });
+    }
+
+    /**
+     * @testdox The due query excludes the next calendar day and cancelled or disabled events are rejected during and after claim
+     */
+    public function testDueBoundaryAndClaimGuards(): void
+    {
+        $lateEvent = $this->createEventWithReminder(
+            'Due boundary event',
+            date('Y-m-d', strtotime(DATE_NOW . ' +3 days')),
+            3,
+            '23:59:59',
+            '23:59:59'
+        );
+        $nextDayEvent = $this->createEventWithReminder(
+            'Next day boundary event',
+            date('Y-m-d', strtotime(DATE_NOW . ' +4 days')),
+            3,
+            '00:00:00',
+            '00:00:00'
+        );
+
+        $repository = new EventReminderRepository($this->getDatabase());
+        $dueEventIds = $repository->getDueEventIds();
+        $this->assertContains($lateEvent['dat_id'], $dueEventIds);
+        $this->assertNotContains($nextDayEvent['dat_id'], $dueEventIds);
+        $this->assertFalse($repository->claimEvent($nextDayEvent['dat_id'], DATETIME_NOW));
+        $this->assertFalse($repository->isEventStillDue((int) $nextDayEvent['dat_id']));
+
+        $this->assertTrue($repository->isEventStillDue((int) $lateEvent['dat_id']));
+        $this->getDatabase()->queryPrepared(
+            'UPDATE ' . TBL_EVENTS . ' SET dat_recurrence_status = ? WHERE dat_id = ?',
+            ['cancelled', $lateEvent['dat_id']]
+        );
+        $this->assertFalse($repository->claimEvent($lateEvent['dat_id'], DATETIME_NOW));
+        $this->assertFalse($repository->isEventStillDue((int) $lateEvent['dat_id']));
+
+        $this->getDatabase()->queryPrepared(
+            'UPDATE ' . TBL_EVENTS . ' SET dat_recurrence_status = NULL, dat_reminder_days = 0 WHERE dat_id = ?',
+            [$lateEvent['dat_id']]
+        );
+        $this->assertFalse($repository->claimEvent($lateEvent['dat_id'], DATETIME_NOW));
+        $this->assertFalse($repository->isEventStillDue((int) $lateEvent['dat_id']));
+    }
+
+    /**
+     * @testdox Participation roles are filtered by the current calendar view rights at send time
+     */
+    public function testParticipationRolesAreFilteredByCurrentCalendarViewRights(): void
+    {
+        $fixture = $this->getFixture();
+        $category = $fixture->createAndSaveCategory('Restricted reminder calendar', 'EVT', self::ORG_ID);
+        $allowedRole = $fixture->createAndSaveRole('Reminder still allowed', self::ORG_ID);
+        $removedRole = $fixture->createAndSaveRole('Reminder view revoked', self::ORG_ID);
+        $allowedUser = $this->createUserWithEmail($fixture, 'viewAllowed', 'view-allowed@example.local');
+        $removedUser = $this->createUserWithEmail($fixture, 'viewRevoked', 'view-revoked@example.local');
+        $fixture->assignUserToRole($allowedUser['usr_id'], $allowedRole['rol_id']);
+        $fixture->assignUserToRole($removedUser['usr_id'], $removedRole['rol_id']);
+
+        $this->asAdministrator(function () use ($category, $allowedRole, $removedRole): void {
+            $rights = new RolesRights($this->getDatabase(), 'category_view', (int) $category['cat_id']);
+            $rights->addRoles(array((int) $allowedRole['rol_id'], (int) $removedRole['rol_id']));
+        });
+
+        $event = $this->createEventWithReminder(
+            'Restricted reminder event',
+            date('Y-m-d', strtotime(DATE_NOW . ' +3 days')),
+            3,
+            '09:00:00',
+            '17:00:00',
+            (int) $category['cat_id']
+        );
+        $this->asAdministrator(function () use ($event, $allowedRole, $removedRole): void {
+            (new RolesRights($this->getDatabase(), 'event_participation', $event['dat_id']))
+                ->addRoles(array((int) $allowedRole['rol_id'], (int) $removedRole['rol_id']));
+        });
+
+        $this->asAdministrator(function () use ($category, $removedRole): void {
+            (new RolesRights($this->getDatabase(), 'category_view', (int) $category['cat_id']))
+                ->removeRoles(array((int) $removedRole['rol_id']));
+        });
+
+        $previousDisableEmailSending = $GLOBALS['gDisableEmailSending'] ?? null;
+        $GLOBALS['gDisableEmailSending'] = true;
+
+        try {
+            $summary = $this->runService();
+            $this->assertSame('Sent 1 reminder(s) for 1 event(s).', $summary);
+            $this->assertNotNull($this->eventReminderSentAt($event['dat_id']));
+        } finally {
+            if ($previousDisableEmailSending === null) {
+                unset($GLOBALS['gDisableEmailSending']);
+            } else {
+                $GLOBALS['gDisableEmailSending'] = $previousDisableEmailSending;
+            }
+        }
     }
 }

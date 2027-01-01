@@ -98,8 +98,8 @@ class EventReminderService
                 }
             }
 
-            $eventIds = $this->repository->getDueEventIds();
             $startedAt = microtime(true);
+            $eventIds = $this->repository->getDueEventIds();
             $timeBudgetSeconds = max(0, $timeBudgetSeconds);
             $budgetReached = false;
             $sent = 0;
@@ -128,8 +128,12 @@ class EventReminderService
                     if ($eventRoleId <= 0) {
                         continue;
                     }
+                    $eventCategoryId = (int) $event->getValue('dat_cat_id');
 
-                    $authorizedRoleIds = (new RolesRights($this->database, 'event_participation', $eventId))->getRolesIds();
+                    $authorizedRoleIds = $this->filterAuthorizedRolesByCategoryView(
+                        $event,
+                        (new RolesRights($this->database, 'event_participation', $eventId))->getRolesIds()
+                    );
                     $recipients = $this->repository->getRecipientUsers($eventRoleId, $authorizedRoleIds);
                     if (count($recipients) === 0) {
                         continue;
@@ -153,6 +157,36 @@ class EventReminderService
                     if (!$this->repository->claimEvent($eventId, $claimedAt)) {
                         $claimedAt = null;
                         continue;
+                    }
+
+                    // Re-read after the claim: another request may have edited or cancelled the
+                    // event between the due query and the claim.
+                    $event = new Event($this->database, $eventId);
+                    if (!$this->repository->isEventStillDue($eventId)
+                        || $event->deadlineExceeded()
+                        || $event->participantLimitReached()) {
+                        $this->repository->releaseEvent($eventId, $claimedAt);
+                        continue;
+                    }
+
+                    $currentEventRoleId = (int) $event->getValue('dat_rol_id');
+                    if ($currentEventRoleId <= 0) {
+                        $this->repository->releaseEvent($eventId, $claimedAt);
+                        continue;
+                    }
+
+                    if ($currentEventRoleId !== $eventRoleId
+                        || (int) $event->getValue('dat_cat_id') !== $eventCategoryId) {
+                        $eventRoleId = $currentEventRoleId;
+                        $authorizedRoleIds = $this->filterAuthorizedRolesByCategoryView(
+                            $event,
+                            (new RolesRights($this->database, 'event_participation', $eventId))->getRolesIds()
+                        );
+                        $recipients = $this->repository->getRecipientUsers($eventRoleId, $authorizedRoleIds);
+                        if (count($recipients) === 0) {
+                            $this->repository->releaseEvent($eventId, $claimedAt);
+                            continue;
+                        }
                     }
 
                     foreach ($recipients as $recipient) {
@@ -376,6 +410,33 @@ class EventReminderService
         // sendSystemMail() returns false when notifications are disabled or no template exists.
         // That is a skipped recipient, not a transport failure; real delivery errors throw.
         return $mail->sendSystemMail('SYSMAIL_EVENT_REMINDER', $user) ? true : null;
+    }
+
+    /**
+     * Remove authorized participation roles that may no longer view the event's calendar.
+     *
+     * EventSaveService enforces at save time that participation roles are a subset of the
+     * category_view roles when the calendar is restricted. Recheck that invariant at send time so
+     * later permission changes are respected.
+     *
+     * @param Event $event Event whose category visibility should be checked.
+     * @param array<int,int> $authorizedRoleIds Roles currently configured for event participation.
+     * @return array<int,int> Authorized role IDs that are still allowed to view the event category.
+     * @throws Throwable
+     */
+    private function filterAuthorizedRolesByCategoryView(Event $event, array $authorizedRoleIds): array
+    {
+        $authorizedRoleIds = array_map('intval', $authorizedRoleIds);
+        $categoryViewRoles = array_map(
+            'intval',
+            (new RolesRights($this->database, 'category_view', (int) $event->getValue('dat_cat_id')))->getRolesIds()
+        );
+
+        if (count($categoryViewRoles) === 0) {
+            return $authorizedRoleIds;
+        }
+
+        return array_values(array_intersect($authorizedRoleIds, $categoryViewRoles));
     }
 
     /**
