@@ -116,7 +116,7 @@ try {
         $statusMsg = '';
 
         if ($getMode === 'delete') {
-            // Check if user is also in other organizations
+            // Protect current and scheduled memberships in other organizations until their last day has passed.
             $sql = 'SELECT COUNT(*) AS count
                 FROM ' . TBL_MEMBERS . '
             INNER JOIN ' . TBL_ROLES . '
@@ -125,10 +125,9 @@ try {
                     ON cat_id = rol_cat_id
                 WHERE rol_valid   = true
                 AND cat_org_id <> ? -- $gCurrentOrgId
-                AND mem_begin  <= ? -- DATE_NOW
-                AND mem_end     > ? -- DATE_NOW
+                AND mem_end    >= ? -- DATE_NOW
                 AND mem_usr_id  = ? -- $user->getValue(\'usr_id\')';
-            $pdoStatement = $gDb->queryPrepared($sql, array($gCurrentOrgId, DATE_NOW, DATE_NOW, $user->getValue('usr_id')));
+            $pdoStatement = $gDb->queryPrepared($sql, array($gCurrentOrgId, DATE_NOW, $user->getValue('usr_id')));
             $isAlsoInOtherOrgas = $pdoStatement->fetchColumn() > 0;
         }
 
