@@ -111,7 +111,9 @@ class ContactService
     }
 
     /**
-     * Whether the contact currently holds a membership in an organization other than the current one.
+     * Whether the contact has a current or scheduled membership in another organization.
+     *
+     * @param int $userId ID of the contact being checked for deletion.
      *
      * @throws Exception
      */
@@ -126,10 +128,9 @@ class ContactService
          INNER JOIN ' . TBL_CATEGORIES . ' ON cat_id = rol_cat_id
               WHERE rol_valid = true
                 AND cat_org_id <> ?
-                AND mem_begin <= ?
-                AND mem_end > ?
+                AND mem_end >= ?
                 AND mem_usr_id = ?',
-            array($gCurrentOrgId, DATE_NOW, DATE_NOW, $userId)
+            array($gCurrentOrgId, DATE_NOW, $userId)
         )->fetchColumn() > 0;
     }
 
