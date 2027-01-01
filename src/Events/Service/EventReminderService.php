@@ -4,6 +4,7 @@ namespace Admidio\Events\Service;
 use Admidio\Events\Entity\Event;
 use Admidio\Events\Repository\EventReminderRepository;
 use Admidio\Infrastructure\Database;
+use Admidio\Infrastructure\Email;
 use Admidio\Infrastructure\Language;
 use Admidio\Infrastructure\SystemMail;
 use Admidio\Roles\Entity\RolesRights;
@@ -16,6 +17,9 @@ use Throwable;
  * The reminder state is stored in dat_reminder_sent on the event. The service uses the
  * Maintenance job **event-reminders** and the request_finished action, so it works with or without
  * a cron job. Reminders run at most once per day and per organization.
+ *
+ * Delivery follows the organization's global mail sending mode: single mode sends personalized
+ * mails per member, bundled mode sends shared recipient-neutral mails through Email's batch logic.
  *
  * @copyright The Admidio Team
  * @see https://www.admidio.org/
@@ -40,6 +44,7 @@ class EventReminderService
 
     private Database $database;
     private EventReminderRepository $repository;
+    private bool $lastRunFailed = false;
 
     /**
      * @param Database $database Database connection of the current organization.
@@ -48,6 +53,28 @@ class EventReminderService
     {
         $this->database = $database;
         $this->repository = new EventReminderRepository($database);
+    }
+
+    /**
+     * Return whether the last runIfDue() call had at least one failure.
+     *
+     * @return bool
+     */
+    public function hasLastRunFailed(): bool
+    {
+        return $this->lastRunFailed;
+    }
+
+    /**
+     * Create the system mail object used for reminder mails.
+     *
+     * Kept overridable so tests can inspect the final message passed to the transport.
+     *
+     * @return SystemMail
+     */
+    protected function createSystemMail(): SystemMail
+    {
+        return new SystemMail($this->database);
     }
 
     /**
@@ -67,6 +94,8 @@ class EventReminderService
         int $timeBudgetSeconds = self::DEFAULT_TIME_BUDGET_SECONDS
     ): ?string {
         global $gSettingsManager;
+
+        $this->lastRunFailed = false;
 
         if (!$gSettingsManager->getBool('system_notifications_enabled')
             || $gSettingsManager->getInt('events_module_enabled') === 0) {
@@ -107,6 +136,7 @@ class EventReminderService
             $skipped = 0;
             $retryableFailure = false;
             $processedEvents = 0;
+            $templateAvailable = null;
 
             foreach ($eventIds as $eventId) {
                 if ((microtime(true) - $startedAt) >= $timeBudgetSeconds) {
@@ -115,35 +145,32 @@ class EventReminderService
                 }
 
                 $claimedAt = null;
+                $claimOwned = false;
                 $sentForEvent = 0;
                 $failedForEvent = 0;
 
                 try {
-                    $event = new Event($this->database, $eventId);
-                    if ($event->deadlineExceeded() || $event->participantLimitReached()) {
-                        continue;
-                    }
-
-                    $eventRoleId = (int) $event->getValue('dat_rol_id');
-                    if ($eventRoleId <= 0) {
-                        continue;
-                    }
-                    $eventCategoryId = (int) $event->getValue('dat_cat_id');
-
-                    $authorizedRoleIds = $this->filterAuthorizedRolesByCategoryView(
-                        $event,
-                        (new RolesRights($this->database, 'event_participation', $eventId))->getRolesIds()
-                    );
-                    $recipients = $this->repository->getRecipientUsers($eventRoleId, $authorizedRoleIds);
-                    if (count($recipients) === 0) {
-                        continue;
-                    }
-
-                    $processedEvents++;
-
                     if ($dryRun) {
+                        $event = new Event($this->database, $eventId);
+                        if ($event->deadlineExceeded() || $event->participantLimitReached()) {
+                            continue;
+                        }
+
+                        $recipients = $this->resolveRecipients($event);
+                        if (count($recipients) === 0) {
+                            continue;
+                        }
+
+                        $processedEvents++;
+                        if ($templateAvailable === null) {
+                            $templateAvailable = $this->isReminderTemplateAvailable();
+                        }
                         foreach ($recipients as $recipient) {
-                            $dryRunMail = new SystemMail($this->database);
+                            if (!$templateAvailable) {
+                                $skipped++;
+                                continue;
+                            }
+                            $dryRunMail = $this->createSystemMail();
                             if ($dryRunMail->addRecipientsByUser((string) $recipient['usr_uuid']) > 0) {
                                 $sent++;
                             } else {
@@ -154,13 +181,15 @@ class EventReminderService
                     }
 
                     $claimedAt = DATETIME_NOW;
-                    if (!$this->repository->claimEvent($eventId, $claimedAt)) {
+                    if (!$this->claimEvent($eventId, $claimedAt)) {
                         $claimedAt = null;
                         continue;
                     }
+                    $claimOwned = true;
 
-                    // Re-read after the claim: another request may have edited or cancelled the
-                    // event between the due query and the claim.
+                    // Re-read after the claim and resolve all rights and recipients only now.
+                    // Another process may have changed memberships, approvals or calendar rights
+                    // since the due query.
                     $event = new Event($this->database, $eventId);
                     if (!$this->repository->isEventStillDue($eventId)
                         || $event->deadlineExceeded()
@@ -169,43 +198,48 @@ class EventReminderService
                         continue;
                     }
 
-                    $currentEventRoleId = (int) $event->getValue('dat_rol_id');
-                    if ($currentEventRoleId <= 0) {
+                    $recipients = $this->resolveRecipients($event);
+                    if (count($recipients) === 0) {
                         $this->repository->releaseEvent($eventId, $claimedAt);
                         continue;
                     }
 
-                    if ($currentEventRoleId !== $eventRoleId
-                        || (int) $event->getValue('dat_cat_id') !== $eventCategoryId) {
-                        $eventRoleId = $currentEventRoleId;
-                        $authorizedRoleIds = $this->filterAuthorizedRolesByCategoryView(
-                            $event,
-                            (new RolesRights($this->database, 'event_participation', $eventId))->getRolesIds()
-                        );
-                        $recipients = $this->repository->getRecipientUsers($eventRoleId, $authorizedRoleIds);
-                        if (count($recipients) === 0) {
-                            $this->repository->releaseEvent($eventId, $claimedAt);
-                            continue;
-                        }
-                    }
-
-                    foreach ($recipients as $recipient) {
-                        $userId = (int) $recipient['usr_id'];
-
-                        try {
+                    $processedEvents++;
+                    $sendingMode = $gSettingsManager->getInt('mail_sending_mode');
+                    if ($sendingMode === Email::SENDINGMODE_SINGLE) {
+                        foreach ($recipients as $recipient) {
+                            $userId = (int) $recipient['usr_id'];
                             $result = $this->sendReminder($event, $userId, (string) $recipient['usr_uuid']);
-                            if ($result === null) {
+                            if ($result['skipped']) {
                                 $skipped++;
                                 continue;
                             }
-                            $sent++;
-                            $sentForEvent++;
-                        } catch (Throwable $exception) {
-                            $failed++;
-                            $failedForEvent++;
+                            if ($result['delivered']) {
+                                $sent++;
+                                $sentForEvent++;
+                            }
+                            if ($result['failed']) {
+                                $failed++;
+                                $failedForEvent++;
+                            }
+                            if ($result['error'] !== null) {
+                                $this->logError(
+                                    'Could not send event reminder for event ID ' . $eventId
+                                    . ' to user ID ' . $userId . ': ' . $result['error']
+                                );
+                            }
+                        }
+                    } else {
+                        $result = $this->sendBulkReminder($event, $recipients);
+                        $sent += $result['sent'];
+                        $sentForEvent += $result['sent'];
+                        $failed += $result['failed'];
+                        $failedForEvent += $result['failed'];
+                        $skipped += $result['skipped'];
+                        if ($result['error'] !== null) {
                             $this->logError(
                                 'Could not send event reminder for event ID ' . $eventId
-                                . ' to user ID ' . $userId . ': ' . $exception->getMessage()
+                                . ': ' . $result['error']
                             );
                         }
                     }
@@ -217,13 +251,18 @@ class EventReminderService
                         $retryableFailure = true;
                     }
                 } catch (Throwable $exception) {
-                    if ($claimedAt !== null && $sentForEvent === 0) {
-                        try {
-                            $this->repository->releaseEvent($eventId, $claimedAt);
+                    if ($claimOwned && $claimedAt !== null) {
+                        if ($sentForEvent === 0) {
+                            try {
+                                $this->repository->releaseEvent($eventId, $claimedAt);
+                            } catch (Throwable) {
+                                // The next run simply sees the still claimed event.
+                            }
                             $retryableFailure = true;
-                        } catch (Throwable) {
-                            // The next run simply sees the still claimed event.
                         }
+                    } else {
+                        // A failure before the claim must leave the day retryable as well.
+                        $retryableFailure = true;
                     }
                     $failed++;
                     $this->logError(
@@ -231,6 +270,8 @@ class EventReminderService
                     );
                 }
             }
+
+            $this->lastRunFailed = $failed > 0;
 
             if (!$dryRun) {
                 if ($budgetReached || $retryableFailure) {
@@ -249,7 +290,7 @@ class EventReminderService
                 }
             }
 
-            if ($processedEvents === 0) {
+            if ($processedEvents === 0 && $failed === 0) {
                 return null;
             }
 
@@ -267,6 +308,7 @@ class EventReminderService
 
             return $summary;
         } catch (Throwable $exception) {
+            $this->lastRunFailed = true;
             if (!$dryRun && $lock !== null) {
                 try {
                     $this->replacePreference(
@@ -329,27 +371,62 @@ class EventReminderService
     }
 
     /**
-     * Send one reminder email to the given user.
+     * Atomically claim an event for this run.
      *
-     * The subject and body come from the administrator-editable system mail
-     * SYSMAIL_EVENT_REMINDER. Event-specific values are passed as named placeholders, so an
-     * administrator can move or remove them in the custom text without changing code.
+     * @param int $eventId Event ID.
+     * @param string $claimedAt Timestamp written to dat_reminder_sent.
+     * @return bool Whether this run owns the claim.
+     */
+    protected function claimEvent(int $eventId, string $claimedAt): bool
+    {
+        return $this->repository->claimEvent($eventId, $claimedAt);
+    }
+
+    /**
+     * Resolve the recipients that are currently allowed to receive a reminder.
      *
-     * @param Event $event Event whose data is inserted.
-     * @param int $userId User ID.
-     * @param string $userUuid User UUID used to resolve all valid addresses.
-     * @return bool|null true if sent, null if there is no deliverable address or no active system mail.
+     * @param Event $event Freshly loaded event.
+     * @return array<int,array{usr_id:int,usr_uuid:string}> Recipient IDs and UUIDs.
      * @throws Throwable
      */
-    private function sendReminder(Event $event, int $userId, string $userUuid): ?bool
+    protected function resolveRecipients(Event $event): array
     {
-        global $gL10n, $gProfileFields, $gSettingsManager, $gTimezone;
-
-        $user = new User($this->database, $gProfileFields, $userId);
-        $mail = new SystemMail($this->database);
-        if ($mail->addRecipientsByUser($userUuid) === 0) {
-            return null;
+        $eventId = (int) $event->getValue('dat_id');
+        $eventRoleId = (int) $event->getValue('dat_rol_id');
+        if ($eventRoleId <= 0) {
+            return array();
         }
+
+        $authorizedRoleIds = $this->filterAuthorizedRolesByCategoryView(
+            $event,
+            (new RolesRights($this->database, 'event_participation', $eventId))->getRolesIds()
+        );
+
+        return $this->repository->getRecipientUsers($eventRoleId, $authorizedRoleIds);
+    }
+
+    /**
+     * Check whether the event reminder system-mail template has text.
+     *
+     * @return bool
+     * @throws Throwable
+     */
+    private function isReminderTemplateAvailable(): bool
+    {
+        $mail = $this->createSystemMail();
+        return $mail->getNeutralMailText('SYSMAIL_EVENT_REMINDER', (int) $GLOBALS['gCurrentOrgId']) !== '';
+    }
+
+    /**
+     * Configure event-specific placeholders, HTML mode and the visible BCC recipient.
+     *
+     * @param SystemMail $mail Mail object to configure.
+     * @param Event $event Event whose data is inserted.
+     * @throws Throwable
+     */
+    private function configureReminderMail(SystemMail $mail, Event $event): void
+    {
+        global $gL10n, $gSettingsManager, $gTimezone, $gCurrentOrganization;
 
         $eventUrl = ADMIDIO_URL . FOLDER_MODULES . '/events.php?dat_uuid=' . $event->getValue('dat_uuid');
         $location = trim((string) $event->getValue('dat_location', 'database'));
@@ -407,9 +484,131 @@ class EventReminderService
             $mail->setHtmlMail();
         }
 
-        // sendSystemMail() returns false when notifications are disabled or no template exists.
-        // That is a skipped recipient, not a transport failure; real delivery errors throw.
-        return $mail->sendSystemMail('SYSMAIL_EVENT_REMINDER', $user) ? true : null;
+        $visibleEmail = '';
+        if (isset($gCurrentOrganization)) {
+            $visibleEmail = trim((string) $gCurrentOrganization->getValue('org_email_administrator', 'database'));
+        }
+        if ($visibleEmail === '') {
+            $visibleEmail = trim((string) $gSettingsManager->getString('mail_sender_email'));
+        }
+        $mail->setBccVisibleRecipient($visibleEmail, $gL10n->get('SYS_ADMINISTRATOR'));
+    }
+
+    /**
+     * Send one personalized reminder to the given user in single sending mode.
+     *
+     * @param Event $event Event whose data is inserted.
+     * @param int $userId User ID.
+     * @param string $userUuid User UUID used to resolve all valid addresses.
+     * @return array{delivered:bool,failed:bool,skipped:bool,error:?string}
+     */
+    private function sendReminder(Event $event, int $userId, string $userUuid): array
+    {
+        global $gProfileFields;
+
+        $result = array('delivered' => false, 'failed' => false, 'skipped' => false, 'error' => null);
+
+        try {
+            $user = new User($this->database, $gProfileFields, $userId);
+            $mail = $this->createSystemMail();
+            if ($mail->addRecipientsByUser($userUuid) === 0) {
+                $result['skipped'] = true;
+                return $result;
+            }
+            $this->configureReminderMail($mail, $event);
+
+            try {
+                if ($mail->sendSystemMail('SYSMAIL_EVENT_REMINDER', $user)) {
+                    $result['delivered'] = true;
+                } else {
+                    // Missing/disabled system-mail text is a skipped recipient, not a failure.
+                    $result['skipped'] = true;
+                }
+            } catch (Throwable $exception) {
+                $result['failed'] = true;
+                $result['error'] = $exception->getMessage();
+                // Another address of the same member may already have received the mail.
+                $result['delivered'] = $mail->hasSuccessfulDeliveries();
+            }
+        } catch (Throwable $exception) {
+            $result['failed'] = true;
+            $result['error'] = $exception->getMessage();
+        }
+
+        return $result;
+    }
+
+    /**
+     * Send one recipient-neutral bundled reminder for all deliverable members of an event.
+     *
+     * The global mail sending mode and batch size are applied by Email::deliver().
+     *
+     * @param Event $event Event whose members are reminded.
+     * @param array<int,array{usr_id:int,usr_uuid:string}> $recipients Eligible members.
+     * @return array{sent:int,failed:int,skipped:int,error:?string}
+     */
+    private function sendBulkReminder(Event $event, array $recipients): array
+    {
+        $result = array('sent' => 0, 'failed' => 0, 'skipped' => 0, 'error' => null);
+
+        if (!$this->isReminderTemplateAvailable()) {
+            $result['skipped'] = count($recipients);
+            return $result;
+        }
+
+        $mail = $this->createSystemMail();
+        $this->configureReminderMail($mail, $event);
+
+        $emailToUserId = array();
+        foreach ($recipients as $recipient) {
+            $userId = (int) $recipient['usr_id'];
+            $beforeCount = count($mail->getRecipients());
+            $mail->addRecipientsByUser((string) $recipient['usr_uuid']);
+            $newRecipients = array_slice($mail->getRecipients(), $beforeCount);
+            if (count($newRecipients) === 0) {
+                $result['skipped']++;
+                continue;
+            }
+            foreach ($newRecipients as $newRecipient) {
+                $emailToUserId[(string) $newRecipient['email']] = $userId;
+            }
+        }
+
+        if (count($emailToUserId) === 0) {
+            return $result;
+        }
+
+        try {
+            if (!$mail->sendNeutralSystemMail('SYSMAIL_EVENT_REMINDER', (int) $GLOBALS['gCurrentOrgId'])) {
+                $result['skipped'] = count($recipients);
+                return $result;
+            }
+            $result['sent'] = count(array_unique(array_values($emailToUserId)));
+            return $result;
+        } catch (Throwable $exception) {
+            $result['error'] = $exception->getMessage();
+            $successfulUsers = array();
+            $failedUsers = array();
+            foreach ($mail->getDeliveryOutcomes() as $outcome) {
+                $email = (string) $outcome['email'];
+                if (!isset($emailToUserId[$email])) {
+                    continue;
+                }
+                $userId = $emailToUserId[$email];
+                if (!empty($outcome['success'])) {
+                    $successfulUsers[$userId] = true;
+                } else {
+                    $failedUsers[$userId] = true;
+                }
+            }
+            $result['sent'] = count($successfulUsers);
+            $result['failed'] = count($failedUsers);
+            if ($result['failed'] === 0 && $result['sent'] === 0) {
+                // The transport failed before recording outcomes for any recipient.
+                $result['failed'] = count(array_unique(array_values($emailToUserId)));
+            }
+            return $result;
+        }
     }
 
     /**

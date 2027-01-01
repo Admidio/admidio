@@ -893,12 +893,13 @@
   <string name="SYS_EVENT_PARTICIPATION_TENTATIVE">I may take part</string>
   <string name="SYS_EVENT_REGISTRATION">Registration</string>
   <string name="SYS_EVENT_REMINDER_AT_MOST_ONCE">Delivery is at most once per event. If sending fails after at least one mail was delivered, the remaining recipients are not retried.</string>
+  <string name="SYS_EVENT_REMINDER_BULK_RECIPIENT">all participants</string>
   <string name="SYS_EVENT_REMINDER_DAYS">Days before event for reminder email</string>
   <string name="SYS_EVENT_REMINDER_DAYS_DESC">Number of days before the event when members who have not confirmed or declined yet receive a reminder email. Set to 0 to disable reminder emails for this event.</string>
   <string name="SYS_EVENT_REMINDER_DAYS_PREFERENCE">Default reminder days for new events</string>
   <string name="SYS_EVENT_REMINDER_DAYS_PREFERENCE_DESC">This value prefills the reminder days of new events. Set to 0 to disable reminders by default.</string>
   <string name="SYS_EVENT_REMINDER_EMAIL">Event reminder email</string>
-  <string name="SYS_EVENT_REMINDER_MAIL_INDIVIDUAL">Reminder emails are always sent individually to each recipient; the global email sending mode is not applied.</string>
+  <string name="SYS_EVENT_REMINDER_MAIL_INDIVIDUAL">Reminder emails follow the global email sending mode. In single mode every person receives a personalized email; in bundled mode shared recipient-neutral emails are sent without personal data, up to the configured number of recipients per email.</string>
   <string name="SYS_EVENT_REMINDER_SENT">Reminder sent</string>
   <string name="SYS_EXAMPLES">Examples</string>
   <string name="SYS_EXCEL_2007_365">Excel 2007-365 (*.xlsx, *.xlsm, *.xlsb)</string>

@@ -889,12 +889,13 @@
   <string name="SYS_EVENT_PARTICIPATION_TENTATIVE">Unter Vorbehalt</string>
   <string name="SYS_EVENT_REGISTRATION">Anmeldung</string>
   <string name="SYS_EVENT_REMINDER_AT_MOST_ONCE">Die Zustellung erfolgt höchstens einmal pro Veranstaltung. Wenn der Versand nach mindestens einer erfolgreich zugestellten Mail fehlschlägt, werden die restlichen Empfänger nicht erneut benachrichtigt.</string>
+  <string name="SYS_EVENT_REMINDER_BULK_RECIPIENT">alle Teilnehmenden</string>
   <string name="SYS_EVENT_REMINDER_DAYS">Tage vor Veranstaltung für Erinnerungsmail</string>
   <string name="SYS_EVENT_REMINDER_DAYS_DESC">Anzahl der Tage vor der Veranstaltung, an denen Mitglieder, die noch nicht zu- oder abgesagt haben, eine Erinnerungsmail erhalten. Setzen Sie den Wert auf 0, um Erinnerungsmails für diese Veranstaltung zu deaktivieren.</string>
   <string name="SYS_EVENT_REMINDER_DAYS_PREFERENCE">Standard-Erinnerungstage für neue Veranstaltungen</string>
   <string name="SYS_EVENT_REMINDER_DAYS_PREFERENCE_DESC">Dieser Wert füllt die Erinnerungstage neuer Veranstaltungen vor. Setzen Sie den Wert auf 0, um Erinnerungen standardmäßig zu deaktivieren.</string>
   <string name="SYS_EVENT_REMINDER_EMAIL">Erinnerungsmail für Veranstaltungen</string>
-  <string name="SYS_EVENT_REMINDER_MAIL_INDIVIDUAL">Erinnerungsmails werden immer einzeln an jede Person versendet; der globale E-Mail-Versandmodus wird nicht angewendet.</string>
+  <string name="SYS_EVENT_REMINDER_MAIL_INDIVIDUAL">Erinnerungsmails folgen dem globalen E-Mail-Versandmodus. Im Einzelmodus erhält jede Person eine persönliche Mail; im gebündelten Modus werden gemeinsame empfängerneutrale Mails ohne persönliche Daten bis zur eingestellten Empfängerzahl pro Mail versendet.</string>
   <string name="SYS_EVENT_REMINDER_SENT">Erinnerung gesendet</string>
   <string name="SYS_EXAMPLES">Beispiele</string>
   <string name="SYS_EXCEL_2007_365">Excel 2007-365 (*.xlsx, *.xlsm, *.xlsb)</string>

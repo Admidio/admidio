@@ -498,7 +498,13 @@ final class CoreTasks
         }, 'Report the memberships that started or ended since the last run, once per day.');
         CliTaskRegistry::registerCoreMaintenanceJob('event-reminders', static function (): string {
             // the cron job repeats a failed run at once, without its retry delay
-            return (new EventReminderService($GLOBALS['gDb']))->runIfDue(false, true) ?? 'nothing due';
+            $service = new EventReminderService($GLOBALS['gDb']);
+            $message = $service->runIfDue(false, true);
+            if ($service->hasLastRunFailed()) {
+                throw new RuntimeException($message ?? 'Event reminder run failed.');
+            }
+
+            return $message ?? 'nothing due';
         }, 'Send the reminder mails that are due for upcoming events.');
     }
 
@@ -7431,15 +7437,21 @@ final class CoreTasks
      * @param array<int,mixed> $arguments CLI arguments, currently unused.
      * @param array<string,mixed> $options CLI options, including --dry-run.
      * @return int Exit code.
+     * @throws RuntimeException When at least one reminder could not be processed.
      */
     public static function eventSendReminders(array $arguments, array $options): int
     {
         global $gDb;
 
         $dryRun = CliApplication::optionBool($options, 'dry-run', false) === true;
-        $message = (new EventReminderService($gDb))->runIfDue($dryRun) ?? 'nothing due';
+        $service = new EventReminderService($gDb);
+        $message = $service->runIfDue($dryRun) ?? 'nothing due';
+        if ($service->hasLastRunFailed()) {
+            throw new RuntimeException($message);
+        }
         CliApplication::writeSuccess($message, $options);
-        return 0;
+
+        return CliApplication::EXIT_SUCCESS;
     }
 
     public static function eventDelete(array $arguments, array $options): int

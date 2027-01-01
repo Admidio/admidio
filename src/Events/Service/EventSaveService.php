@@ -390,12 +390,9 @@ class EventSaveService
                 $recurrenceBeginDateTime,
                 $recurrenceEndDateTime,
                 $eventParticipationRoles,
-                $user
+                $user,
+                $seriesReminderSnapshots
             );
-
-            if ($seriesRecurrenceId > 0) {
-                $this->resetMovedSeriesReminders($seriesRecurrenceId, $seriesReminderSnapshots);
-            }
 
             return $event;
         }
@@ -879,9 +876,17 @@ class EventSaveService
     /**
      * Update a complete recurrence with the submitted master data.
      * Future modified and cancelled instances are preserved and stale generated instances are cancelled.
-     * @param array<string,mixed> $formValues
-     * @param array<int,EventOccurrence> $occurrences
-     * @param array<int,int> $eventParticipationRoles
+     * @param Event $editedEvent Recurring event whose series should be updated.
+     * @param array<string,mixed> $formValues Validated event form values.
+     * @param EventRecurrenceRule $recurrenceRule Rule of the updated series.
+     * @param array<int,EventOccurrence> $occurrences New occurrences of the series.
+     * @param string $eventTimezone Timezone of the event.
+     * @param int|null $deadlineOffsetSeconds Offset of the registration deadline from each occurrence.
+     * @param DateTimeImmutable $recurrenceBeginDateTime New begin of the series.
+     * @param DateTimeImmutable $recurrenceEndDateTime New end of the series.
+     * @param array<int,int> $eventParticipationRoles Roles allowed to participate.
+     * @param User $user User performing the update.
+     * @param array<int,array{dat_begin:string,dat_reminder_days:int}> $seriesReminderSnapshots Reminder state before the update.
      * @throws Exception
      */
     private function updateFutureUnmodifiedEventSeries(
@@ -894,7 +899,8 @@ class EventSaveService
         DateTimeImmutable $recurrenceBeginDateTime,
         DateTimeImmutable $recurrenceEndDateTime,
         array $eventParticipationRoles,
-        User $user
+        User $user,
+        array $seriesReminderSnapshots
     ): void {
         global $gCurrentUserId, $gDb, $gSettingsManager;
 
@@ -925,110 +931,119 @@ class EventSaveService
 
         $gDb->startTransaction();
 
-        $seriesPeriodChanged = $masterEvent->getValue('dat_begin', 'database') !== $recurrenceBeginDateTime->format('Y-m-d H:i:s')
-            || $masterEvent->getValue('dat_end', 'database') !== $recurrenceEndDateTime->format('Y-m-d H:i:s');
-        $reservationService = new ReservationService($gDb);
-        // Release obsolete occurrences before checking the new periods: a moved series may
-        // otherwise conflict with its own previous reservations. Keep borrowed items intact.
-        $generatedDays = [];
-        $seriesUpdateBegin = new DateTimeImmutable($seriesUpdateFrom);
-        foreach ($occurrences as $occurrence) {
-            if ($occurrence->getBegin() >= $seriesUpdateBegin
-                && $occurrence->getBegin() != $recurrenceBeginDateTime) {
-                $generatedDays[] = $occurrence->getBegin()->format('Y-m-d');
+        try {
+            $seriesPeriodChanged = $masterEvent->getValue('dat_begin', 'database') !== $recurrenceBeginDateTime->format('Y-m-d H:i:s')
+                || $masterEvent->getValue('dat_end', 'database') !== $recurrenceEndDateTime->format('Y-m-d H:i:s');
+            $reservationService = new ReservationService($gDb);
+            // Release obsolete occurrences before checking the new periods: a moved series may
+            // otherwise conflict with its own previous reservations. Keep borrowed items intact.
+            $generatedDays = [];
+            $seriesUpdateBegin = new DateTimeImmutable($seriesUpdateFrom);
+            foreach ($occurrences as $occurrence) {
+                if ($occurrence->getBegin() >= $seriesUpdateBegin
+                    && $occurrence->getBegin() != $recurrenceBeginDateTime) {
+                    $generatedDays[] = $occurrence->getBegin()->format('Y-m-d');
+                }
             }
-        }
-        $staleParams = [$recurrenceId, $seriesUpdateFrom, 'generated'];
-        $staleCondition = '';
-        if ($generatedDays !== []) {
-            $staleCondition = ' AND DATE(dat_recurrence_original_begin) NOT IN (' . Database::getQmForValues($generatedDays) . ')';
-            $staleParams = array_merge($staleParams, $generatedDays);
-        }
-        $staleEvents = $gDb->queryPrepared(
-            'SELECT dat_id, dat_begin, dat_end FROM ' . TBL_EVENTS . '
-             WHERE dat_evr_id = ? AND dat_begin >= ? AND dat_recurrence_status = ?' . $staleCondition,
-            $staleParams,
-        )->fetchAll();
-        foreach ($staleEvents as $staleEvent) {
-            $reservationService->syncEventReservations(
-                (int) $staleEvent['dat_id'],
-                [],
-                new DateTimeImmutable($staleEvent['dat_begin']),
-                new DateTimeImmutable($staleEvent['dat_end']),
-            );
-            $gDb->queryPrepared(
-                'UPDATE ' . TBL_EVENTS . '
-                 SET dat_recurrence_status = ?, dat_recurrence_scope = ?, dat_usr_id_change = ?, dat_timestamp_change = ?
-                 WHERE dat_id = ?',
-                ['cancelled', 'series', $gCurrentUserId, DATETIME_NOW, $staleEvent['dat_id']],
-            );
-        }
-
-        $this->setMasterEventValues($masterEvent, $formValues, $recurrenceBeginDateTime, $recurrenceEndDateTime, $recurrenceId);
-        if ($masterEvent->save()) {
-            $gDb->registerAfterCommit(static function () use ($masterEvent): void {
-                $masterEvent->sendNotification();
-            });
-        }
-        $this->saveEventParticipation($masterEvent, $formValues, $eventParticipationRoles, $user);
-        $reservationItemIds = $formValues['event_inventory_items'] ?? [];
-        if (!is_array($reservationItemIds)) {
-            $reservationItemIds = [$reservationItemIds];
-        }
-        $reservationItemIds = array_filter($reservationItemIds, static fn($itemId): bool => (int) $itemId > 0);
-        $hasReservationItemSelection = array_key_exists('event_inventory_items', $formValues);
-        if (!$hasReservationItemSelection) {
-            $reservationItemIds = $this->getOpenEventReservationItemIds((int) $masterEvent->getValue('dat_id'));
-        }
-        $reservationService->syncEventReservations(
-            (int) $masterEvent->getValue('dat_id'),
-            $reservationItemIds,
-            $recurrenceBeginDateTime,
-            $recurrenceEndDateTime,
-        );
-
-        foreach ($occurrences as $occurrence) {
-            $originalBegin = $occurrence->getBegin()->format('Y-m-d H:i:s');
-            $generatedUntil = $occurrence->getBegin();
-
-            if ($originalBegin === $recurrenceBeginDateTime->format('Y-m-d H:i:s')) {
-                continue;
+            $staleParams = [$recurrenceId, $seriesUpdateFrom, 'generated'];
+            $staleCondition = '';
+            if ($generatedDays !== []) {
+                $staleCondition = ' AND DATE(dat_recurrence_original_begin) NOT IN (' . Database::getQmForValues($generatedDays) . ')';
+                $staleParams = array_merge($staleParams, $generatedDays);
+            }
+            $staleEvents = $gDb->queryPrepared(
+                'SELECT dat_id, dat_begin, dat_end FROM ' . TBL_EVENTS . '
+                 WHERE dat_evr_id = ? AND dat_begin >= ? AND dat_recurrence_status = ?' . $staleCondition,
+                $staleParams,
+            )->fetchAll();
+            foreach ($staleEvents as $staleEvent) {
+                $reservationService->syncEventReservations(
+                    (int) $staleEvent['dat_id'],
+                    [],
+                    new DateTimeImmutable($staleEvent['dat_begin']),
+                    new DateTimeImmutable($staleEvent['dat_end']),
+                );
+                $gDb->queryPrepared(
+                    'UPDATE ' . TBL_EVENTS . '
+                     SET dat_recurrence_status = ?, dat_recurrence_scope = ?, dat_usr_id_change = ?, dat_timestamp_change = ?
+                     WHERE dat_id = ?',
+                    ['cancelled', 'series', $gCurrentUserId, DATETIME_NOW, $staleEvent['dat_id']],
+                );
             }
 
-            if ($originalBegin < $seriesUpdateFrom) {
-                continue;
+            $this->setMasterEventValues($masterEvent, $formValues, $recurrenceBeginDateTime, $recurrenceEndDateTime, $recurrenceId);
+            if ($masterEvent->save()) {
+                $gDb->registerAfterCommit(static function () use ($masterEvent): void {
+                    $masterEvent->sendNotification();
+                });
             }
-
-            if (isset($manualStatuses[substr($originalBegin, 0, 10)])) {
-                continue;
+            $this->saveEventParticipation($masterEvent, $formValues, $eventParticipationRoles, $user);
+            $reservationItemIds = $formValues['event_inventory_items'] ?? [];
+            if (!is_array($reservationItemIds)) {
+                $reservationItemIds = [$reservationItemIds];
             }
-
-            $generatedEvent = $this->readFutureGeneratedOccurrence($recurrenceId, $originalBegin, $seriesUpdateFrom);
-            if ($generatedEvent === null) {
-                $generatedEvent = new Event($gDb);
-            }
-
-            $this->setGeneratedEventValues($generatedEvent, $formValues, $occurrence, $recurrenceId, $deadlineOffsetSeconds);
-            $generatedEvent->setValue('dat_recurrence_scope', 'series');
-            $generatedEvent->save();
-
-            $this->saveEventParticipation($generatedEvent, $formValues, $eventParticipationRoles, $user);
-            $occurrenceReservationItemIds = $reservationItemIds;
+            $reservationItemIds = array_filter($reservationItemIds, static fn($itemId): bool => (int) $itemId > 0);
+            $hasReservationItemSelection = array_key_exists('event_inventory_items', $formValues);
             if (!$hasReservationItemSelection) {
-                $occurrenceReservationItemIds = $this->getOpenEventReservationItemIds((int) $generatedEvent->getValue('dat_id'));
+                $reservationItemIds = $this->getOpenEventReservationItemIds((int) $masterEvent->getValue('dat_id'));
             }
             $reservationService->syncEventReservations(
-                (int) $generatedEvent->getValue('dat_id'),
-                $occurrenceReservationItemIds,
-                $occurrence->getBegin(),
-                $occurrence->getEnd(),
-                $seriesPeriodChanged || $staleEvents !== [],
+                (int) $masterEvent->getValue('dat_id'),
+                $reservationItemIds,
+                $recurrenceBeginDateTime,
+                $recurrenceEndDateTime,
             );
+
+            foreach ($occurrences as $occurrence) {
+                $originalBegin = $occurrence->getBegin()->format('Y-m-d H:i:s');
+                $generatedUntil = $occurrence->getBegin();
+
+                if ($originalBegin === $recurrenceBeginDateTime->format('Y-m-d H:i:s')) {
+                    continue;
+                }
+
+                if ($originalBegin < $seriesUpdateFrom) {
+                    continue;
+                }
+
+                if (isset($manualStatuses[substr($originalBegin, 0, 10)])) {
+                    continue;
+                }
+
+                $generatedEvent = $this->readFutureGeneratedOccurrence($recurrenceId, $originalBegin, $seriesUpdateFrom);
+                if ($generatedEvent === null) {
+                    $generatedEvent = new Event($gDb);
+                }
+
+                $this->setGeneratedEventValues($generatedEvent, $formValues, $occurrence, $recurrenceId, $deadlineOffsetSeconds);
+                $generatedEvent->setValue('dat_recurrence_scope', 'series');
+                $generatedEvent->save();
+
+                $this->saveEventParticipation($generatedEvent, $formValues, $eventParticipationRoles, $user);
+                $occurrenceReservationItemIds = $reservationItemIds;
+                if (!$hasReservationItemSelection) {
+                    $occurrenceReservationItemIds = $this->getOpenEventReservationItemIds((int) $generatedEvent->getValue('dat_id'));
+                }
+                $reservationService->syncEventReservations(
+                    (int) $generatedEvent->getValue('dat_id'),
+                    $occurrenceReservationItemIds,
+                    $occurrence->getBegin(),
+                    $occurrence->getEnd(),
+                    $seriesPeriodChanged || $staleEvents !== [],
+                );
+            }
+
+            $recurrenceRepository->update($recurrenceId, $recurrenceRule, $eventTimezone, $generatedUntil);
+
+            // Reset reminder state in the same transaction as the series update. If anything fails,
+            // the whole series edit and all reminder resets are rolled back together.
+            $this->resetMovedSeriesReminders($recurrenceId, $seriesReminderSnapshots);
+
+            $gDb->endTransaction();
+        } catch (\Throwable $exception) {
+            $gDb->rollback();
+            throw $exception;
         }
-
-        $recurrenceRepository->update($recurrenceId, $recurrenceRule, $eventTimezone, $generatedUntil);
-
-        $gDb->endTransaction();
     }
 
     /**
@@ -1152,7 +1167,7 @@ class EventSaveService
      * @param array<int,array{dat_begin:string,dat_reminder_days:int}> $snapshots State before the update.
      * @throws Exception
      */
-    private function resetMovedSeriesReminders(int $recurrenceId, array $snapshots): void
+    protected function resetMovedSeriesReminders(int $recurrenceId, array $snapshots): void
     {
         if (count($snapshots) === 0) {
             return;
