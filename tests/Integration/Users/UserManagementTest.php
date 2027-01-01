@@ -8,6 +8,7 @@
 namespace Admidio\Tests\Integration\Users;
 
 use Admidio\Users\Entity\User;
+use Admidio\Users\Service\ContactService;
 use Admidio\Tests\Support\DatabaseTestCase;
 use Admidio\Tests\Support\AdmidioTestFixture;
 
@@ -16,6 +17,34 @@ class UserManagementTest extends DatabaseTestCase
     protected function getFixture(): AdmidioTestFixture
     {
         return new AdmidioTestFixture($this->getDatabase());
+    }
+
+    /**
+     * Foreign memberships protect a contact from deletion through their last day.
+     */
+    public function testOtherOrganizationMembershipProtectsContactUntilItExpires(): void
+    {
+        global $gProfileFields;
+
+        $fixture = $this->getFixture();
+        $service = new ContactService($this->getDatabase(), $gProfileFields);
+        $organization = $fixture->createAndSaveOrganization('Other organization', 'OTHER');
+        $category = $fixture->createAndSaveCategory('Other roles', 'ROL', $organization['org_id']);
+        $role = $fixture->createAndSaveRoleInCategory('Other members', $category['cat_id']);
+        $today = new \DateTimeImmutable(DATE_NOW);
+        $yesterday = $today->modify('-1 day')->format('Y-m-d');
+        $tomorrow = $today->modify('+1 day')->format('Y-m-d');
+
+        foreach ([
+            'past' => [$yesterday, $yesterday, false],
+            'lastday' => [$yesterday, DATE_NOW, true],
+            'planned' => [$tomorrow, DATE_MAX, true],
+        ] as $login => [$begin, $end, $protected]) {
+            $user = $fixture->createAndSaveUser($login, $login . '@example.local');
+            $this->assertFalse($service->isMemberOfOtherOrganization($user['usr_id']));
+            $fixture->assignUserToRolePeriod($user['usr_id'], $role['rol_id'], $begin, $end);
+            $this->assertSame($protected, $service->isMemberOfOtherOrganization($user['usr_id']), $login);
+        }
     }
 
     /**
