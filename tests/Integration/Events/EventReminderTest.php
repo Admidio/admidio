@@ -1418,7 +1418,7 @@ class EventReminderTest extends DatabaseTestCase
 
         try {
             $GLOBALS['gSettingsManager']->set('events_reminder_days', '5');
-            $this->asAdministrator(function () use (): void {
+            $this->asAdministrator(function (): void {
                 $presenter = new EventFormPresenter();
                 $presenter->createEditForm();
                 $dom = new \DOMDocument();
