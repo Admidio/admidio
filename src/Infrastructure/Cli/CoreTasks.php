@@ -7636,7 +7636,7 @@ final class CoreTasks
 
     public static function eventExport(array $arguments, array $options): int
     {
-        global $gDb, $gSettingsManager, $gTimezone;
+        global $gDb, $gSettingsManager, $gTimezone, $gCurrentUser;
 
         if (!$gSettingsManager->getBool('events_ical_export_enabled')) {
             throw new Exception('SYS_ICAL_DISABLED');
@@ -7651,14 +7651,15 @@ final class CoreTasks
         $events->setEventUuid((string)$event->getValue('dat_uuid'));
 
         $eventRecords = $events->getDataSet()['recordset'];
-        $calendar = (new EventICalExportService($gDb, $gTimezone))->createCalendar($eventRecords);
+        $visibleCategoryIds = array_merge(array(0), $gCurrentUser->getAllVisibleCategories('EVT'));
+        $calendar = (new EventICalExportService($gDb, $gTimezone))->createCalendar($eventRecords, $visibleCategoryIds);
         CliApplication::writeOutput((string)$calendar, $options);
         return 0;
     }
 
     public static function eventExportCalendar(array $arguments, array $options): int
     {
-        global $gDb, $gSettingsManager, $gTimezone;
+        global $gDb, $gSettingsManager, $gTimezone, $gCurrentUser;
 
         if (!$gSettingsManager->getBool('events_ical_export_enabled')) {
             throw new Exception('SYS_ICAL_DISABLED');
@@ -7675,14 +7676,17 @@ final class CoreTasks
 
         $events = new EventRepository($gDb);
         $events->setDateRange($dateFrom, $dateTo);
+        $categoryUuid = '';
 
         if (CliApplication::optionExists($options, 'calendar')) {
             $category = self::resolveCategory(CliApplication::optionString($options, 'calendar'), 'EVT');
-            $events->setCategoryUuid((string)$category->getValue('cat_uuid'));
+            $categoryUuid = (string)$category->getValue('cat_uuid');
+            $events->setCategoryUuid($categoryUuid);
         }
 
         $eventRecords = $events->getDataSet()['recordset'];
-        $calendar = (new EventICalExportService($gDb, $gTimezone))->createCalendar($eventRecords);
+        $visibleCategoryIds = array_merge(array(0), $gCurrentUser->getAllVisibleCategories('EVT'));
+        $calendar = (new EventICalExportService($gDb, $gTimezone))->createCalendar($eventRecords, $visibleCategoryIds, $categoryUuid);
         CliApplication::writeOutput((string)$calendar, $options);
         return 0;
     }

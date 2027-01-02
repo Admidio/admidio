@@ -7,6 +7,7 @@ use Admidio\Changelog\Service\ChangelogService;
 use Admidio\Events\Entity\Event;
 use Admidio\Events\Entity\Room;
 use Admidio\Events\Repository\EventRepository;
+use Admidio\Events\Service\EventSubscribeAccess;
 use Admidio\Events\ValueObject\Participants;
 use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\Language;
@@ -153,6 +154,35 @@ class EventListPresenter extends PagePresenter
                 });
             ', true);
 
+            $isPublicCalendar = false;
+            $showCalendarFeeds = false;
+            $calendarFeedsUrl = '';
+            if ($getEventUuid === '' && $gSettingsManager->getBool('events_ical_export_enabled')) {
+                // The token-free webcal export represents what a guest can see. Only offer it when
+                // the whole selected view is public; otherwise authenticated users get token based
+                // feeds. Run this decision only for views that can render the subscription action.
+                $isPublicCalendar = EventSubscribeAccess::isPublicSubscription(
+                    $gDb,
+                    $gCurrentOrganization,
+                    $gCurrentUser,
+                    $getCatUuid
+                );
+                $calendarFeedsUrlParams = $getCatUuid !== '' ? array('cat_uuid' => $getCatUuid) : array();
+                $calendarFeedsUrl = SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/profile/calendar_feeds.php', $calendarFeedsUrlParams);
+                $showCalendarFeeds = $gValidLogin
+                    && (string)$gCurrentUser->getValue('usr_login_name') !== ''
+                    && !$isPublicCalendar;
+            }
+
+            if ($showCalendarFeeds) {
+                $page->addJavascript('
+                    $("#menu_item_event_calendar_feeds").attr("href", "javascript:void(0);");
+                    $("#menu_item_event_calendar_feeds").attr("data-href", ' . json_encode($calendarFeedsUrl) . ');
+                    $("#menu_item_event_calendar_feeds").attr("data-class", "modal-xl");
+                    $("#menu_item_event_calendar_feeds").addClass("openPopup");
+                ', true);
+            }
+
             // If the default view mode is set to compact, we need a back navigation if one date is selected for detail view
             if ($getEventUuid !== '') {
                 // add backlink to module menu
@@ -177,11 +207,17 @@ class EventListPresenter extends PagePresenter
                     ($getDateFrom !== '' ? $param['date_from'] = $getDateFrom : '');
                     ($getDateTo !== '' ? $param['date_to'] = $getDateTo : '');
 
-                    $param['mode'] = 'subscribe';
-                    $page->addPageFunctionsMenuItem('menu_item_event_subscribe', $gL10n->get('SYS_SUBSCRIBE'), str_replace(array('http://', 'https://'), 'webcal://', SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/events.php', $param)), 'bi-calendar-plus');
+                    if ($isPublicCalendar) {
+                        $param['mode'] = 'subscribe';
+                        $page->addPageFunctionsMenuItem('menu_item_event_subscribe', $gL10n->get('SYS_SUBSCRIBE'), str_replace(array('http://', 'https://'), 'webcal://', SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/events.php', $param)), 'bi-calendar-plus');
+                    }
 
                     $param['mode'] = 'export';
                     $page->addPageFunctionsMenuItem('menu_item_event_ical', $gL10n->get('SYS_DOWNLOAD_ICAL'), SecurityUtils::encodeUrl(ADMIDIO_URL . FOLDER_MODULES . '/events.php', $param), 'bi-download');
+
+                    if ($showCalendarFeeds) {
+                        $page->addPageFunctionsMenuItem('menu_item_event_calendar_feeds', $gL10n->get('SYS_CALENDAR_FEEDS'), $calendarFeedsUrl, 'bi-calendar2-week-fill');
+                    }
                 }
 
                 if ($gCurrentUser->isAdministratorEvents()) {

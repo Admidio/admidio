@@ -14,6 +14,7 @@ use Admidio\Events\Repository\EventRecurrenceRepository;
 use Admidio\Events\Repository\EventRepository;
 use Admidio\Events\Service\EventICalExportService;
 use Admidio\Events\ValueObject\EventRecurrenceRule;
+use Admidio\Tests\Support\AdmidioTestFixture;
 use Admidio\Tests\Support\AdministratorTestCase;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -67,8 +68,9 @@ class EventICalExportTest extends AdministratorTestCase
         $events->setDateRange('2000-01-01', DATE_MAX);
 
         $service = new EventICalExportService($this->getDatabase(), $timezone);
+        $visibleCategoryIds = array_merge(array(0), $GLOBALS['gCurrentUser']->getAllVisibleCategories('EVT'));
 
-        return (string) $service->createCalendar($events->getDataSet()['recordset']);
+        return (string) $service->createCalendar($events->getDataSet()['recordset'], $visibleCategoryIds);
     }
 
     /**
@@ -83,8 +85,9 @@ class EventICalExportTest extends AdministratorTestCase
         $events->setEventUuid($eventUuid);
 
         $service = new EventICalExportService($this->getDatabase(), $timezone);
+        $visibleCategoryIds = array_merge(array(0), $GLOBALS['gCurrentUser']->getAllVisibleCategories('EVT'));
 
-        return (string) $service->createCalendar($events->getDataSet()['recordset']);
+        return (string) $service->createCalendar($events->getDataSet()['recordset'], $visibleCategoryIds);
     }
 
     /**
@@ -298,6 +301,82 @@ class EventICalExportTest extends AdministratorTestCase
         $this->assertStringNotContainsString('TZID=', $icsUtc);
         // without a TZID reference the calendar needs no VTIMEZONE definition
         $this->assertStringNotContainsString('BEGIN:VTIMEZONE', $icsUtc);
+    }
+
+    /**
+     * Provide the status and expected aggregate export property for an occurrence moved to another calendar.
+     * @return array<string,array{string,string}>
+     */
+    public static function movedOccurrenceCases(): array
+    {
+        return array(
+            'moved and cancelled' => array('cancelled', 'EXDATE:20300502T100000Z'),
+            'moved and rescheduled' => array('modified', 'RECURRENCE-ID:20300502T100000Z')
+        );
+    }
+
+    /**
+     * Verify a series with a moved occurrence only expands when every occurrence is in scope.
+     * @param string $status Status of the moved occurrence.
+     * @param string $aggregateException Expected recurrence exception when both calendars are visible.
+     * @dataProvider movedOccurrenceCases
+     */
+    public function testSeriesWithMovedOccurrenceExportsOnlyInScopeEvents(string $status, string $aggregateException): void
+    {
+        $database = $this->getDatabase();
+        $orgId = $GLOBALS['gCurrentOrgId'];
+        $fixture = new AdmidioTestFixture($database);
+        $source = $fixture->createAndSaveCategory('Series calendar', 'EVT', $orgId);
+        $destination = $fixture->createAndSaveCategory('Moved occurrence calendar', 'EVT', $orgId);
+
+        $masterId = $this->createEvent('Series master', '2030-05-01 10:00:00', '2030-05-01 11:00:00', array(
+            'dat_cat_id' => $source['cat_id'],
+            'dat_recurrence_status' => 'master',
+            'dat_recurrence_original_begin' => '2030-05-01 10:00:00'
+        ));
+        $recurrence = (new EventRecurrenceRepository($database))->save($masterId, new EventRecurrenceRule('daily'));
+        $recurrenceId = (int) $recurrence->getValue('evr_id');
+        $master = new Event($database, $masterId);
+        $master->setValue('dat_evr_id', $recurrenceId);
+        $master->save();
+
+        $this->createEvent('Moved occurrence', '2030-05-02 12:00:00', '2030-05-02 13:00:00', array(
+            'dat_cat_id' => $destination['cat_id'],
+            'dat_evr_id' => $recurrenceId,
+            'dat_recurrence_status' => $status,
+            'dat_recurrence_original_begin' => '2030-05-02 10:00:00'
+        ));
+        $this->createEvent('Generated occurrence', '2030-05-03 10:00:00', '2030-05-03 11:00:00', array(
+            'dat_cat_id' => $source['cat_id'],
+            'dat_evr_id' => $recurrenceId,
+            'dat_recurrence_status' => 'generated',
+            'dat_recurrence_original_begin' => '2030-05-03 10:00:00'
+        ));
+
+        $aggregate = $this->buildExport('UTC');
+        $this->assertStringContainsString('RRULE:FREQ=DAILY', $aggregate);
+        $this->assertStringContainsString($aggregateException, $aggregate);
+
+        $repository = new EventRepository($database);
+        $repository->setDateRange('2030-05-01', '2030-05-03');
+        $repository->setCategoryUuid($source['cat_uuid']);
+        $records = $repository->getDataSet()['recordset'];
+        $service = new EventICalExportService($database, 'UTC');
+
+        $scopedExports = array(
+            'selected calendar' => $service->createCalendar($records, array($source['cat_id'], $destination['cat_id']), $source['cat_uuid']),
+            'only source calendar visible' => $service->createCalendar($records, array($source['cat_id']))
+        );
+        foreach ($scopedExports as $scope => $calendar) {
+            $ics = (string) $calendar;
+            $this->assertCount(2, $this->extractEvents($ics), $scope);
+            $this->assertStringContainsString('SUMMARY:Series master', $ics, $scope);
+            $this->assertStringContainsString('SUMMARY:Generated occurrence', $ics, $scope);
+            $this->assertStringNotContainsString('Moved occurrence', $ics, $scope);
+            $this->assertStringNotContainsString('RRULE:', $ics, $scope);
+            $this->assertStringNotContainsString('RECURRENCE-ID', $ics, $scope);
+            $this->assertStringNotContainsString('EXDATE', $ics, $scope);
+        }
     }
 
     /**

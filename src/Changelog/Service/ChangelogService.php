@@ -109,6 +109,8 @@ class ChangelogService {
      */
     public static array $noLogTables = [
         'auto_login', 'id', 'log_changes',
+        // Calendar feed token hashes are credentials and must not enter the audit trail.
+        'calendar_feeds',
         // Column changes are logged as one readable change of their category report.
         'category_report_columns',
         'messages', 'messages_attachments', 'messages_content', 'messages_recipients',

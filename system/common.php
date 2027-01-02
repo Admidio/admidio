@@ -39,8 +39,28 @@ if (basename($_SERVER['SCRIPT_FILENAME']) === 'common.php') {
 
 $rootPath = dirname(__DIR__);
 
+/**
+ * Handle an initialization failure for an active calendar feed request.
+ * @param Throwable|null $exception Failure that interrupted initialization.
+ * @return bool True if the request was handled as a calendar feed.
+ */
+$handleCalendarFeedFailure = static function (?Throwable $exception = null): bool {
+    if (empty($GLOBALS['gCalendarFeedRequest'])
+        || !isset($GLOBALS['gCalendarFeedErrorHandler'])
+        || !is_callable($GLOBALS['gCalendarFeedErrorHandler'])
+    ) {
+        return false;
+    }
+
+    $GLOBALS['gCalendarFeedErrorHandler']($exception);
+    return true;
+};
+
 // if a config file doesn't exist, then show installation dialog
 if (!is_file($rootPath . '/adm_my_files/config.php')) {
+    if ($handleCalendarFeedFailure()) {
+        exit();
+    }
     header('Location: install/index.php');
     exit();
 }
@@ -58,6 +78,9 @@ if(!isset($g_organization)) {
 try {
     $gDb = Database::createDatabaseInstance();
 } catch (Exception $e) {
+    if ($handleCalendarFeedFailure($e)) {
+        exit();
+    }
     echo $e->getMessage();
     exit();
 }
@@ -66,10 +89,16 @@ try {
 try {
     if (empty($gDb->getTableColumns(TBL_SESSIONS))) {
         // Postgres does not throw an error, but returns an empty array if the session table does not yet exist.
+        if ($handleCalendarFeedFailure()) {
+            exit();
+        }
         header('Location: ' . ADMIDIO_URL . FOLDER_INSTALLATION . '/index.php');
         exit();
     }
 } catch (Throwable $t) {
+    if ($handleCalendarFeedFailure($t)) {
+        exit();
+    }
     header('Location: ' . ADMIDIO_URL . FOLDER_INSTALLATION . '/index.php');
     exit();
 }
@@ -171,6 +200,9 @@ if (array_key_exists('gCurrentSession', $_SESSION)
     if ($gCurrentOrgId === 0) {
         $gLogger->error('Organization could not be found!', array('$g_organization' => $g_organization));
 
+        if ($handleCalendarFeedFailure()) {
+            exit();
+        }
         // organization not found
         exit('<div style="color: #cc0000;">Error: The organization of the config.php could not be found in the database!</div>');
     }
@@ -310,6 +342,9 @@ try {
     // check a version of database against a version of file system and show notice if not equal
     $gSystemComponent->checkDatabaseVersion();
 } catch (Throwable $e) {
+    if ($handleCalendarFeedFailure($e)) {
+        exit();
+    }
     $gSettingsManager->disableExceptions();
     $gMessage->hideThemeBody();
     $gMessage->setForwardUrl(ADMIDIO_URL . FOLDER_INSTALLATION . '/update.php');
