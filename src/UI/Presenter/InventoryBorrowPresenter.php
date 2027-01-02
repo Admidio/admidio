@@ -12,7 +12,11 @@ use Admidio\Users\Entity\User;
 /** Displays the operational inventory borrowing workspace. */
 class InventoryBorrowPresenter extends PagePresenter
 {
-    /** @throws Exception */
+    /**
+     * Show ready reservations and active loans for items visible to the current user.
+     *
+     * @throws Exception
+     */
     public function createList(): void
     {
         global $gCurrentOrgId, $gCurrentUser, $gCurrentUserId, $gDb, $gProfileFields, $gSettingsManager;
@@ -22,6 +26,7 @@ class InventoryBorrowPresenter extends PagePresenter
         }
 
         $canManageReservations = InventoryAccessService::canManageReservations();
+        $categoryVisibility = InventoryAccessService::getCategoryVisibilityCondition();
         $dateTimeFormat = $gSettingsManager->getString('system_date') . ' ' . $gSettingsManager->getString('system_time');
         if ($canManageReservations) {
             $readyKeeperJoin = '';
@@ -55,9 +60,9 @@ class InventoryBorrowPresenter extends PagePresenter
               WHERE ini_org_id = ?
                 AND ivr_status = ?
                 AND ivr_end >= ?
-                ' . (!$gCurrentUser->isAdministratorInventory() ? ' AND keeper_data.ind_value = ?' : '') . '
+                ' . (!$gCurrentUser->isAdministratorInventory() ? ' AND keeper_data.ind_value = ?' : '') . $categoryVisibility['sql'] . '
            ORDER BY ivr_begin',
-                $readyReservationParameters,
+                array_merge($readyReservationParameters, $categoryVisibility['params']),
             )->fetchAll();
 
             foreach ($readyReservations as &$reservation) {
@@ -100,9 +105,9 @@ class InventoryBorrowPresenter extends PagePresenter
               WHERE ini_org_id = ?
                 AND inb_last_receiver IS NOT NULL AND inb_last_receiver <> \'\'
                 AND inb_borrow_date IS NOT NULL AND inb_return_date IS NULL
-                ' . $keeperCondition . '
+                ' . $keeperCondition . $categoryVisibility['sql'] . '
            ORDER BY inb_borrow_date',
-            $activeBorrowingParameters,
+            array_merge($activeBorrowingParameters, $categoryVisibility['params']),
         )->fetchAll();
 
         $user = new User($gDb, $gProfileFields);

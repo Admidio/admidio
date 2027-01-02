@@ -2,6 +2,7 @@
 
 namespace Admidio\Inventory\Service;
 
+use Admidio\Infrastructure\Database;
 use Admidio\UI\Presenter\InventoryPresenter;
 
 /**
@@ -12,6 +13,35 @@ use Admidio\UI\Presenter\InventoryPresenter;
  */
 class InventoryAccessService
 {
+    /**
+     * Restrict an item query to categories visible to the current visitor.
+     *
+     * @param string $categoryColumn Trusted SQL column name, optionally qualified.
+     * @return array{sql: string, params: array<int, int>}
+     */
+    public static function getCategoryVisibilityCondition(string $categoryColumn = 'ini_cat_id'): array
+    {
+        global $gCurrentUser;
+
+        $categoryIds = $gCurrentUser->getAllVisibleCategories('IVT');
+        return [
+            'sql' => ' AND ' . $categoryColumn . ' IN (' . Database::getQmForValues($categoryIds) . ')',
+            'params' => $categoryIds,
+        ];
+    }
+
+    /**
+     * Check whether the current visitor can see a specific inventory category.
+     *
+     * @param int $categoryId Category of the item being accessed.
+     */
+    public static function canViewCategory(int $categoryId): bool
+    {
+        global $gCurrentUser;
+
+        return in_array($categoryId, $gCurrentUser->getAllVisibleCategories('IVT'), true);
+    }
+
     /**
      * Whether the current visitor may view the inventory module.
      *
@@ -115,7 +145,11 @@ class InventoryAccessService
                 && InventoryPresenter::isCurrentUserKeeper());
     }
 
-    /** Whether the current user may manage reservations for one specific item. */
+    /**
+     * Whether the current user may manage reservations for one visible item.
+     *
+     * @param int $itemId Inventory item whose reservations would be managed.
+     */
     public static function canManageReservationItem(int $itemId): bool
     {
         global $gCurrentOrgId, $gCurrentUser, $gDb;
@@ -127,12 +161,13 @@ class InventoryAccessService
         // Inventory administrators are administrators only within the active organization.
         // Do not let a guessed reservation UUID expose guest contact data from another
         // organization through the reservation mail workflow.
-        $itemOrganizationId = $gDb->queryPrepared(
-            'SELECT ini_org_id FROM ' . TBL_INVENTORY_ITEMS . ' WHERE ini_id = ?',
-            [$itemId],
+        $categoryVisibility = self::getCategoryVisibilityCondition();
+        $visibleItemId = $gDb->queryPrepared(
+            'SELECT ini_id FROM ' . TBL_INVENTORY_ITEMS . '
+              WHERE ini_id = ? AND (ini_org_id IS NULL OR ini_org_id = ?)' . $categoryVisibility['sql'],
+            array_merge([$itemId, $gCurrentOrgId], $categoryVisibility['params']),
         )->fetchColumn();
-        if ($itemOrganizationId === false
-            || ((int) $itemOrganizationId > 0 && (int) $itemOrganizationId !== (int) $gCurrentOrgId)) {
+        if ($visibleItemId === false) {
             return false;
         }
 

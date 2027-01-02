@@ -145,6 +145,38 @@ class InventoryListSqlTest extends DatabaseTestCase
         $this->assertCount(2, $category['data']);
     }
 
+    /** Verify that the list and each print or export view omit restricted items for guests. */
+    public function testPublicListAndExportsRespectCategoryVisibility(): void
+    {
+        $request = ['guest' => true, 'displayValues' => true, 'restrictAudioCategory' => true, 'compareExports' => true];
+        $result = $this->requestList($request);
+        $this->assertSame(1, $result['recordsTotal']);
+        $this->assertSame(1, $result['recordsFiltered']);
+        $this->assertCount(1, $result['data']);
+        $this->assertStringContainsString('Camera spare', json_encode($result['data'], JSON_THROW_ON_ERROR));
+        $this->assertStringNotContainsString('Tripod', json_encode($result['data'], JSON_THROW_ON_ERROR));
+        foreach ($result['testExportNames'] as $mode => $names) {
+            $this->assertSame(['Camera spare'], $names, $mode);
+        }
+
+        $filtered = $this->requestList($request + ['filterAudioCategory' => true]);
+        $this->assertSame(0, $filtered['recordsTotal']);
+        $this->assertSame(0, $filtered['recordsFiltered']);
+        $this->assertSame([], $filtered['data']);
+    }
+
+    /** Verify that an empty set of visible categories produces an empty list and exports. */
+    public function testPublicInventoryIsEmptyWithoutVisibleCategories(): void
+    {
+        $result = $this->requestList(['guest' => true, 'restrictAllCategories' => true, 'compareExports' => true]);
+        $this->assertSame(0, $result['recordsTotal']);
+        $this->assertSame(0, $result['recordsFiltered']);
+        $this->assertSame([], $result['data']);
+        foreach ($result['testExportNames'] as $mode => $names) {
+            $this->assertSame([], $names, $mode);
+        }
+    }
+
     /** @dataProvider tiedSorts */
     public function testPaginationBreaksSortTiesByItemId(string $field, string $direction): void
     {
