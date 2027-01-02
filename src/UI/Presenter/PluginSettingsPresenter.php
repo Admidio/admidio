@@ -1,6 +1,7 @@
 <?php
 namespace Admidio\UI\Presenter;
 
+use Admidio\Documents\Service\DocumentsService;
 use Admidio\Infrastructure\Exception;
 use Admidio\Infrastructure\Language;
 use Admidio\Infrastructure\Plugins\Plugin;
@@ -90,7 +91,7 @@ final class PluginSettingsPresenter
      *
      * A setting whose type the manifest cannot describe well enough for a form - a list - is shown
      * as a comma-separated text field, which is how it is stored.
-     * @param FormPresenter $form
+     * @param FormPresenter $form The plugin settings form receiving the control.
      * @param string $name Name of the preference.
      * @param array<string,mixed> $definition The declaration from the manifest.
      * @param mixed $value The value the preference currently has.
@@ -108,6 +109,10 @@ final class PluginSettingsPresenter
         }
 
         switch ($definition['type']) {
+            case 'document-folder':
+                self::addDocumentFolderSelect($form, $name, $label, (string)$value, $options);
+                break;
+
             case 'bool':
             case 'boolean':
                 $form->addCheckbox($name, $label, (bool)$value, $options);
@@ -166,6 +171,48 @@ final class PluginSettingsPresenter
             default:
                 $form->addInput($name, $label, is_array($value) ? implode(',', $value) : (string)$value, $options);
                 break;
+        }
+    }
+
+    /**
+     * Add an optional folder selector whose entries follow the Documents & Files hierarchy.
+     * @param FormPresenter $form The settings form receiving the selector.
+     * @param string $name The preference storing the selected folder UUID.
+     * @param string $label The translated form label.
+     * @param string $value The currently stored folder UUID, or an empty string.
+     * @param array<string,mixed> $options Presentation options such as helpTextId.
+     * @throws Exception If the visible folder tree cannot be read.
+     */
+    public static function addDocumentFolderSelect(FormPresenter $form, string $name, string $label, string $value, array $options = array()): void
+    {
+        global $gDb, $gL10n;
+
+        $tree = (new DocumentsService($gDb))->findViewableFolderTree();
+        $entries = array();
+        foreach ($tree as $root) {
+            $root['name'] = $gL10n->get('SYS_DOCUMENTS_FILES');
+            self::appendFolderEntries(array($root), '', $entries);
+        }
+
+        $form->addSelectBox($name, $label, $entries, array_replace($options, array(
+            'defaultValue' => isset($entries[$value]) ? $value : '',
+            'firstEntry' => $gL10n->get('SYS_NONE'),
+            'showContextDependentFirstEntry' => false
+        )));
+    }
+
+    /**
+     * Convert a folder tree into ordered UUID choices labelled with their full paths.
+     * @param list<array{uuid: string, name: string, children: array}> $tree The visible nodes at this level.
+     * @param string $parentPath The unescaped display path of the parent folder.
+     * @param array<string,string> $entries The accumulated options, indexed by folder UUID.
+     */
+    private static function appendFolderEntries(array $tree, string $parentPath, array &$entries): void
+    {
+        foreach ($tree as $node) {
+            $path = $parentPath . $node['name'];
+            $entries[$node['uuid']] = SecurityUtils::encodeHTML($path);
+            self::appendFolderEntries($node['children'], $path . ' / ', $entries);
         }
     }
 }

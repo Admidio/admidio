@@ -422,7 +422,7 @@ final class PluginLoader
      * Register the preferences that the manifest of the plugin declares, so that they behave like
      * core preferences from here on. The flag that enables the plugin is not one of them; it is
      * Admidio's own and is registered by registerEnabledFlags().
-     * @param Plugin $plugin
+     * @param Plugin $plugin The plugin whose manifest settings are registered.
      * @return void
      */
     private static function registerSettings(Plugin $plugin): void
@@ -450,6 +450,9 @@ final class PluginLoader
             );
             if ($registered['type'] === 'enum') {
                 $registered['values'] = $definition['values'];
+            }
+            if ($definition['type'] === 'document-folder') {
+                $registered['validator'] = PreferenceDefinitions::VALIDATOR_DOCUMENT_FOLDER;
             }
 
             PreferenceDefinitions::register($name, $registered);
