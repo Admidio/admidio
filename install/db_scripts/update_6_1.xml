@@ -51,5 +51,9 @@
     <step id="80">ALTER TABLE %PREFIX%_calendar_feeds
         ADD CONSTRAINT %PREFIX%_fk_cfd_org FOREIGN KEY (cfd_org_id) REFERENCES %PREFIX%_organizations (org_id) ON DELETE CASCADE ON UPDATE RESTRICT,
         ADD CONSTRAINT %PREFIX%_fk_cfd_usr FOREIGN KEY (cfd_usr_id) REFERENCES %PREFIX%_users (usr_id) ON DELETE CASCADE ON UPDATE RESTRICT</step>
+    <step id="100">ALTER TABLE %PREFIX%_events ADD COLUMN dat_reminder_days smallint NOT NULL DEFAULT 0</step>
+    <step id="110">ALTER TABLE %PREFIX%_events ADD COLUMN dat_reminder_sent timestamp NULL DEFAULT NULL</step>
+    <step id="120">UpdateStepsCode::updateStep61AddEventReminderText</step>
+    <step id="130">CREATE INDEX %PREFIX%_idx_dat_begin ON %PREFIX%_events (dat_begin)</step>
     <step>stop</step>
 </update>

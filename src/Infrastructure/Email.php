@@ -110,6 +110,22 @@ class Email extends PHPMailer
      * @var array<int,array<string,string>>
      */
     private array $emRecipientsArray = array();
+    /**
+     * @var array<int,array{email:string,success:bool,error:string}> Outcome per processed recipient address.
+     */
+    private array $emDeliveryOutcomes = array();
+    /**
+     * @var bool Whether the visible BCC To recipient was explicitly configured.
+     */
+    private bool $emBccVisibleRecipientConfigured = false;
+    /**
+     * @var array{email:string,name:string}
+     */
+    private array $emBccVisibleRecipient = array('email' => '', 'name' => '');
+    /**
+     * @var bool Whether deliver() replaces #recipient_*# placeholders per recipient address.
+     */
+    private bool $emReplaceRecipientPlaceholders = true;
 
     /**
      * Email constructor.
@@ -272,15 +288,15 @@ class Email extends PHPMailer
         if ($statement->rowCount() > 0) {
             // all email addresses will be attached as BCC
             while ($row = $statement->fetch()) {
-                if (StringUtils::strValidCharacters($row['email'], 'email')) {
-                    $this->addRecipient($row['email'], (string)$row['firstname'], (string)$row['lastname']);
+                if (StringUtils::strValidCharacters($row['email'], 'email')
+                    && $this->addRecipient($row['email'], (string)$row['firstname'], (string)$row['lastname'])) {
                     ++$numberRecipientsAdded;
                 }
             }
         }
 
 
-        return $numberRecipientsAdded > 0;
+        return $numberRecipientsAdded;
     }
 
     /**
@@ -325,14 +341,116 @@ class Email extends PHPMailer
         if ($statement->rowCount() > 0) {
             // all email addresses will be attached as BCC
             while ($row = $statement->fetch()) {
-                if (StringUtils::strValidCharacters($row['email'], 'email')) {
-                    $this->addRecipient($row['email'], $row['firstname'], $row['lastname']);
+                if (StringUtils::strValidCharacters($row['email'], 'email')
+                    && $this->addRecipient($row['email'], $row['firstname'], $row['lastname'])) {
                     ++$numberRecipientsAdded;
                 }
             }
         }
 
-        return $numberRecipientsAdded > 0;
+        return $numberRecipientsAdded;
+    }
+
+    /**
+     * Return the delivery outcome of every processed recipient address.
+     *
+     * The list is available after sendEmail(), also when the transport threw an error for some
+     * addresses or batches. It allows callers to distinguish a total failure from a partial
+     * delivery without relying on the aggregated exception alone.
+     *
+     * @return array<int,array{email:string,success:bool,error:string}>
+     */
+    public function getDeliveryOutcomes(): array
+    {
+        return $this->emDeliveryOutcomes;
+    }
+
+    /**
+     * Return whether at least one recipient address was delivered successfully.
+     *
+     * @return bool
+     */
+    public function hasSuccessfulDeliveries(): bool
+    {
+        foreach ($this->emDeliveryOutcomes as $outcome) {
+            if ($outcome['success']) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Return all recipient addresses that were delivered successfully.
+     *
+     * @return array<int,string>
+     */
+    public function getSuccessfulRecipientEmails(): array
+    {
+        $successful = array();
+        foreach ($this->emDeliveryOutcomes as $outcome) {
+            if ($outcome['success']) {
+                $successful[] = $outcome['email'];
+            }
+        }
+
+        return array_values(array_unique($successful));
+    }
+
+    /**
+     * Return the recipients currently added to this mail.
+     *
+     * @return array<int,array<string,string>>
+     */
+    public function getRecipients(): array
+    {
+        return $this->emRecipientsArray;
+    }
+
+    /**
+     * Explicitly configure the visible To address used for BCC deliveries.
+     *
+     * Once configured, Email::deliver() will never fall back to the logged-in user. An invalid or
+     * empty address disables the visible To entry instead.
+     *
+     * @param string $email Visible To address.
+     * @param string $name Display name for the visible To address.
+     */
+    public function setBccVisibleRecipient(string $email, string $name = ''): void
+    {
+        $this->emBccVisibleRecipientConfigured = true;
+        $this->emBccVisibleRecipient = array('email' => $email, 'name' => $name);
+    }
+
+    /**
+     * Enable or disable the generic recipient placeholder replacement in deliver().
+     *
+     * SystemMail renders user and recipient placeholders itself from the original template with
+     * context-specific escaping. Disabling the second pass prevents placeholders contained in
+     * rendered profile values from being expanded again.
+     *
+     * @param bool $enabled Whether deliver() should replace #recipient_*# placeholders.
+     */
+    public function setRecipientPlaceholderReplacementEnabled(bool $enabled): void
+    {
+        $this->emReplaceRecipientPlaceholders = $enabled;
+    }
+
+    /**
+     * Record the delivery outcome of one recipient address.
+     *
+     * @param string $email Recipient address.
+     * @param bool $success Whether delivery succeeded.
+     * @param string $error Error message for a failed delivery.
+     */
+    private function recordDeliveryOutcome(string $email, bool $success, string $error = ''): void
+    {
+        $this->emDeliveryOutcomes[] = array(
+            'email' => $email,
+            'success' => $success,
+            'error' => $error
+        );
     }
 
     /**
@@ -480,6 +598,15 @@ class Email extends PHPMailer
     }
 
     /**
+     * Return whether the mail is sent as HTML.
+     * @return bool
+     */
+    public function isHtmlMail(): bool
+    {
+        return $this->emSendAsHTML;
+    }
+
+    /**
      * Set a flag that all recipients will be separately listed in the copy of the mail to the sender.
      */
     public function setListRecipientsFlag(): void
@@ -607,25 +734,38 @@ class Email extends PHPMailer
 
     /**
      * Add the user specific template text to the email message and replace the placeholders of the template.
-     * @param string $text Email text that should be sent
-     * @param string $firstName Recipients firstname
-     * @param string $surname Recipients surname
-     * @param string $email Recipients email address
-     * @param string $name Recipients firstname and surname
+     *
+     * The values are escaped before they are inserted into an HTML mail. The replacement is done
+     * in one pass so an inserted value cannot expand another recipient placeholder.
+     *
+     * @param string $text Email text that should be sent.
+     * @param string $firstName Recipient's first name.
+     * @param string $surname Recipient's surname.
+     * @param string $email Recipient's email address.
+     * @param string $name Recipient's first name and surname.
+     * @param bool $html Whether the text is inserted into an HTML mail.
+     * @return string Text with recipient placeholders replaced.
      */
-    private function setUserSpecificTemplateText(string $text, string $firstName, string $surname, string $email, string $name): string
+    private function setUserSpecificTemplateText(string $text, string $firstName, string $surname, string $email, string $name, bool $html = false): string
     {
         // replace all line feeds within the mailtext into simple breaks because only those are valid within mails
         $text = str_replace("\r\n", "\n", $text);
 
-        // replace parameters in email template
+        if ($html) {
+            $firstName = htmlspecialchars($firstName, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $surname = htmlspecialchars($surname, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $email = htmlspecialchars($email, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $name = htmlspecialchars($name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        }
+
+        // replace parameters in email template in one pass
         $replaces = array(
             '#recipient_firstname#' => $firstName,
             '#recipient_lastname#' => $surname,
             '#recipient_email#' => $email,
             '#recipient_name#' => $name
         );
-        return StringUtils::strMultiReplace($text, $replaces);
+        return strtr($text, $replaces);
     }
 
     /**
@@ -708,9 +848,14 @@ class Email extends PHPMailer
     {
         global $gDisableEmailSending;
 
+        $this->emDeliveryOutcomes = array();
+
         // If email sending is disabled in the config.php than don't send emails.
         // This should only be used for demo systems so the email UI should still be there.
         if (isset($gDisableEmailSending) && $gDisableEmailSending) {
+            foreach ($this->emRecipientsArray as $recipient) {
+                $this->recordDeliveryOutcome((string) $recipient['email'], true);
+            }
             return true;
         }
 
@@ -795,9 +940,9 @@ class Email extends PHPMailer
                     }
 
                     // add body to the email
-                    if ($gValidLogin) {
+                    if ($gValidLogin && $this->emReplaceRecipientPlaceholders) {
                         if ($this->emSendAsHTML) {
-                            $html = $this->setUserSpecificTemplateText($this->emHtmlText, $recipient['firstname'], $recipient['surname'], $recipient[ 'email'], $recipient['name']);
+                            $html = $this->setUserSpecificTemplateText($this->emHtmlText, $recipient['firstname'], $recipient['surname'], $recipient[ 'email'], $recipient['name'], true);
                             $this->msgHTML($html);
                         } else {
                             $txt = $this->setUserSpecificTemplateText($this->emText, $recipient['firstname'], $recipient['surname'], $recipient[ 'email'], $recipient['name']);
@@ -813,7 +958,9 @@ class Email extends PHPMailer
 
                     // now send mail
                     $this->sendKeepingConnection();
+                    $this->recordDeliveryOutcome((string) $recipient['email'], true);
                 } catch (Exception $e) {
+                    $this->recordDeliveryOutcome((string) $recipient['email'], false, $e->getMessage());
                     $errorMessage = $e->getMessage();
                     $errorRecipients[] = $recipient['name'] . ' (' . $recipient[ 'email'] . ')';
                 }
@@ -835,55 +982,78 @@ class Email extends PHPMailer
             }
 
             // if there is a limit of email recipients than split the recipients into smaller packages
-            $recipientsArrays = array_chunk($this->emRecipientsArray, $gSettingsManager->getInt('mail_number_recipients'));
+            $batchSize = max(1, (int) $gSettingsManager->getInt('mail_number_recipients'));
+            $recipientsArrays = array_chunk($this->emRecipientsArray, $batchSize);
 
             foreach ($recipientsArrays as $recipientsArray) {
-                // if number of bcc recipients = 1 then send the mail directly to the user and not as bcc
-                if ($this->countRecipients() === 1) {
-                    // remove all current recipients from mail
-                    $this->clearAllRecipients();
+                try {
+                    // if number of bcc recipients = 1 then send the mail directly to the user and not as bcc
+                    if ($this->countRecipients() === 1) {
+                        // remove all current recipients from mail
+                        $this->clearAllRecipients();
 
-                    $this->addAddress($recipientsArray[0][ 'email'], $recipientsArray[0]['name']);
-                    if ($gDebug) {
-                        $gLogger->notice('Email send as TO to ' . $recipientsArray[0]['name'] . ' (' . $recipientsArray[0][ 'email'] . ')');
-                    }
-                } elseif ($gSettingsManager->getBool('mail_into_to')) {
-                    // remove all current recipients from mail
-                    $this->clearAllRecipients();
-
-                    // add all recipients as bcc to the mail
-                    foreach ($recipientsArray as $recipientTO) {
-                        $this->addAddress($recipientTO[ 'email'], $recipientTO['name']);
+                        $this->addAddress($recipientsArray[0][ 'email'], $recipientsArray[0]['name']);
                         if ($gDebug) {
-                            $gLogger->notice('Email send as TO to ' . $recipientTO['name'] . ' (' . $recipientTO[ 'email'] . ')');
+                            $gLogger->notice('Email send as TO to ' . $recipientsArray[0]['name'] . ' (' . $recipientsArray[0][ 'email'] . ')');
+                        }
+                    } elseif ($gSettingsManager->getBool('mail_into_to')) {
+                        // remove all current recipients from mail
+                        $this->clearAllRecipients();
+
+                        // add all recipients as bcc to the mail
+                        foreach ($recipientsArray as $recipientTO) {
+                            $this->addAddress($recipientTO[ 'email'], $recipientTO['name']);
+                            if ($gDebug) {
+                                $gLogger->notice('Email send as TO to ' . $recipientTO['name'] . ' (' . $recipientTO[ 'email'] . ')');
+                            }
+                        }
+                    } else {
+                        if ($this->emBccVisibleRecipientConfigured) {
+                            // Replace every previous recipient so an explicitly configured visible
+                            // address never mixes with a sender address chosen for another batch.
+                            $this->clearAllRecipients();
+                        } else {
+                            // remove only all BCC because to-address could be explicit set if undisclosed recipients won't work
+                            $this->clearBCCs();
+                        }
+
+                        // normally we need no To-address and set "undisclosed recipients", but if
+                        // that won't work than the following address will be set
+                        $visibleRecipientSetting = (int)$gSettingsManager->get('mail_recipients_with_roles');
+                        if ($this->emBccVisibleRecipientConfigured && $visibleRecipientSetting > 0) {
+                            $visibleRecipient = $this->emBccVisibleRecipient;
+                            if (StringUtils::strValidCharacters((string) ($visibleRecipient['email'] ?? ''), 'email')) {
+                                $this->addAddress($visibleRecipient['email'], (string) ($visibleRecipient['name'] ?? ''));
+                            }
+                        } elseif ($gValidLogin && $visibleRecipientSetting === 1) {
+                            // fill recipient with sender address to prevent problems with provider
+                            $this->addAddress($gCurrentUser->getValue('EMAIL'), $gCurrentUser->getValue('FIRST_NAME') . ' ' . $gCurrentUser->getValue('LAST_NAME'));
+                        } elseif ($visibleRecipientSetting === 2
+                            || (!$gValidLogin && $visibleRecipientSetting === 1)) {
+                            // fill recipient with administrators address to prevent problems with provider
+                            $this->addAddress($gCurrentOrganization->getValue('org_email_administrator'), $gL10n->get('SYS_ADMINISTRATOR'));
+                        }
+
+                        // add all recipients as bcc to the mail
+                        foreach ($recipientsArray as $recipientBCC) {
+                            $this->addBCC($recipientBCC[ 'email'], $recipientBCC['name']);
+                            if ($gDebug) {
+                                $gLogger->notice('Email send as BCC to ' . $recipientBCC['name'] . ' (' . $recipientBCC[ 'email'] . ')');
+                            }
                         }
                     }
-                } else {
-                    // remove only all BCC because to-address could be explicit set if undisclosed recipients won't work
-                    $this->clearBCCs();
 
-                    // normally we need no To-address and set "undisclosed recipients", but if
-                    // that won't work than the following address will be set
-                    if ($gValidLogin && (int)$gSettingsManager->get('mail_recipients_with_roles') === 1) {
-                        // fill recipient with sender address to prevent problems with provider
-                        $this->addAddress($gCurrentUser->getValue('EMAIL'), $gCurrentUser->getValue('FIRST_NAME') . ' ' . $gCurrentUser->getValue('LAST_NAME'));
-                    } elseif ((int)$gSettingsManager->get('mail_recipients_with_roles') === 2
-                        || (!$gValidLogin && (int)$gSettingsManager->get('mail_recipients_with_roles') === 1)) {
-                        // fill recipient with administrators address to prevent problems with provider
-                        $this->addAddress($gCurrentOrganization->getValue('org_email_administrator'), $gL10n->get('SYS_ADMINISTRATOR'));
+                    // now send mail
+                    $this->sendKeepingConnection();
+                    foreach ($recipientsArray as $recipient) {
+                        $this->recordDeliveryOutcome((string) $recipient['email'], true);
                     }
-
-                    // add all recipients as bcc to the mail
-                    foreach ($recipientsArray as $recipientBCC) {
-                        $this->addBCC($recipientBCC[ 'email'], $recipientBCC['name']);
-                        if ($gDebug) {
-                            $gLogger->notice('Email send as BCC to ' . $recipientBCC['name'] . ' (' . $recipientBCC[ 'email'] . ')');
-                        }
+                } catch (Exception $e) {
+                    foreach ($recipientsArray as $recipient) {
+                        $this->recordDeliveryOutcome((string) $recipient['email'], false, $e->getMessage());
                     }
+                    throw $e;
                 }
-
-                // now send mail
-                $this->sendKeepingConnection();
             }
         }
 
