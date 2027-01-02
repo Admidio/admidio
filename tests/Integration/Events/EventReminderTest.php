@@ -8,6 +8,7 @@
 
 namespace Admidio\Tests\Integration\Events;
 
+use Admidio\Application\Navigation;
 use Admidio\Events\Entity\Event;
 use Admidio\Events\Repository\EventReminderRepository;
 use Admidio\Events\Service\EventReminderService;
@@ -41,6 +42,7 @@ class EventReminderTest extends DatabaseTestCase
     private int $previousEventsModuleEnabled;
     private string $previousMailSenderEmail;
     private string $previousMailSenderName;
+    private ?string $previousTimezone;
 
     protected function setUp(): void
     {
@@ -51,11 +53,13 @@ class EventReminderTest extends DatabaseTestCase
         $this->previousEventsModuleEnabled = $settings->getInt('events_module_enabled');
         $this->previousMailSenderEmail = $settings->getString('mail_sender_email');
         $this->previousMailSenderName = $settings->getString('mail_sender_name');
+        $this->previousTimezone = isset($GLOBALS['gTimezone']) ? (string)$GLOBALS['gTimezone'] : null;
 
         $settings->set('system_notifications_enabled', 1);
         $settings->set('events_module_enabled', 1);
         $settings->set('mail_sender_email', 'admin@example.org');
         $settings->set('mail_sender_name', 'Admidio Test');
+        $GLOBALS['gTimezone'] = 'UTC';
     }
 
     protected function tearDown(): void
@@ -65,6 +69,11 @@ class EventReminderTest extends DatabaseTestCase
         $settings->set('events_module_enabled', $this->previousEventsModuleEnabled);
         $settings->set('mail_sender_email', $this->previousMailSenderEmail);
         $settings->set('mail_sender_name', $this->previousMailSenderName);
+        if ($this->previousTimezone === null) {
+            unset($GLOBALS['gTimezone']);
+        } else {
+            $GLOBALS['gTimezone'] = $this->previousTimezone;
+        }
 
         parent::tearDown();
     }
@@ -1414,7 +1423,9 @@ class EventReminderTest extends DatabaseTestCase
         $category = $fixture->createAndSaveCategory('Reminder form calendar', 'EVT', self::ORG_ID);
         $previousDefault = $GLOBALS['gSettingsManager']->getInt('events_reminder_days');
         $previousSession = $GLOBALS['gCurrentSession'] ?? null;
+        $previousNavigation = $GLOBALS['gNavigation'] ?? null;
         $GLOBALS['gCurrentSession'] = new Session($this->getDatabase(), COOKIE_PREFIX);
+        $GLOBALS['gNavigation'] = new Navigation();
 
         try {
             $GLOBALS['gSettingsManager']->set('events_reminder_days', '5');
@@ -1461,6 +1472,7 @@ class EventReminderTest extends DatabaseTestCase
         } finally {
             $GLOBALS['gSettingsManager']->set('events_reminder_days', $previousDefault);
             $GLOBALS['gCurrentSession'] = $previousSession;
+            $GLOBALS['gNavigation'] = $previousNavigation;
         }
     }
 
@@ -1667,7 +1679,10 @@ class EventReminderTest extends DatabaseTestCase
                 $database->rollback();
             }
             if ($recurrenceId > 0) {
-                $database->queryPrepared('DELETE FROM ' . TBL_EVENTS . ' WHERE dat_evr_id = ?', array($recurrenceId));
+                $database->queryPrepared(
+                    'DELETE FROM ' . TBL_EVENTS . ' WHERE dat_evr_id = ? AND dat_id <> ?',
+                    array($recurrenceId, $masterId)
+                );
                 $database->queryPrepared('DELETE FROM ' . TBL_EVENT_RECURRENCES . ' WHERE evr_id = ?', array($recurrenceId));
             }
             if ($masterId > 0) {
